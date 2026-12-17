@@ -64,6 +64,18 @@ public class DashboardTests
         Assert.Contains("2 minutes ago", line);
     }
 
+    [Theory]
+    [InlineData(3, 0, "3 hours of Rocket League")]
+    [InlineData(3, 20, "3 hours 20 min of Rocket League")]
+    [InlineData(6, 5, "6 hours 5 min of Rocket League")]
+    public void Coach_uses_the_real_session_length(int hours, int minutes, string expected)
+    {
+        var end = Now.AddMinutes(-10);
+        var line = Line([], [new(end.AddHours(-hours).AddMinutes(-minutes), end)], false, Now);
+        Assert.StartsWith(expected, line);
+        Assert.Contains("10 minutes ago", line);
+    }
+
     [Fact]
     public void Coach_says_stand_up_mid_marathon()
     {
