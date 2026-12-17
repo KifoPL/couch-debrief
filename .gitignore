@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # graphify
 graphify-out/
+
+# impeccable local consent
+.impeccable/config.local.json
