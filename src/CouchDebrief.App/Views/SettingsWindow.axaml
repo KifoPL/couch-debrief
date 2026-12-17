@@ -1,0 +1,72 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CouchDebrief.App.ViewModels"
+        xmlns:svg="using:Avalonia.Svg.Skia"
+        x:Class="CouchDebrief.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Icon="/Assets/couch-debrief.ico"
+        Width="600" Height="720" MinWidth="480" MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        Title="Couch Debrief settings">
+
+    <Grid RowDefinitions="*,Auto">
+        <ScrollViewer>
+            <StackPanel Margin="32,24,32,24" Spacing="28">
+
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
+                    <svg:Svg Path="/Assets/john/john.svg" Width="72" Height="72" />
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Classes="display" FontSize="30" Text="Settings" />
+                        <TextBlock Classes="muted" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Your coach" />
+                    <TextBox Text="{Binding CoachFirstName}" Watermark="John" MaxLength="24" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap"
+                               Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Startup" />
+                    <ToggleSwitch IsChecked="{Binding StartWithWindows}"
+                                  OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Replay folder" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding ReplayFolder}" />
+                        <Button Grid.Column="1" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
+                    </Grid>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Changes apply after you restart Couch Debrief." />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="AI coach" />
+                    <TextBlock Text="Endpoint" />
+                    <TextBox Text="{Binding AiBaseUrl}" Watermark="https://openrouter.ai/api/v1" />
+                    <TextBlock Text="Model" Margin="0,8,0,0" />
+                    <TextBox Text="{Binding AiModel}" Watermark="anthropic/claude-sonnet-5.5" />
+                    <TextBlock Text="API key" Margin="0,8,0,0" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding NewApiKey}" PasswordChar="•"
+                                 Watermark="Paste your key" />
+                        <Button Grid.Column="1" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
+                    </Grid>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Background="{StaticResource CushionBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,1,0,0" Padding="32,14">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                           Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" />
+                <Button Grid.Column="2" Classes="primary" Content="Save" IsDefault="True" Command="{Binding SaveCommand}" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

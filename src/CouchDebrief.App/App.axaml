@@ -4,17 +4,75 @@
              Name="Couch Debrief"
              RequestedThemeVariant="Dark">
 
+    <!-- Played in a dim room next to a fullscreen game: dark, tinted from John's ink, never neutral grey. -->
+    <Application.Resources>
+        <Color x:Key="InkColor">#1D1B38</Color>
+        <Color x:Key="RoomColor">#15142A</Color>
+        <Color x:Key="CushionColor">#211F40</Color>
+        <Color x:Key="SeamColor">#2F2C57</Color>
+        <Color x:Key="ShellColor">#FF5B3A</Color>
+        <Color x:Key="ShellShadeColor">#D43D22</Color>
+        <Color x:Key="MarigoldColor">#FFC531</Color>
+        <Color x:Key="CouchColor">#2E9CA3</Color>
+        <Color x:Key="PaperColor">#FFF9F2</Color>
+        <Color x:Key="MutedTextColor">#B8B3DB</Color>
+
+        <SolidColorBrush x:Key="RoomBrush" Color="{StaticResource RoomColor}" />
+        <SolidColorBrush x:Key="CushionBrush" Color="{StaticResource CushionColor}" />
+        <SolidColorBrush x:Key="SeamBrush" Color="{StaticResource SeamColor}" />
+        <SolidColorBrush x:Key="ShellBrush" Color="{StaticResource ShellColor}" />
+        <SolidColorBrush x:Key="MarigoldBrush" Color="{StaticResource MarigoldColor}" />
+        <SolidColorBrush x:Key="CouchBrush" Color="{StaticResource CouchColor}" />
+        <SolidColorBrush x:Key="PaperBrush" Color="{StaticResource PaperColor}" />
+        <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+
+        <FontFamily x:Key="DisplayFont">avares://CouchDebrief/Assets/fonts#Fredoka</FontFamily>
+    </Application.Resources>
+
     <Application.Styles>
-        <Fluent2Theme />
+        <Fluent2Theme>
+            <Fluent2Theme.Palettes>
+                <ColorPaletteResources x:Key="Dark" Accent="#FF5B3A" />
+                <ColorPaletteResources x:Key="Light" Accent="#D43D22" />
+            </Fluent2Theme.Palettes>
+        </Fluent2Theme>
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{StaticResource RoomBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+        </Style>
+        <Style Selector="TextBlock.display">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Border.cushion">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="20" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{StaticResource ShellBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource InkColor}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
     </Application.Styles>
 
     <TrayIcon.Icons>
         <TrayIcons>
-            <!-- placeholder icon until the Seedream assets land -->
             <TrayIcon Icon="/Assets/couch-debrief.ico" ToolTipText="Couch Debrief" Clicked="OnTrayClicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Open Couch Debrief" Click="OnOpenClicked" />
+                        <NativeMenuItem Header="Settings" Click="OnSettingsClicked" />
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Header="Quit" Click="OnQuitClicked" />
                     </NativeMenu>

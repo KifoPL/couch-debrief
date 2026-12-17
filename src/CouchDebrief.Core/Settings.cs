@@ -9,7 +9,14 @@ public sealed record Settings
     public string? ReplayFolderOverride { get; init; }
     public bool StartWithWindows { get; init; } = true;
 
-    public string CoachName => $"{(string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim())} Debrief";
+    /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
+    public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";
+    public string AiModel { get; init; } = "";
+    /// <summary>API key encrypted for the current Windows user (DPAPI), base64. Never stored in plain text.</summary>
+    public string? AiKeyProtected { get; init; }
+
+    public string CoachName => $"{CoachFirst} Debrief";
+    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
 
     static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 

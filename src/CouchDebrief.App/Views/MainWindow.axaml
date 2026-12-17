@@ -1,18 +1,76 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CouchDebrief.App.ViewModels"
+        xmlns:svg="using:Avalonia.Svg.Skia"
         x:Class="CouchDebrief.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/couch-debrief.ico"
-        Width="720" Height="480"
+        Width="960" Height="680" MinWidth="720" MinHeight="520"
         Title="Couch Debrief">
 
-    <!-- Bare scaffold. Visual identity comes from the impeccable pass, not from here. -->
-    <DockPanel Margin="24">
-        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
-            <TextBlock Text="Couch Debrief" FontSize="28" FontWeight="SemiBold" />
-            <TextBlock Text="{Binding Status}" Opacity="0.8" />
-        </StackPanel>
-        <ListBox ItemsSource="{Binding Replays}" />
-    </DockPanel>
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <!-- Header: the art and the title scale together, so John and the title never collide. -->
+        <Panel Grid.Row="0">
+            <Viewbox Stretch="Uniform" HorizontalAlignment="Stretch">
+                <Canvas Width="1200" Height="240">
+                    <svg:Svg Path="/Assets/john/header.svg" Width="1200" Height="240" />
+                    <TextBlock Classes="display" Canvas.Left="400" Canvas.Top="62"
+                               FontSize="68" Text="Couch Debrief" />
+                </Canvas>
+            </Viewbox>
+            <Button HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,16,20,0"
+                    Content="Settings" Command="{Binding ShowSettingsCommand}" />
+        </Panel>
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Margin="32,4,32,24" Spacing="20" MaxWidth="880">
+
+                <TextBlock Classes="display" FontSize="20" TextWrapping="Wrap" Text="{Binding Status}" />
+
+                <Border Classes="cushion" IsVisible="{Binding NeedsKey}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="4" VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI key to talk'}" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="Stats work without one. Add any OpenAI-compatible endpoint, like OpenRouter, to get his take on each game." />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
+                                Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
+                    </Grid>
+                </Border>
+
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="label" Text="This session" />
+
+                    <Border Classes="cushion" IsVisible="{Binding !HasReplays}">
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyHint}" />
+                        </StackPanel>
+                    </Border>
+
+                    <ItemsControl ItemsSource="{Binding Replays}" IsVisible="{Binding HasReplays}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ReplayEntry">
+                                <Border Classes="cushion" Padding="16,12">
+                                    <Grid ColumnDefinitions="64,*">
+                                        <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Viewbox Grid.Row="2" Stretch="Uniform" HorizontalAlignment="Stretch">
+            <svg:Svg Path="/Assets/john/footer.svg" Width="1200" Height="96" />
+        </Viewbox>
+    </Grid>
 </Window>
