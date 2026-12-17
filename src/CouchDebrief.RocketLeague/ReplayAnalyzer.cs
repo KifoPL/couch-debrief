@@ -66,7 +66,7 @@ public static class ReplayAnalyzer
 
     public static async Task<RocketLeagueMetrics?> AnalyzeAsync(string replayPath, string me, CancellationToken ct = default)
     {
-        using var doc = await Rrrocket.ParseAsync(replayPath, ct);
+        using var doc = await Rrrocket.ParseAsync(replayPath, ct: ct);
         return Analyze(doc.RootElement, Path.GetFileName(replayPath), me);
     }
 

@@ -15,12 +15,13 @@ public static class Rrrocket
 
     public static bool IsAvailable => File.Exists(ExePath);
 
-    public static async Task<JsonDocument> ParseAsync(string replayPath, CancellationToken ct = default)
+    /// <param name="network">Include the per-frame network data (slow); false reads the header only.</param>
+    public static async Task<JsonDocument> ParseAsync(string replayPath, bool network = true, CancellationToken ct = default)
     {
         var exe = ExePath;
         if (!File.Exists(exe)) throw new FileNotFoundException("rrrocket is missing next to the app", exe);
         var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
-        psi.ArgumentList.Add("-n");
+        if (network) psi.ArgumentList.Add("-n");
         psi.ArgumentList.Add(replayPath);
 
         using var p = Process.Start(psi)!;

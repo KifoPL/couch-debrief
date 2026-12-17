@@ -1,3 +1,4 @@
+using CouchDebrief.RocketLeague;
 using Avalonia;
 using Avalonia.Headless;
 using CouchDebrief.App.ViewModels;
@@ -40,11 +41,30 @@ public class ScreenshotTests
         Shot(new MainWindow { DataContext = empty }, "main-empty", 960, 680);
         Shot(new MainWindow { DataContext = empty }, "main-narrow", 720, 560);
 
-        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x" }) { GameRunning = true };
-        foreach (var n in new[] { "2026-12-17 19-02-11 Ranked Doubles", "2026-12-17 19-09-40 Ranked Doubles", "2026-12-17 19-16-03 Ranked Doubles" })
-            busy.OnReplaySaved(n + ".replay");
+        var results = new Queue<RocketLeagueMetrics?>([Game("W", "3-1", 312, 2, 1, 4, 1, 47.2), Game("L", "1-4", 300, 6, 3, 2, 2, 31.5), null]);
+        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x" })
+        {
+            GameRunning = true,
+            Analyze = (_, _) => Task.FromResult(results.Dequeue()),
+        };
+        var filling = Task.WhenAll(new[] { "a", "b", "c" }.Select(n => busy.OnReplaySaved(n + ".replay")).ToList());
+        while (!filling.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs(); // let the analysis continuations land
+        busy.Replays.Insert(0, new ReplayEntry("19:24", "New replay")); // one still being read
         Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 680);
     }, CancellationToken.None);
+
+    static RocketLeagueMetrics Game(string result, string score, int length, int dc, int strict, int shots, int missed, double lastMan) => new()
+    {
+        File = "x.replay", Date = "2026-12-17 19-02-11", Map = "Stadium_P", Me = "me", Result = result, Score = score,
+        LengthSeconds = length, TeamSize = 2, MyTeam = 0, Conceded = [],
+        Players = new Dictionary<string, IReadOnlyDictionary<string, double>>
+        {
+            ["me"] = new Dictionary<string, double>
+            {
+                ["double_commits"] = dc, ["dc_strict"] = strict, ["shot_attempts"] = shots, ["missed_shots"] = missed, ["pct_last_man"] = lastMan,
+            },
+        },
+    };
 
     [Fact]
     public Task Settings_window_renders() => Session.Dispatch(() =>

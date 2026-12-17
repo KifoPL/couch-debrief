@@ -8,6 +8,8 @@ public sealed record Settings
     public string CoachFirstName { get; init; } = "John";
     public string? ReplayFolderOverride { get; init; }
     public bool StartWithWindows { get; init; } = true;
+    /// <summary>The coached player's online id (e.g. SteamID64), found from the replays on first use.</summary>
+    public string? PlayerId { get; init; }
 
     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
     public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";

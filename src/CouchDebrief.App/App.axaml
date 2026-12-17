@@ -47,6 +47,9 @@
         <Style Selector="TextBlock.muted">
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
+        <Style Selector="TextBlock.win">
+            <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
+        </Style>
         <Style Selector="TextBlock.label">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
