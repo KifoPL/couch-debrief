@@ -26,7 +26,11 @@
         <ScrollViewer Grid.Row="1">
             <StackPanel Margin="32,4,32,24" Spacing="20" MaxWidth="880">
 
-                <TextBlock Classes="display" FontSize="20" TextWrapping="Wrap" Text="{Binding Status}" />
+                <!-- John's line: the one thing to hear before anything else. -->
+                <StackPanel Spacing="6">
+                    <TextBlock Classes="display" FontSize="24" TextWrapping="Wrap" Text="{Binding Coach}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Status}" />
+                </StackPanel>
 
                 <Border Classes="cushion" IsVisible="{Binding NeedsKey}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
@@ -39,6 +43,95 @@
                                 Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
                     </Grid>
                 </Border>
+
+                <StackPanel Spacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <StackPanel Spacing="2" VerticalAlignment="Bottom">
+                            <TextBlock Classes="label" Text="Your numbers" />
+                            <TextBlock Classes="muted" FontSize="13" Text="{Binding PeriodCaption}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Classes="segments" VerticalAlignment="Bottom">
+                            <RadioButton GroupName="period" Classes="segment" Content="7 days" IsChecked="{Binding IsWeek}" />
+                            <RadioButton GroupName="period" Classes="segment" Content="30 days" IsChecked="{Binding IsMonth}" />
+                            <RadioButton GroupName="period" Classes="segment" Content="All time" IsChecked="{Binding IsAll}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                        <Border Classes="cushion">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="label" Text="Win rate" />
+                                <TextBlock Classes="big" Text="{Binding WinRate}" />
+                                <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding WinLoss}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Classes="cushion">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="label" Text="Time in game" />
+                                <TextBlock Classes="big" Text="{Binding PerWeek}" />
+                                <TextBlock Classes="muted" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding PerWeekCaption}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Classes="cushion">
+                            <StackPanel Spacing="2">
+                                <TextBlock Classes="label" Text="Rank" />
+                                <TextBlock Classes="big" Foreground="{StaticResource MutedTextBrush}" Text="–" />
+                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Not connected yet" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <Border Classes="cushion">
+                        <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto">
+                            <TextBlock Grid.ColumnSpan="4" Classes="label" Margin="0,0,0,8" Text="Per match" />
+                            <StackPanel Grid.Row="1" Grid.Column="0" Spacing="2">
+                                <TextBlock Classes="mid" Text="{Binding Goals}" />
+                                <TextBlock Classes="muted" Text="goals" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2">
+                                <TextBlock Classes="mid" Text="{Binding Shots}" />
+                                <TextBlock Classes="muted" Text="shots on target" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="2" Spacing="2">
+                                <TextBlock Classes="mid" Text="{Binding Saves}" />
+                                <TextBlock Classes="muted" Text="saves" />
+                            </StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="3" Spacing="2">
+                                <TextBlock Classes="mid" Text="{Binding Accuracy}" />
+                                <TextBlock Classes="muted" Text="shot accuracy" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Same stat, wins against losses: where the games are actually lost. -->
+                    <Border Classes="cushion">
+                        <StackPanel Spacing="10">
+                            <Grid ColumnDefinitions="*,88,88">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Classes="label" Text="Wins vs losses" />
+                                    <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ComparisonHint}" />
+                                </StackPanel>
+                                <TextBlock Grid.Column="1" Classes="label" HorizontalAlignment="Right" VerticalAlignment="Bottom" Text="Wins"
+                                           IsVisible="{Binding HasComparisons}" />
+                                <TextBlock Grid.Column="2" Classes="label" HorizontalAlignment="Right" VerticalAlignment="Bottom" Text="Losses"
+                                           IsVisible="{Binding HasComparisons}" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{Binding Comparisons}" IsVisible="{Binding HasComparisons}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:ComparisonRow">
+                                        <Grid ColumnDefinitions="*,88,88" Classes="row" Classes.worst="{Binding Worst}">
+                                            <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Grid.Column="1" HorizontalAlignment="Right" FontFeatures="tnum" Text="{Binding Wins}" />
+                                            <TextBlock Grid.Column="2" HorizontalAlignment="Right" FontFeatures="tnum" Classes="loss" Text="{Binding Losses}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding MateLeft}"
+                                       IsVisible="{Binding MateLeft, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
 
                 <StackPanel Spacing="10">
                     <TextBlock Classes="label" Text="This session" />

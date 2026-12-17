@@ -69,5 +69,5 @@ MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it).
 
 Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 
-![Main window](docs/screenshots/main-empty.png)
+![Dashboard](docs/screenshots/dashboard.png)
 ![Settings](docs/screenshots/settings.png)
