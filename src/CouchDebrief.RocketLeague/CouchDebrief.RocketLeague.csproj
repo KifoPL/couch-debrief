@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RrrocketVersion>0.11.9</RrrocketVersion>
+    <RrrocketName>rrrocket-$(RrrocketVersion)-x86_64-pc-windows-msvc</RrrocketName>
+    <RrrocketCache>$(BaseIntermediateOutputPath)rrrocket\</RrrocketCache>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CouchDebrief.Core\CouchDebrief.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="tools\rrrocket-LICENSE.txt" Link="tools\rrrocket-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- rrrocket (MIT) is downloaded from its GitHub release on first build instead of living in git. -->
+  <Target Name="FetchRrrocket" BeforeTargets="AssignTargetPaths" Condition="!Exists('$(RrrocketCache)$(RrrocketName)\rrrocket.exe')">
+    <DownloadFile SourceUrl="https://github.com/nickbabcock/rrrocket/releases/download/v$(RrrocketVersion)/$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
+    <Unzip SourceFiles="$(RrrocketCache)$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
+  </Target>
+
+  <Target Name="IncludeRrrocket" BeforeTargets="AssignTargetPaths" DependsOnTargets="FetchRrrocket">
+    <ItemGroup>
+      <None Include="$(RrrocketCache)$(RrrocketName)\rrrocket.exe" Link="tools\rrrocket.exe" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>
