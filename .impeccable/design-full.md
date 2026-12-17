@@ -45,6 +45,7 @@ A whole gamepad seen from the front. The two thumbsticks are his eyes, a floatin
 ## Layout
 
 - Main window: header art in a Viewbox (art and title scale together; John never collides with the title), John's status line in display type under it, then content capped at 880 px, footer art pinned to the bottom.
+- Dashboard (main window content): John's line first (display 24, rule based in `CoachLine`, one to two lines), the watcher status muted under it. Then "Your numbers" with a 7 days / 30 days / All time pill switch (checked pill: Shell border), three equal cushions (win rate, time in game, rank) with one big display number each, a "Per match" cushion with four numbers in a row, and a "Wins vs losses" table where only the stat with the worst loss gap is marked, in Marigold. The session's replay list stays below.
 - Settings: own window, sections with a label each, sticky Save/Cancel bar.
 
 ## Not yet decided

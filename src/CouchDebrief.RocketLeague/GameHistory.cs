@@ -1,0 +1,105 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using CouchDebrief.Core;
+
+namespace CouchDebrief.RocketLeague;
+
+/// <summary>
+/// Every replay analysed so far, kept on disk by file name so the dashboard survives restarts and replays are
+/// parsed once. Files that could not be used (unreadable, or the player is not in them) are remembered too,
+/// so the backfill does not retry them on every start.
+/// </summary>
+public sealed class GameHistory
+{
+    public sealed record Entry(RocketLeagueMetrics Game, DateTime Written);
+
+    sealed class Store
+    {
+        public int Version { get; set; } = CurrentVersion;
+        public string? PlayerId { get; set; }
+        public List<Entry> Games { get; set; } = [];
+        public HashSet<string> Skipped { get; set; } = [];
+    }
+
+    // Bump when the analysis changes enough that cached metrics are wrong; old caches are then re-read.
+    const int CurrentVersion = 1;
+
+    static readonly JsonSerializerOptions Json = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
+
+    readonly string? _path;
+    readonly Store _store;
+    readonly Lock _lock = new();
+
+    GameHistory(string? path, Store store) { _path = path; _store = store; }
+
+    public static string DefaultPath => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "history.json");
+
+    /// <summary>An empty history that never touches disk (tests, previews).</summary>
+    public static GameHistory InMemory() => new(null, new Store());
+
+    /// <summary>Loads the cache for <paramref name="playerId"/>; a cache for another player or an older analysis starts fresh.</summary>
+    public static GameHistory Load(string? playerId, string? path = null)
+    {
+        path ??= DefaultPath;
+        try
+        {
+            if (File.Exists(path) && JsonSerializer.Deserialize<Store>(File.ReadAllText(path), Json) is { } s
+                && s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
+                return new(path, s);
+        }
+        catch (JsonException) { }
+        return new(path, new Store { PlayerId = playerId });
+    }
+
+    /// <summary>Sets who is being coached; games cached for someone else are dropped.</summary>
+    public void SetPlayer(string playerId)
+    {
+        lock (_lock)
+        {
+            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Skipped.Clear(); }
+            _store.PlayerId = playerId;
+        }
+    }
+
+    public bool Knows(string file)
+    {
+        var name = Path.GetFileName(file);
+        lock (_lock) return _store.Skipped.Contains(name) || _store.Games.Any(e => e.Game.File == name);
+    }
+
+    public void Add(RocketLeagueMetrics game, DateTime written)
+    {
+        lock (_lock)
+        {
+            _store.Games.RemoveAll(e => e.Game.File == game.File);
+            _store.Games.Add(new(game, written));
+        }
+    }
+
+    public void Skip(string file)
+    {
+        lock (_lock) _store.Skipped.Add(Path.GetFileName(file));
+    }
+
+    /// <summary>The games that count: duplicate saves dropped, 2v2 only, oldest first (see <see cref="ReplaySet.Select"/>).</summary>
+    public IReadOnlyList<RocketLeagueMetrics> Games()
+    {
+        lock (_lock) return ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList());
+    }
+
+    /// <summary>Writes the cache; a failed write only costs re-reading those replays next start.</summary>
+    public void Save()
+    {
+        if (_path is null) return;
+        string text;
+        lock (_lock) text = JsonSerializer.Serialize(_store, Json);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            var tmp = _path + ".tmp";
+            File.WriteAllText(tmp, text);
+            File.Move(tmp, _path, overwrite: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}
