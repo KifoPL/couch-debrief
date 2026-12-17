@@ -22,16 +22,27 @@ A whole gamepad seen from the front. The two thumbsticks are his eyes, a floatin
 | Cushion | `#211F40` | cards, footer bar of dialogs |
 | Seam | `#2F2C57` | 1 px card borders |
 | Ink | `#1D1B38` | text on coral, John's pupils and mouth |
-| Shell (accent) | `#FF5B3A` | primary buttons, toggles, John |
+| Shell (accent) | `#FF5B3A` | John, primary buttons, checked pills, links: brand and action, never "bad" |
 | Shell shade | `#D43D22` | cable lines, accent on light theme |
-| Marigold | `#FFC531` | small highlights, inline errors |
-| Couch teal | `#2E9CA3` | the couch, reserved for art |
-| Paper | `#FFF9F2` | primary text |
+| Marigold | `#FFC531` | the fix only: the Next game strip edge and label, the worst wins-vs-losses row; inline errors in Settings |
+| Couch teal | `#2E9CA3` | the couch in the art |
+| Paper | `#FFF9F2` | primary text, focus rings, today's day bar |
 | Muted text | `#B8B3DB` | secondary text, labels (tinted, never grey) |
+
+### Data tokens
+
+| Token | Hex | Use |
+|---|---|---|
+| Win | `#5CC8CE` | wins: bars, W dots, win titles, "better" arrows (couch teal lightened, 7.9:1 on Cushion) |
+| Loss | `#8A85B8` | losses: bars, L rings, teammate-left rings; also earlier days' play bars (dusk, 4.6:1 on Cushion) |
+| Seam | `#2F2C57` | card borders, unchecked pill outlines |
+
+Losses are never coral. Meaning never rests on colour alone: dots carry W/L and fill vs ring, arrows carry the direction, the worst row carries a "Fix this next" tag.
 
 ## Typography
 
-- Display: Fredoka SemiBold (bundled static instance, OFL) for the title, John's status line, card headings. Rounded like John's shell.
+- Display: Fredoka SemiBold (bundled static instance, OFL) for John's speech bubble, big numbers and card headings. Rounded like John's shell.
+- Display steps: 52 (the one dominant number, win rate), 36 (secondary tile number), 26 (per-match numbers), 22 (John's line, empty-state heading).
 - UI and body: Inter (Avalonia.Fonts.Inter) at Fluent2 defaults.
 - Labels: 13 px semibold muted, sentence case, no eyebrows above headings.
 - Times use tabular numerals.
@@ -40,15 +51,45 @@ A whole gamepad seen from the front. The two thumbsticks are his eyes, a floatin
 
 - Cards ("cushions"): Cushion fill, 1 px Seam border, radius 14, padding 20. One elevation method: border, no shadow. Never nest cards.
 - Primary button: Shell fill, Ink text. One primary per surface.
+- Quiet button (Settings): transparent pill, Seam border, Paper text, Cushion on hover; same shape as the period pills.
+- Link button: Shell text, underline on hover. Secondary actions such as "Add an AI key" in the empty state.
+- Period pills: Seam outline; checked is filled Shell with Ink text.
+- Focus: 2 px Paper ring on every custom control.
+- Speech bubble: Cushion fill, no border, radius 18, a 14 px tail pointing at John, Fredoka 22.
+- Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix.
 - Fluent2 theme with the accent palette set to Shell (dark) / Shell shade (light).
 
 ## Layout
 
-- Main window: header art in a Viewbox (art and title scale together; John never collides with the title), John's status line in display type under it, then content capped at 880 px, footer art pinned to the bottom.
-- Dashboard (main window content): John's line first (display 24, rule based in `CoachLine`, one to two lines), the watcher status muted under it. Then "Your numbers" with a 7 days / 30 days / All time pill switch (checked pill: Shell border), three equal cushions (win rate, time in game, rank) with one big display number each, a "Per match" cushion with four numbers in a row, and a "Wins vs losses" table where only the stat with the worst loss gap is marked, in Marigold. The session's replay list stays below.
+- Main window: one scrolling column capped at 880 px. No big title (the window has one) and no footer art.
+- Hero (at most about 150 px): John on the couch on the left (168 x 126), his line in the speech bubble, the watcher status muted under it, Settings top right. John's face follows the line (`CoachMood`: asleep for idle or played too long, unimpressed for a loss streak or a big gap, proud for a win streak, watching while the game runs, shocked when the teammate just left, smug otherwise).
+- Next game strip right under the hero, full width, whenever there is a behaviour gap to fix.
+- "Your numbers" with the period pills, then an asymmetric grid with one dominant tile:
+  - Row 1 (3* / 2*): Win rate (52 px number, change vs the previous period, W/L dots for the last 10 games) and Played today (today as the number, 7 day bars with today in Paper, weekly average under them).
+  - Row 2 (* / 196 px): Per match (four numbers with changes) and Teammate left early (N of M losses with a ring per loss, filled where the mate left).
+  - Row 3: Wins vs losses as bar pairs, behaviour stats only (goals, shots and saves follow from winning), worst gap first, the worst row tagged "Fix this next".
+  - Rank stays hidden until it is connected; no empty tiles.
+- Changes compare with the same length of time just before (7 or 30 days); hidden for All time or when that period has fewer than 5 games.
+- Empty state: the stat grid is hidden; John asleep, "Nothing to roast yet", three numbered steps, the AI key as a link.
+- Fit: at 960 x 680 the hero, the strip and row 1 are above the fold; at 720 px wide nothing clips (rows keep their columns, text wraps).
+- The session's replay list stays below.
+
+## Data visualisation
+
+- Bars, not tables, wherever two numbers are compared: one shared scale per pair, so the longer bar is the worse or better side at a glance.
+- Wins teal, losses dusk, in that order (wins on top); a small legend with the same bar swatches.
+- Numbers stay next to the bars in tabular figures (wins / losses).
+- Day bars: 44 px tall at most, 3 px minimum when there was any play, today in Paper, other days in dusk (Loss), a tooltip with the exact time.
+- Dots for discrete results, never more than about 10 in a row.
+
+## Motion
+
+- Product rules: 150 to 250 ms, exponential ease-out, no overshoot, nothing decorative.
+- John blinks every 3 to 7 s while the window is visible, a 140 ms snap to the blink pose, only on open-eyed moods (smug, watching, unimpressed).
+- Mood changes snap for now; a lerp between poses (see docs/john-expressions.md) can come later.
 - Settings: own window, sections with a label each, sticky Save/Cancel bar.
 
 ## Not yet decided
 
-- Motion: John's idle (blink, gaze drift) and expression changes on events. Use exponential ease-outs, no overshoot, and one authored moment per event.
+- Motion beyond the blink: gaze drift and lerped expression changes on events. Use exponential ease-outs, no overshoot, and one authored moment per event.
 - Light theme: tokens exist only for dark.

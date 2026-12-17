@@ -38,6 +38,7 @@ public class ScreenshotTests
     public Task Main_window_renders() => Session.Dispatch(() =>
     {
         var empty = new MainViewModel(new Settings());
+        empty.Refresh();
         Shot(new MainWindow { DataContext = empty }, "main-empty", 960, 680);
         Shot(new MainWindow { DataContext = empty }, "main-narrow", 720, 560);
 
@@ -50,7 +51,7 @@ public class ScreenshotTests
         var filling = Task.WhenAll(new[] { "a", "b", "c" }.Select(n => busy.OnReplaySaved(n + ".replay")).ToList());
         while (!filling.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs(); // let the analysis continuations land
         busy.Replays.Insert(0, new ReplayEntry("19:24", "New replay")); // one still being read
-        Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 680);
+        Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 1240);
     }, CancellationToken.None);
 
     [Fact]
@@ -59,12 +60,16 @@ public class ScreenshotTests
         var now = new DateTime(2026, 12, 17, 20, 30, 0);
         var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
         {
-            History = DashboardFixture.History(now), Clock = () => now,
+            History = DashboardFixture.HistoryWithPast(now), Clock = () => now,
             PlaySessions = [new(now.AddHours(-5).AddMinutes(-2), now.AddMinutes(-2))],
         };
         vm.Refresh();
-        Shot(new MainWindow { DataContext = vm }, "dashboard", 960, 900);
-        Shot(new MainWindow { DataContext = vm }, "dashboard-narrow", 720, 900);
+        Assert.Equal(CoachMood.Asleep, vm.Mood);
+        Assert.NotNull(vm.NextGame);
+        Assert.NotNull(vm.WinRateChange);
+        Shot(new MainWindow { DataContext = vm }, "dashboard", 960, 680); // the fold: hero, fix and first row must show
+        Shot(new MainWindow { DataContext = vm }, "dashboard-full", 960, 1180);
+        Shot(new MainWindow { DataContext = vm }, "dashboard-narrow", 720, 1300);
 
         var fresh = new MainViewModel(new Settings());
         fresh.Refresh();

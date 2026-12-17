@@ -50,11 +50,63 @@ public class DashboardTests
         Assert.False(Dashboard.MateLeft(Game(Now, false, mateMinutes: 4.6))); // a few demos, not a leaver
     }
 
-    static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now)
+    [Fact]
+    public void Worst_gap_is_never_an_outcome_stat()
+    {
+        // Losses score far fewer goals (an outcome), while behaviour differs only a little.
+        var games = Enumerable.Range(0, 8).Select(i => Game(Now.AddHours(-i), i % 2 == 0, dc: 3, missed: 1,
+            goals: i % 2 == 0 ? 3 : 0, shots: i % 2 == 0 ? 4 : 1, saves: i % 2 == 0 ? 2 : 0)).ToList();
+        var stats = Dashboard.Build(games, [], DashboardPeriod.All, Now);
+
+        Assert.True(stats.WinsVsLosses.Single(s => s.Key == "goals").LossGap > stats.WinsVsLosses.Where(s => !s.Outcome).Max(s => s.LossGap));
+        Assert.NotNull(stats.BiggestGap);
+        Assert.False(stats.BiggestGap!.Outcome);
+        Assert.DoesNotContain(stats.BiggestGap.Key, new[] { "goals", "shots", "saves" });
+    }
+
+    [Fact]
+    public void Next_game_fix_names_the_stat_both_numbers_and_the_fix()
+    {
+        var stats = Dashboard.Build(History(Now).Games(), [], DashboardPeriod.All, Now);
+        var fix = CoachLine.NextGame(stats);
+
+        Assert.NotNull(fix);
+        Assert.StartsWith(stats.BiggestGap!.Label, fix);
+        Assert.Contains("in losses", fix);
+        Assert.Contains("in wins", fix);
+        Assert.Null(CoachLine.NextGame(Dashboard.Build([], [], DashboardPeriod.All, Now)));
+    }
+
+    [Fact]
+    public void Previous_period_is_the_same_length_just_before()
+    {
+        var games = History(Now).Games();
+        var week = Dashboard.Previous(games, [], DashboardPeriod.Week, Now);
+
+        Assert.NotNull(week);
+        Assert.Equal(games.Count(g => Dashboard.PlayedAt(g) is { } t && t >= Now.AddDays(-14) && t <= Now.AddDays(-7)), week!.Games);
+        Assert.Null(Dashboard.Previous(games, [], DashboardPeriod.All, Now));
+        Assert.Null(Dashboard.Previous(games, [], DashboardPeriod.Month, Now)); // nothing 30 to 60 days back
+    }
+
+    [Fact]
+    public void Last_days_and_recent_results_end_today()
+    {
+        var stats = Dashboard.Build(History(Now).Games(), [new(Now.AddHours(-2), Now)], DashboardPeriod.Week, Now);
+
+        Assert.Equal(7, stats.LastDays.Count);
+        Assert.Equal(TimeSpan.FromHours(2), stats.LastDays[^1]);
+        Assert.Equal(Dashboard.RecentCount, stats.RecentWins.Count);
+    }
+
+    static CoachSays Says(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now)
     {
         var stats = Dashboard.Build(games, logged, DashboardPeriod.Month, now);
         return CoachLine.For(games, Dashboard.Sessions(logged, games), stats, running, now);
     }
+
+    static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now) =>
+        Says(games, logged, running, now).Text;
 
     [Fact]
     public void Coach_says_take_a_break_after_a_long_session()
@@ -62,6 +114,7 @@ public class DashboardTests
         var line = Line(History(Now).Games(), [new(Now.AddHours(-5).AddMinutes(-2), Now.AddMinutes(-2))], false, Now);
         Assert.Contains("5 hours", line);
         Assert.Contains("2 minutes ago", line);
+        Assert.Equal(CoachMood.Asleep, Says(History(Now).Games(), [new(Now.AddHours(-5).AddMinutes(-2), Now.AddMinutes(-2))], false, Now).Mood);
     }
 
     [Theory]
@@ -94,20 +147,44 @@ public class DashboardTests
     public void Coach_calls_out_a_loss_streak()
     {
         var games = Enumerable.Range(0, 3).Select(i => Game(Now.AddMinutes(-60 + i * 8), false)).ToList();
-        Assert.StartsWith("Three losses in a row", Line(games, [], true, Now));
+        var says = Says(games, [], true, Now);
+        Assert.StartsWith("Three losses in a row", says.Text);
+        Assert.Equal(CoachMood.Unimpressed, says.Mood);
     }
 
     [Fact]
-    public void Coach_backs_the_default_line_with_the_worst_stat()
+    public void Coach_is_proud_of_a_win_streak()
+    {
+        var games = Enumerable.Range(0, 4).Select(i => Game(Now.AddMinutes(-60 + i * 8), true)).ToList();
+        var says = Says(games, [], false, Now);
+        Assert.StartsWith("Four wins in a row", says.Text);
+        Assert.Equal(CoachMood.Proud, says.Mood);
+    }
+
+    [Fact]
+    public void Coach_is_shocked_when_the_teammate_just_left()
+    {
+        var games = new[] { Game(Now.AddMinutes(-30), true), Game(Now.AddMinutes(-20), false), Game(Now.AddMinutes(-10), false, mateMinutes: 0.5) };
+        var says = Says(games, [], false, Now);
+        Assert.Contains("teammate bailed", says.Text);
+        Assert.Equal(CoachMood.Shocked, says.Mood);
+    }
+
+    [Fact]
+    public void Coach_backs_the_default_line_with_a_stat_and_points_at_the_fix()
     {
         var line = Line(History(Now).Games(), [new(Now.AddMinutes(-40), Now)], true, Now);
-        Assert.StartsWith("In losses you average", line);
+        Assert.Matches(@"^\d+% wins over \d+ games", line);
+        Assert.Contains("right below", line);
     }
 
     [Fact]
     public void Coach_without_any_games_asks_for_replays()
     {
-        Assert.Contains("haven't seen you play", Line([], [], false, Now));
+        var says = Says([], [], false, Now);
+        Assert.Contains("haven't seen you play", says.Text);
+        Assert.Equal(CoachMood.Asleep, says.Mood);
+        Assert.Equal(CoachMood.Watching, Says([], [], true, Now).Mood);
     }
 
     [Fact]
