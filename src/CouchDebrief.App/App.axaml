@@ -55,6 +55,54 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
+        <Style Selector="TextBlock.big">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="36" />
+            <Setter Property="FontFeatures" Value="tnum" />
+        </Style>
+        <Style Selector="TextBlock.mid">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontFeatures" Value="tnum" />
+        </Style>
+        <Style Selector="Grid.row">
+            <Setter Property="Margin" Value="0,5" />
+        </Style>
+        <!-- The stat where losses look worst: marigold, the only highlight on the dashboard. -->
+        <Style Selector="Grid.row.worst TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="StackPanel.segments">
+            <Setter Property="Spacing" Value="4" />
+        </Style>
+        <Style Selector="RadioButton.segment">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="pill" Background="Transparent" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1"
+                            CornerRadius="14" Padding="12,5">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{StaticResource MutedTextBrush}"
+                                          FontSize="13" FontWeight="SemiBold" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="RadioButton.segment:pointerover /template/ Border#pill">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+        </Style>
+        <Style Selector="RadioButton.segment:checked /template/ Border#pill">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
+        </Style>
+        <Style Selector="RadioButton.segment:checked /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+        </Style>
+        <Style Selector="RadioButton.segment:focus-visible /template/ Border#pill">
+            <Setter Property="BorderBrush" Value="{StaticResource MarigoldBrush}" />
+        </Style>
         <Style Selector="Border.cushion">
             <Setter Property="Background" Value="{StaticResource CushionBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />

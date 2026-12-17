@@ -1,0 +1,69 @@
+using System.Text.Json;
+
+namespace CouchDebrief.Core;
+
+/// <summary>One stretch of time the game was running, in local time.</summary>
+public readonly record struct PlaySession(DateTime Start, DateTime End)
+{
+    public TimeSpan Length => End - Start;
+}
+
+/// <summary>
+/// When the game ran, from the process watcher. Saved replays only cover matches the player chose to save,
+/// so this is the honest source for "how long have you been playing". While the game runs the open session's
+/// end is pushed forward with <see cref="Touch"/>, so a crash loses at most one interval.
+/// </summary>
+public sealed class PlayLog
+{
+    readonly string _path;
+    readonly List<PlaySession> _sessions;
+    bool _open;
+
+    PlayLog(string path, List<PlaySession> sessions) { _path = path; _sessions = sessions; }
+
+    public IReadOnlyList<PlaySession> Sessions => _sessions;
+
+    public static string DefaultPath => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "playtime.json");
+
+    public static PlayLog Load(string? path = null)
+    {
+        path ??= DefaultPath;
+        try
+        {
+            var list = File.Exists(path) ? JsonSerializer.Deserialize<List<PlaySession>>(File.ReadAllText(path)) : null;
+            return new(path, list ?? []);
+        }
+        catch (JsonException) { return new(path, []); }
+    }
+
+    public void Begin(DateTime now)
+    {
+        if (_open) return;
+        _sessions.Add(new(now, now));
+        _open = true;
+        Save();
+    }
+
+    public void Touch(DateTime now)
+    {
+        if (!_open) return;
+        _sessions[^1] = _sessions[^1] with { End = now };
+        Save();
+    }
+
+    public void Stop(DateTime now)
+    {
+        Touch(now);
+        _open = false;
+    }
+
+    void Save()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
+            File.WriteAllText(_path, JsonSerializer.Serialize(_sessions));
+        }
+        catch (IOException) { } // playtime is a nice-to-have; never take the app down over it
+    }
+}

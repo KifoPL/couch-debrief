@@ -14,6 +14,7 @@ public partial class App : Application
 {
     readonly CancellationTokenSource _cts = new();
     MainViewModel? _vm;
+    PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -25,15 +26,32 @@ public partial class App : Application
             var settings = Settings.Load();
             StartupRegistration.Apply(settings.StartWithWindows);
 
-            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings, Analyze = AnalyzeAsync };
+            _playLog = PlayLog.Load();
+            var history = RocketLeague.GameHistory.Load(settings.PlayerId);
+            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings, Analyze = AnalyzeAsync, History = history };
+            _vm.PlaySessions = _playLog.Sessions;
+            _vm.Refresh();
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
 
             // shortcut: a changed replay folder applies after restart; restart the watcher when that gets annoying
-            var watcher = new GameWatcher(RocketLeague.RocketLeague.Definition(settings.ReplayFolderOverride));
-            watcher.GameRunningChanged += running => Dispatcher.UIThread.Post(() => _vm.GameRunning = running);
+            var game = RocketLeague.RocketLeague.Definition(settings.ReplayFolderOverride);
+            var watcher = new GameWatcher(game);
+            watcher.GameRunningChanged += running => Dispatcher.UIThread.Post(() =>
+            {
+                if (running) _playLog.Begin(DateTime.Now); else _playLog.Stop(DateTime.Now);
+                _vm.GameRunning = running;
+            });
+            // Keeps the open play session's end current and lines like "finished 2 minutes ago" fresh.
+            DispatcherTimer.Run(() =>
+            {
+                if (_vm.GameRunning) _playLog.Touch(DateTime.Now);
+                _vm.Refresh();
+                return true;
+            }, TimeSpan.FromMinutes(1));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
             _ = watcher.RunAsync(TimeSpan.FromSeconds(5), _cts.Token);
+            _ = Task.Run(() => BackfillAsync(game, history, _cts.Token));
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
         }
@@ -48,6 +66,7 @@ public partial class App : Application
             id = await RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
             if (id is null) return null;
             var found = id;
+            _vm.History.SetPlayer(found);
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 _vm.Settings = _vm.Settings with { PlayerId = found };
@@ -55,6 +74,50 @@ public partial class App : Application
             });
         }
         return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
+    }
+
+    /// <summary>
+    /// Reads replays saved before this run (newest first, last 120 days) into the history, so the dashboard
+    /// has something to show on first start. Each replay is parsed once; the cache remembers the rest.
+    /// </summary>
+    async Task BackfillAsync(GameDefinition game, RocketLeague.GameHistory history, CancellationToken ct)
+    {
+        try
+        {
+            var folder = game.ReplayFolder;
+            if (!Directory.Exists(folder) || !RocketLeague.Rrrocket.IsAvailable) return;
+            var files = new DirectoryInfo(folder).GetFiles(game.ReplayFilter)
+                .Where(f => f.LastWriteTime > DateTime.Now.AddDays(-120))
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .ToList();
+            if (files.Count == 0) return;
+
+            var id = _vm!.Settings.PlayerId ?? await RocketLeague.PlayerIdentity.FindAsync(files[0].FullName, ct: ct);
+            if (id is null) return;
+            history.SetPlayer(id);
+            if (_vm.Settings.PlayerId is null)
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _vm.Settings = _vm.Settings with { PlayerId = id };
+                    _vm.Settings.Save();
+                });
+
+            var added = 0;
+            foreach (var f in files.Where(f => !history.Knows(f.Name)))
+            {
+                ct.ThrowIfCancellationRequested();
+                try
+                {
+                    if (await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct) is { } played) history.Add(played, f.LastWriteTimeUtc);
+                    else history.Skip(f.Name);
+                }
+                catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name); }
+                if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(_vm.Refresh); }
+            }
+            history.Save();
+            Dispatcher.UIThread.Post(_vm.Refresh);
+        }
+        catch (OperationCanceledException) { }
     }
 
     void ShowMainWindow()

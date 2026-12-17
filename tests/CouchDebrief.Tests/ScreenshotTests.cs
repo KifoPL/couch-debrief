@@ -53,9 +53,27 @@ public class ScreenshotTests
         Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 680);
     }, CancellationToken.None);
 
+    [Fact]
+    public Task Dashboard_renders() => Session.Dispatch(() =>
+    {
+        var now = new DateTime(2026, 12, 17, 20, 30, 0);
+        var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
+        {
+            History = DashboardFixture.History(now), Clock = () => now,
+            PlaySessions = [new(now.AddHours(-5).AddMinutes(-2), now.AddMinutes(-2))],
+        };
+        vm.Refresh();
+        Shot(new MainWindow { DataContext = vm }, "dashboard", 960, 900);
+        Shot(new MainWindow { DataContext = vm }, "dashboard-narrow", 720, 900);
+
+        var fresh = new MainViewModel(new Settings());
+        fresh.Refresh();
+        Shot(new MainWindow { DataContext = fresh }, "dashboard-empty", 960, 800);
+    }, CancellationToken.None);
+
     static RocketLeagueMetrics Game(string result, string score, int length, int dc, int strict, int shots, int missed, double lastMan) => new()
     {
-        File = "x.replay", Date = "2026-12-17 19-02-11", Map = "Stadium_P", Me = "me", Result = result, Score = score,
+        File = $"{result}{score}.replay", Date = "2026-12-17 19-02-11", Map = "Stadium_P", Me = "me", Result = result, Score = score,
         LengthSeconds = length, TeamSize = 2, MyTeam = 0, Conceded = [],
         Players = new Dictionary<string, IReadOnlyDictionary<string, double>>
         {
