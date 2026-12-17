@@ -16,6 +16,9 @@
         <Color x:Key="CouchColor">#2E9CA3</Color>
         <Color x:Key="PaperColor">#FFF9F2</Color>
         <Color x:Key="MutedTextColor">#B8B3DB</Color>
+        <!-- Data colours: wins in a lightened couch teal (7.9:1 on Cushion), losses in dusk, never coral. -->
+        <Color x:Key="WinColor">#5CC8CE</Color>
+        <Color x:Key="LossColor">#8A85B8</Color>
 
         <SolidColorBrush x:Key="RoomBrush" Color="{StaticResource RoomColor}" />
         <SolidColorBrush x:Key="CushionBrush" Color="{StaticResource CushionColor}" />
@@ -25,6 +28,9 @@
         <SolidColorBrush x:Key="CouchBrush" Color="{StaticResource CouchColor}" />
         <SolidColorBrush x:Key="PaperBrush" Color="{StaticResource PaperColor}" />
         <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+        <SolidColorBrush x:Key="WinBrush" Color="{StaticResource WinColor}" />
+        <SolidColorBrush x:Key="LossBrush" Color="{StaticResource LossColor}" />
+        <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
 
         <FontFamily x:Key="DisplayFont">avares://CouchDebrief/Assets/fonts#Fredoka</FontFamily>
     </Application.Resources>
@@ -48,12 +54,30 @@
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
         <Style Selector="TextBlock.win">
-            <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource WinBrush}" />
+        </Style>
+        <!-- Change against the previous period: the arrow carries the meaning, teal only confirms "better". -->
+        <Style Selector="TextBlock.change">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontFeatures" Value="tnum" />
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="TextBlock.change.better">
+            <Setter Property="Foreground" Value="{StaticResource WinBrush}" />
         </Style>
         <Style Selector="TextBlock.label">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <!-- The one dominant number on the dashboard. -->
+        <Style Selector="TextBlock.hero">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="52" />
+            <Setter Property="LineHeight" Value="56" />
+            <Setter Property="FontFeatures" Value="tnum" />
         </Style>
         <Style Selector="TextBlock.big">
             <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
@@ -68,12 +92,80 @@
             <Setter Property="FontFeatures" Value="tnum" />
         </Style>
         <Style Selector="Grid.row">
-            <Setter Property="Margin" Value="0,5" />
+            <Setter Property="Margin" Value="0,6" />
         </Style>
-        <!-- The stat where losses look worst: marigold, the only highlight on the dashboard. -->
-        <Style Selector="Grid.row.worst TextBlock">
+        <!-- The behaviour where losses look worst: Marigold means "the fix", here and in the Next game strip only. -->
+        <Style Selector="Grid.row.worst TextBlock.name">
             <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.fixtag">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
+        </Style>
+        <Style Selector="Border.winbar">
+            <Setter Property="Background" Value="{StaticResource WinBrush}" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="Border.lossbar">
+            <Setter Property="Background" Value="{StaticResource LossBrush}" />
+            <Setter Property="Height" Value="7" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <!-- Result dots: teal disc with W for a win, hollow dusk ring with L for a loss; shape and letter, not colour alone. -->
+        <Style Selector="Border.dot">
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Height" Value="22" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="{StaticResource LossBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.dot TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Foreground" Value="{StaticResource LossBrush}" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.dot.win">
+            <Setter Property="Background" Value="{StaticResource WinBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource WinBrush}" />
+        </Style>
+        <Style Selector="Border.dot.win TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
+        </Style>
+        <!-- Teammate-left dots: filled Paper where the mate left, hollow where they stayed. -->
+        <Style Selector="Ellipse.leftdot">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="Margin" Value="0,0,4,4" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="Stroke" Value="{StaticResource LossBrush}" />
+            <Setter Property="Fill" Value="Transparent" />
+        </Style>
+        <Style Selector="Ellipse.leftdot.left">
+            <Setter Property="Stroke" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Fill" Value="{StaticResource PaperBrush}" />
+        </Style>
+        <Style Selector="Border.daybar">
+            <Setter Property="Background" Value="{StaticResource LossBrush}" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="VerticalAlignment" Value="Bottom" />
+            <Setter Property="Width" Value="16" />
+        </Style>
+        <Style Selector="Border.daybar.today">
+            <Setter Property="Background" Value="{StaticResource PaperBrush}" />
+        </Style>
+        <!-- The Next game strip: the one fix, with a Marigold edge. -->
+        <Style Selector="Border.fix">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="ClipToBounds" Value="True" />
         </Style>
         <Style Selector="StackPanel.segments">
             <Setter Property="Spacing" Value="4" />
@@ -94,14 +186,53 @@
             <Setter Property="Background" Value="{StaticResource CushionBrush}" />
         </Style>
         <Style Selector="RadioButton.segment:checked /template/ Border#pill">
-            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="Background" Value="{StaticResource ShellBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
         </Style>
         <Style Selector="RadioButton.segment:checked /template/ ContentPresenter">
-            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource InkBrush}" />
         </Style>
+        <!-- Focus is a Paper ring everywhere; Marigold is kept for the fix. -->
         <Style Selector="RadioButton.segment:focus-visible /template/ Border#pill">
-            <Setter Property="BorderBrush" Value="{StaticResource MarigoldBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <!-- Quiet pill button (Settings, secondary actions): same shape as the period pills. -->
+        <Style Selector="Button.quiet">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="pill" Background="Transparent" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1"
+                            CornerRadius="14" Padding="14,6">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{StaticResource PaperBrush}"
+                                          FontSize="13" FontWeight="SemiBold" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.quiet:pointerover /template/ Border#pill">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+        </Style>
+        <Style Selector="Button.quiet:focus-visible /template/ Border#pill">
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <!-- Text link for secondary actions: coral is action. -->
+        <Style Selector="Button.link">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="line" Background="Transparent" BorderBrush="Transparent" BorderThickness="0,0,0,1" Padding="0,2">
+                        <ContentPresenter Content="{TemplateBinding Content}" Foreground="{StaticResource ShellBrush}" FontWeight="SemiBold" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.link:pointerover /template/ Border#line">
+            <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
+        </Style>
+        <Style Selector="Button.link:focus-visible /template/ Border#line">
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
         </Style>
         <Style Selector="Border.cushion">
             <Setter Property="Background" Value="{StaticResource CushionBrush}" />

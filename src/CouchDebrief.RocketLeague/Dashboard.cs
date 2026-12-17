@@ -5,8 +5,11 @@ namespace CouchDebrief.RocketLeague;
 
 public enum DashboardPeriod { Week, Month, All }
 
-/// <summary>One metric per match, averaged over the wins and over the losses of a period.</summary>
-public sealed record WinLossStat(string Key, string Label, double Wins, double Losses, bool LowerIsBetter, bool Percent = false)
+/// <summary>
+/// One metric per match, averaged over the wins and over the losses of a period.
+/// Outcome stats (goals, shots, saves) follow from winning, so they never count as the thing to fix.
+/// </summary>
+public sealed record WinLossStat(string Key, string Label, double Wins, double Losses, bool LowerIsBetter, bool Percent = false, bool Outcome = false)
 {
     /// <summary>How much worse losses look than wins, relative to the bigger of the two; 0 when losses are not worse.</summary>
     public double LossGap
@@ -42,26 +45,35 @@ public sealed record DashboardStats
     public required IReadOnlyList<WinLossStat> WinsVsLosses { get; init; }
     /// <summary>Losses where a teammate stopped playing well before the end (left, or disconnected).</summary>
     public required int LossesMateLeft { get; init; }
-    /// <summary>The stat where losses look worst against wins, when there are enough of both to say so.</summary>
+    /// <summary>The behaviour stat where losses look worst against wins, when there are enough of both to say so.</summary>
     public WinLossStat? BiggestGap => Wins >= MinEach && Losses >= MinEach
-        ? WinsVsLosses.Where(s => s.LossGap >= 0.15).MaxBy(s => s.LossGap) : null;
+        ? WinsVsLosses.Where(s => !s.Outcome && s.LossGap >= 0.15).MaxBy(s => s.LossGap) : null;
 
     public const int MinEach = 3;
+
+    /// <summary>Time in game on each of the last seven days, oldest first; the last entry is today.</summary>
+    public required IReadOnlyList<TimeSpan> LastDays { get; init; }
+    /// <summary>Results of the latest games overall (not just this period), oldest first, at most <see cref="Dashboard.RecentCount"/>.</summary>
+    public required IReadOnlyList<bool> RecentWins { get; init; }
 }
 
 /// <summary>Turns game history and playtime into what the dashboard shows. Pure, so it can be tested with a fixed clock.</summary>
 public static class Dashboard
 {
-    static readonly (string Key, string Label, bool LowerIsBetter, bool Percent)[] Compared =
+    static readonly (string Key, string Label, bool LowerIsBetter, bool Percent, bool Outcome)[] Compared =
     [
-        ("goals", "Goals", false, false),
-        ("shots", "Shots on target", false, false),
-        ("missed_shots", "Missed shots", true, false),
-        ("saves", "Saves", false, false),
-        ("double_commits", "Double commits", true, false),
-        ("dc_behind", "Double commits while behind", true, false),
-        ("pct_zero_boost", "Time on zero boost", true, true),
+        ("goals", "Goals", false, false, true),
+        ("shots", "Shots on target", false, false, true),
+        ("missed_shots", "Missed shots", true, false, false),
+        ("saves", "Saves", false, false, true),
+        ("double_commits", "Double commits", true, false, false),
+        ("dc_behind", "Double commits while behind", true, false, false),
+        ("pct_zero_boost", "Time on zero boost", true, true, false),
     ];
+
+    public const int RecentCount = 10;
+    /// <summary>Fewer games than this in the previous period and the dashboard shows no change against it.</summary>
+    public const int MinPrevious = 5;
 
     /// <summary>A teammate tracked for less than this share of my time is taken to have left.</summary>
     public const double MateLeftShare = 0.75;
@@ -77,7 +89,7 @@ public static class Dashboard
         DashboardPeriod period, DateTime now)
     {
         var from = Start(period, now);
-        var inPeriod = games.Where(g => from is null || PlayedAt(g) is not { } t || t >= from).ToList();
+        var inPeriod = games.Where(g => from is null || PlayedAt(g) is not { } t || (t >= from && t <= now)).ToList();
         var mine = inPeriod.Select(g => g.Players[g.Me]).ToList();
         var wins = inPeriod.Where(g => g.Result == "W").ToList();
         var losses = inPeriod.Where(g => g.Result == "L").ToList();
@@ -106,9 +118,25 @@ public static class Dashboard
             PerWeek = TimeSpan.FromTicks((long)(Overlap(all, periodStart, now).Ticks / weeks)),
             Today = Overlap(all, now.Date, now),
             PlaytimeFromReplays = !logged,
-            WinsVsLosses = [.. Compared.Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent))],
+            WinsVsLosses = [.. Compared.Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent, c.Outcome))],
             LossesMateLeft = losses.Count(MateLeft),
+            LastDays = [.. Enumerable.Range(0, 7).Select(i => now.Date.AddDays(i - 6)).Select(d => Overlap(all, d, d.AddDays(1) < now ? d.AddDays(1) : now))],
+            RecentWins = [.. games.Select(g => (g, At: PlayedAt(g))).Where(x => x.At is not null && x.At <= now).OrderBy(x => x.At)
+                .TakeLast(RecentCount).Select(x => x.g.Result == "W")],
         };
+    }
+
+    /// <summary>
+    /// The same period length just before this one (the 7 or 30 days before), for showing change.
+    /// Null for all time, or when too few dated games fall in it to compare against.
+    /// </summary>
+    public static DashboardStats? Previous(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> sessions,
+        DashboardPeriod period, DateTime now)
+    {
+        if (Start(period, now) is not { } from) return null;
+        var dated = games.Where(g => PlayedAt(g) is not null).ToList();
+        var prev = Build(dated, sessions, period, from);
+        return prev.Games >= MinPrevious ? prev : null;
     }
 
     /// <summary>When the match was played (the replay header date, local time), or null if it can't be read.</summary>
