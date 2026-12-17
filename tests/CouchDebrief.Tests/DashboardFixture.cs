@@ -38,4 +38,17 @@ static class DashboardFixture
         }
         return h;
     }
+
+    /// <summary><see cref="History"/> plus 10 older games 32 to 50 days back (4W 6L, more double commits), so "30 days" has something to compare with.</summary>
+    public static GameHistory HistoryWithPast(DateTime now)
+    {
+        var h = History(now);
+        for (var i = 0; i < 10; i++)
+        {
+            var win = i % 5 is 0 or 3;
+            var at = now.AddDays(-32 - i * 2).AddHours(-2);
+            h.Add(Game(at, win, dc: win ? 4 : 6, missed: 2, goals: win ? 1.2 : 0.4, shots: win ? 2 : 1.2, saves: 1.2), at.ToUniversalTime());
+        }
+        return h;
+    }
 }
