@@ -18,19 +18,20 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="tools\rrrocket-LICENSE.txt" Link="tools\rrrocket-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="tools\rrrocket-LICENSE.txt" Link="tools\rrrocket-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- rrrocket (MIT) is downloaded from its GitHub release on first build instead of living in git. -->
-  <Target Name="FetchRrrocket" BeforeTargets="AssignTargetPaths" Condition="!Exists('$(RrrocketCache)$(RrrocketName)\rrrocket.exe')">
+  <!-- rrrocket (MIT) is downloaded from its GitHub release on first build instead of living in git.
+       The item is static (a plain path is included even before the file exists) so publish of the app sees it too. -->
+  <ItemGroup>
+    <None Include="$(RrrocketCache)$(RrrocketName)\rrrocket.exe" Link="tools\rrrocket.exe"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="FetchRrrocket" BeforeTargets="BeforeBuild;AssignTargetPaths;GetCopyToPublishDirectoryItems"
+          Condition="!Exists('$(RrrocketCache)$(RrrocketName)\rrrocket.exe')">
     <DownloadFile SourceUrl="https://github.com/nickbabcock/rrrocket/releases/download/v$(RrrocketVersion)/$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
     <Unzip SourceFiles="$(RrrocketCache)$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
-  </Target>
-
-  <Target Name="IncludeRrrocket" BeforeTargets="AssignTargetPaths" DependsOnTargets="FetchRrrocket">
-    <ItemGroup>
-      <None Include="$(RrrocketCache)$(RrrocketName)\rrrocket.exe" Link="tools\rrrocket.exe" CopyToOutputDirectory="PreserveNewest" />
-    </ItemGroup>
   </Target>
 
 </Project>

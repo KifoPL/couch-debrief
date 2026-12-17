@@ -2,5 +2,9 @@
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The SDK's SourceLink git reader can't open SHA-256 repositories yet, which fails every build.
+         CI passes the commit in via SourceRevisionId instead. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 </Project>

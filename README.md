@@ -17,6 +17,12 @@ Status: early bootstrap. The watcher and tray work; replay analysis and the AI c
 
 Bring your own API key, or (later) subscribe to use ours.
 
+## Download
+
+Every push to `main` is built by CI and published as the **dev** pre-release on the Releases page:
+a zip with `CouchDebrief.exe` (self-contained, no .NET install needed) and `tools\rrrocket.exe`.
+It is not code-signed yet, so SmartScreen warns on first run.
+
 ## Build
 
 Needs the .NET 10 SDK.
@@ -25,6 +31,13 @@ Needs the .NET 10 SDK.
 dotnet build
 dotnet test
 dotnet run --project src/CouchDebrief.App
+```
+
+Or the whole pipeline (build, test, Windows zip in `artifacts/`), the same one CI runs:
+
+```
+dotnet tool restore
+dotnet cake --target=Package
 ```
 
 The first build downloads rrrocket from its GitHub release into `obj/`.
