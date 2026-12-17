@@ -1,0 +1,62 @@
+using System.Text.Json;
+
+namespace CouchDebrief.Tests;
+
+/// <summary>Builds just enough of rrrocket's JSON for the analyzer: player n drives car 10+n and owns PRI 20+n.</summary>
+sealed class FakeReplay
+{
+    public const string Me = "1";
+    static readonly string[] Objects =
+    [
+        "Archetypes.Teams.Team0", "Archetypes.Teams.Team1", "Archetypes.Ball.Ball_Default", "Archetypes.Car.Car_Default",
+        "TAGame.Default__PRI_TA", "TAGame.RBActor_TA:ReplicatedRBState", "Engine.Pawn:PlayerReplicationInfo",
+        "Engine.PlayerReplicationInfo:PlayerName", "Engine.PlayerReplicationInfo:Team", "TAGame.PRI_TA:BallTouches",
+    ];
+    const int BallId = 3;
+
+    readonly List<object> _frames = [], _stats = [];
+    List<object> _new = [NewActor(0, 0), NewActor(1, 1), NewActor(BallId, 2)], _updated = [];
+
+    static object NewActor(int id, int obj) =>
+        new { actor_id = id, object_id = obj, initial_trajectory = new { location = new { x = 0, y = 0, z = 93 } } };
+
+    FakeReplay Update(int id, string obj, object attribute)
+    {
+        _updated.Add(new { actor_id = id, object_id = Array.IndexOf(Objects, obj), attribute });
+        return this;
+    }
+
+    FakeReplay Body(int id, double x, double y, double z, double vx, double vy, double vz) =>
+        Update(id, "TAGame.RBActor_TA:ReplicatedRBState",
+            new { RigidBody = new { location = new { x, y, z }, linear_velocity = new { x = vx, y = vy, z = vz } } });
+
+    /// <summary>The first player added is the coached one.</summary>
+    public FakeReplay Player(int n, string name, int team)
+    {
+        _stats.Add(new { Name = name, OnlineID = _stats.Count == 0 ? Me : "other" + n, Team = team, Shots = 0 });
+        _new.Add(NewActor(10 + n, 3));
+        _new.Add(NewActor(20 + n, 4));
+        return Update(20 + n, "Engine.PlayerReplicationInfo:PlayerName", new { String = name })
+            .Update(20 + n, "Engine.PlayerReplicationInfo:Team", new { ActiveActor = new { active = true, actor = team } })
+            .Update(10 + n, "Engine.Pawn:PlayerReplicationInfo", new { ActiveActor = new { active = true, actor = 20 + n } });
+    }
+
+    public FakeReplay Ball(double x, double y, double z = 93, double vx = 0, double vy = 0, double vz = 0) => Body(BallId, x, y, z, vx, vy, vz);
+    public FakeReplay Car(int n, double x, double y, double z = 17, double vx = 0, double vy = 0, double vz = 0) => Body(10 + n, x, y, z, vx, vy, vz);
+    public FakeReplay Touches(int n, int count) => Update(20 + n, "TAGame.PRI_TA:BallTouches", new { Int = count });
+
+    /// <summary>Ends the frame that the calls since the previous Frame() described.</summary>
+    public FakeReplay Frame(double time, double delta = 0.1)
+    {
+        _frames.Add(new { time, delta, new_actors = _new, deleted_actors = Array.Empty<int>(), updated_actors = _updated });
+        (_new, _updated) = ([], []);
+        return this;
+    }
+
+    public JsonElement Build() => JsonSerializer.SerializeToElement(new
+    {
+        properties = new { TeamSize = 2, PlayerStats = _stats },
+        objects = Objects,
+        network_frames = new { frames = _frames },
+    });
+}

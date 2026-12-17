@@ -21,6 +21,9 @@
   </ItemGroup>
 
   <ItemGroup>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\CouchDebrief.Core\CouchDebrief.Core.csproj" />
     <ProjectReference Include="..\..\src\CouchDebrief.RocketLeague\CouchDebrief.RocketLeague.csproj" />
     <ProjectReference Include="..\..\src\CouchDebrief.App\CouchDebrief.App.csproj" />

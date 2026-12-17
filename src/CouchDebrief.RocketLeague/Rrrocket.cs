@@ -6,13 +6,20 @@ namespace CouchDebrief.RocketLeague;
 /// <summary>Runs the bundled rrrocket (MIT, github.com/nickbabcock/rrrocket) to turn a .replay into JSON with network frames.</summary>
 public static class Rrrocket
 {
-    public static string ExePath => Path.Combine(AppContext.BaseDirectory, "tools",
-        OperatingSystem.IsWindows() ? "rrrocket.exe" : "rrrocket");
+    static readonly string Name = OperatingSystem.IsWindows() ? "rrrocket.exe" : "rrrocket";
+    static string Bundled => Path.Combine(AppContext.BaseDirectory, "tools", Name);
+
+    /// <summary>The bundled binary, or one on PATH (the build only downloads the Windows one).</summary>
+    public static string ExePath => (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)
+        .Where(d => d != "").Select(d => Path.Combine(d, Name)).Prepend(Bundled).FirstOrDefault(File.Exists) ?? Bundled;
+
+    public static bool IsAvailable => File.Exists(ExePath);
 
     public static async Task<JsonDocument> ParseAsync(string replayPath, CancellationToken ct = default)
     {
-        if (!File.Exists(ExePath)) throw new FileNotFoundException("rrrocket is missing next to the app", ExePath);
-        var psi = new ProcessStartInfo(ExePath) { RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
+        var exe = ExePath;
+        if (!File.Exists(exe)) throw new FileNotFoundException("rrrocket is missing next to the app", exe);
+        var psi = new ProcessStartInfo(exe) { RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         psi.ArgumentList.Add("-n");
         psi.ArgumentList.Add(replayPath);
 

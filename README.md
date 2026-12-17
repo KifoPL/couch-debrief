@@ -29,6 +29,10 @@ dotnet run --project src/CouchDebrief.App
 
 The first build downloads rrrocket from its GitHub release into `obj/`.
 
+The replay metrics are checked against the output of the original Python script. Those tests need real
+replays, which are not in git: set `RL_REPLAY_DIR` to a folder that holds them plus a `parity/` folder with the script output (see `PythonParityTests.cs`; and, outside Windows, have
+`rrrocket` on `PATH`). Without that they are skipped.
+
 ## Layout
 
 | Project | What it holds |

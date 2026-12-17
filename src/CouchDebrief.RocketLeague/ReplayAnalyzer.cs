@@ -1,0 +1,410 @@
+using System.Globalization;
+using System.Text.Json;
+using CouchDebrief.Core;
+
+namespace CouchDebrief.RocketLeague;
+
+/// <summary>Where the coached player stood when the other team scored. Y is mirrored so the own goal is at -5120.</summary>
+public sealed record ConcededGoal(int TimeSeconds, int MyY, int DistOwnGoal, int MyBoost, bool LastBack, int? MateY);
+
+public sealed record RocketLeagueMetrics : ReplayMetrics
+{
+    public required int? TeamSize { get; init; }
+    public required int MyTeam { get; init; }
+    public required IReadOnlyList<ConcededGoal> Conceded { get; init; }
+}
+
+/// <summary>
+/// Per-player boost, positioning, double-commit, whiff and shot metrics from rrrocket's JSON.
+/// A line-for-line port of rl-coach's rl_analyze.py: same thresholds, same accumulation order,
+/// same rounding, so both produce the same numbers. Metric names are the script's JSON keys.
+/// </summary>
+public static class ReplayAnalyzer
+{
+    const double Supersonic = 2200;
+    /// <summary>Half-field split into thirds: |y| &gt; 1707 is a defensive/offensive third.</summary>
+    public const double Third = 5120 * 2 / 3.0 / 2;
+    // double commit: both teammates within this distance of the ball
+    const double DcDistance = 600;
+    // strict double commit: also both closing on the ball at more than this, uu/s
+    const double DcStrictClosing = 300;
+    // whiff: you drive/jump at the ball and pass close without anyone touching it
+    const double WhiffStart = 300;     // uu, car-ball distance where an approach starts being watched
+    const double WhiffClose = 220;     // uu, closest approach must get under this (contact is ~110-160)
+    const double WhiffClosing = 400;   // uu/s, minimum closing speed toward the ball
+    const double WhiffSettle = 0.5;    // s after closest approach with no touch -> whiff
+    const double DribbleRel = 300;     // uu/s, car and ball moving together this closely = dribble, ignore
+    // shot attempt: a touch in the attacking half that sends the ball at the goal mouth
+    const double ShotEval = 0.15;      // s after the touch to read ball velocity
+    const double ShotMinVy = 500;      // uu/s toward the opponent goal
+    const double ShotMaxT = 3.0;       // s to reach the goal line
+    const double ShotHalfW = 1300;     // uu, |x| at the goal line (goal half-width is ~893)
+
+    const string Ball = "Archetypes.Ball.Ball_Default", Car = "Archetypes.Car.Car_Default";
+
+    readonly record struct Vec(double X, double Y, double Z)
+    {
+        public double Length => Math.Sqrt(X * X + Y * Y + Z * Z);
+        public double Dot(Vec o) => X * o.X + Y * o.Y + Z * o.Z;
+        public Vec MirrorY(int sgn) => new(X, Y * sgn, Z);
+        public static Vec operator -(Vec a, Vec b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+    }
+
+    sealed class Pri { public string? Name; public int? TeamActor; public int Touches; }
+    sealed class Whiff { public double T0, DMin, TMin, Y; }
+    readonly record struct Player(string Name, int Team, Vec Pos, Vec Vel, double Boost, int Sgn);
+
+    sealed class Acc
+    {
+        public int Team;
+        public double T, Speed, Supersonic, Boost, ZeroBoost, FullBoost, DefThird, OffThird, AheadOfBall, Air, Ground,
+            DistBall, LastMan, MateDist, BothAhead, BoostCollected, BoostUsed;
+        public int DoubleCommits, DcDef, DcMid, DcOff, DcAhead, DcTied, DcBehind, DcKickoff, DcStrict, DcsDef, DcsBehind,
+            Whiffs, WhiffDef, WhiffOff, ShotAttempts;
+        public bool InDc, InStrictDc;
+    }
+
+    public static async Task<RocketLeagueMetrics?> AnalyzeAsync(string replayPath, string me, CancellationToken ct = default)
+    {
+        using var doc = await Rrrocket.ParseAsync(replayPath, ct);
+        return Analyze(doc.RootElement, Path.GetFileName(replayPath), me);
+    }
+
+    /// <summary>Returns null when <paramref name="me"/> (an online id, e.g. a SteamID64) did not play in this replay.</summary>
+    public static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me)
+    {
+        var props = replay.GetProperty("properties");
+        var objs = replay.GetProperty("objects").EnumerateArray().Select(o => o.GetString() ?? "").ToArray();
+        var header = new OrderedDictionary<string, JsonElement>();
+        if (props.TryGetProperty("PlayerStats", out var playerStats))
+            foreach (var p in playerStats.EnumerateArray()) header[p.GetProperty("Name").GetString()!] = p;
+        var myName = header.FirstOrDefault(h => h.Value.TryGetProperty("OnlineID", out var id)
+            && (id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText()) == me).Key;
+        if (myName is null) return null;
+        var goalFrames = new Dictionary<int, int?>();
+        if (props.TryGetProperty("Goals", out var goals))
+            foreach (var g in goals.EnumerateArray())
+                goalFrames[g.GetProperty("frame").GetInt32()] = g.TryGetProperty("PlayerTeam", out var pt) ? pt.GetInt32() : null;
+
+        // Ordered dictionaries where the script relies on Python's insertion order (first teammate, first PRI with a name).
+        var kind = new Dictionary<int, string>();                 // actor id -> object name
+        var teamOfTeamActor = new Dictionary<int, int>();         // team actor id -> 0/1
+        var pri = new OrderedDictionary<int, Pri>();              // PRI actor -> name, team actor, touches
+        var carPri = new Dictionary<int, int>();                  // car -> PRI
+        var compCar = new Dictionary<int, int>();                 // boost component -> car
+        var carState = new OrderedDictionary<int, (Vec? Pos, Vec Vel)>();
+        (Vec? Pos, Vec Vel)? ball = null;
+        var boost = new Dictionary<int, double>();                // PRI -> boost 0..100 (kept across car respawns)
+        var boostCompVal = new OrderedDictionary<int, double>();
+
+        var acc = new OrderedDictionary<string, Acc>();
+        var scoredAgainst = new List<(double Time, int? Team, OrderedDictionary<string, (int? Team, Vec Pos, double Boost)> Snap)>();
+        bool live = false;
+        double liveStart = 0, firstTime = 0, lastTouchAny = -1e9;
+        int[] teamScore = [0, 0];
+        var prevBoost = new Dictionary<string, double>();
+        var lastTouch = new Dictionary<string, double>();         // name -> time of their last ball touch
+        var whiffState = new Dictionary<string, Whiff>();         // name -> approach being watched
+        var whiffCool = new Dictionary<string, double>();         // name -> time before which no new approach is watched
+        var shotPending = new List<(double EvalTime, string Name, int Sgn)>();
+        var players = new List<Player>();
+
+        Pri PriOf(int id) { if (!pri.TryGetValue(id, out var d)) pri[id] = d = new Pri(); return d; }
+        Acc AccOf(string name) { if (!acc.TryGetValue(name, out var a)) acc[name] = a = new Acc(); return a; }
+        int? TeamOf(Pri? d) => d?.TeamActor is int ta && teamOfTeamActor.TryGetValue(ta, out var t) ? t : null;
+        Pri? PriOfCar(int car) => carPri.TryGetValue(car, out var p) ? pri.GetValueOrDefault(p) : null;
+        double BoostOfCar(int car) => carPri.TryGetValue(car, out var p) ? boost.GetValueOrDefault(p) : 0;
+
+        var fi = -1;
+        foreach (var f in replay.GetProperty("network_frames").GetProperty("frames").EnumerateArray())
+        {
+            fi++;
+            var now = f.GetProperty("time").GetDouble();
+            if (fi == 0) firstTime = now;
+
+            foreach (var a in f.GetProperty("new_actors").EnumerateArray())
+            {
+                var id = a.GetProperty("actor_id").GetInt32();
+                var n = kind[id] = objs[a.GetProperty("object_id").GetInt32()];
+                if (n == "Archetypes.Teams.Team0") teamOfTeamActor[id] = 0;
+                if (n == "Archetypes.Teams.Team1") teamOfTeamActor[id] = 1;
+                if (n == Ball) ball = (ReadVec(a.GetProperty("initial_trajectory").GetProperty("location")) ?? new Vec(0, 0, 93), default);
+            }
+            foreach (var d in f.GetProperty("deleted_actors").EnumerateArray())
+            {
+                var id = d.GetInt32();
+                carState.Remove(id); carPri.Remove(id); compCar.Remove(id);
+            }
+            foreach (var u in f.GetProperty("updated_actors").EnumerateArray())
+            {
+                var id = u.GetProperty("actor_id").GetInt32();
+                var attr = u.GetProperty("attribute");
+                switch (objs[u.GetProperty("object_id").GetInt32()])
+                {
+                    case "TAGame.RBActor_TA:ReplicatedRBState":
+                        var rb = attr.GetProperty("RigidBody");
+                        var st = (ReadVec(rb.GetProperty("location")), ReadVec(rb.GetProperty("linear_velocity")) ?? default);
+                        var k = kind.GetValueOrDefault(id);
+                        if (k == Ball) ball = st;
+                        else if (k == Car) carState[id] = st;
+                        break;
+                    case "Engine.Pawn:PlayerReplicationInfo": carPri[id] = Actor(attr); break;
+                    case "TAGame.CarComponent_TA:Vehicle": compCar[id] = Actor(attr); break;
+                    case "TAGame.CarComponent_Boost_TA:ReplicatedBoost":
+                        boostCompVal[id] = attr.GetProperty("ReplicatedBoost").GetProperty("boost_amount").GetInt32() * 100 / 255.0;
+                        break;
+                    case "Engine.PlayerReplicationInfo:PlayerName": PriOf(id).Name = attr.GetProperty("String").GetString(); break;
+                    case "Engine.PlayerReplicationInfo:Team": PriOf(id).TeamActor = Actor(attr); break;
+                    case "TAGame.PRI_TA:BallTouches":
+                        var d = PriOf(id);
+                        var touches = attr.GetProperty("Int").GetInt32();
+                        if (touches > d.Touches && !string.IsNullOrEmpty(d.Name))
+                        {
+                            lastTouch[d.Name] = lastTouchAny = now;
+                            if (TeamOf(d) is int tt) shotPending.Add((now + ShotEval, d.Name, tt == 0 ? 1 : -1));
+                        }
+                        d.Touches = touches;
+                        break;
+                }
+            }
+
+            foreach (var (comp, val) in boostCompVal)
+                if (compCar.TryGetValue(comp, out var car) && carPri.TryGetValue(car, out var p)) boost[p] = val;
+
+            // live play starts when the ball leaves the kickoff spot and ends on a goal
+            if (!live && ball?.Pos is Vec b0 && (Math.Abs(b0.X) > 5 || Math.Abs(b0.Y) > 5))
+            {
+                live = true;
+                liveStart = now;
+            }
+            if (goalFrames.TryGetValue(fi, out var scoringTeam))
+            {
+                live = false;
+                whiffState.Clear(); shotPending.Clear();
+                if (scoringTeam is 0 or 1) teamScore[scoringTeam.Value]++;
+                var snap = new OrderedDictionary<string, (int? Team, Vec Pos, double Boost)>();
+                foreach (var (car, (pos, _)) in carState)
+                {
+                    var d = PriOfCar(car);
+                    if (!string.IsNullOrEmpty(d?.Name) && pos is Vec at) snap[d.Name] = (TeamOf(d), at, BoostOfCar(car));
+                }
+                scoredAgainst.Add((now, scoringTeam, snap));
+                continue;
+            }
+            var dt = f.GetProperty("delta").GetDouble();
+            if (!live || dt <= 0 || dt > 0.5) continue;
+
+            players.Clear();
+            foreach (var (car, (pos, vel)) in carState)
+            {
+                var d = PriOfCar(car);
+                if (d?.Name is null || TeamOf(d) is not int tm || pos is not Vec at) continue;
+                var sgn = tm == 0 ? 1 : -1;      // team 0 defends -y; make "forward" positive for everyone
+                players.Add(new(d.Name, tm, at.MirrorY(sgn), vel, BoostOfCar(car), sgn));
+            }
+            var bpos = ball?.Pos ?? new Vec(0, 0, 93);
+            var bvel = ball?.Vel ?? default;
+
+            // shot attempts: read the ball's path shortly after each touch
+            for (var i = 0; i < shotPending.Count; i++)
+            {
+                var (evalTime, name, sgn) = shotPending[i];
+                if (now < evalTime) continue;
+                shotPending.RemoveAt(i--);
+                double fy = bvel.Y * sgn, yMe = bpos.Y * sgn;
+                if (yMe > 0 && fy > ShotMinVy)
+                {
+                    var t = (5120 - yMe) / fy;
+                    if (t < ShotMaxT && Math.Abs(bpos.X + bvel.X * t) < ShotHalfW) AccOf(name).ShotAttempts++;
+                }
+            }
+
+            foreach (var (nm, tm, pos, vel, bst, sgn) in players)
+            {
+                var a = AccOf(nm);
+                a.Team = tm;
+                a.T += dt;
+                var spd = vel.Length;
+                a.Speed += spd * dt;
+                if (spd >= Supersonic) a.Supersonic += dt;
+                a.Boost += bst * dt;
+                if (bst < 1) a.ZeroBoost += dt;
+                if (bst > 99) a.FullBoost += dt;
+                if (pos.Y < -Third) a.DefThird += dt;
+                if (pos.Y > Third) a.OffThird += dt;
+                var bm = bpos.MirrorY(sgn);      // ball in this player's mirrored frame
+                if (pos.Y > bm.Y) a.AheadOfBall += dt;
+                if (pos.Z > 250) a.Air += dt;
+                if (pos.Z < 25) a.Ground += dt;
+                var distBall = (pos - bm).Length;
+                a.DistBall += distBall * dt;
+
+                var mateIndex = players.FindIndex(q => q.Team == tm && q.Name != nm);
+                if (mateIndex >= 0)
+                {
+                    var mate = players[mateIndex];
+                    if (pos.Y < mate.Pos.Y) a.LastMan += dt;
+                    a.MateDist += (pos - mate.Pos).Length * dt;
+                    if (pos.Y > bm.Y && mate.Pos.Y > bm.Y) a.BothAhead += dt;
+
+                    var diff = teamScore[tm] - teamScore[1 - tm];
+                    var close = distBall < DcDistance && (mate.Pos - bm).Length < DcDistance;
+                    if (close && !a.InDc)
+                    {
+                        a.DoubleCommits++;
+                        if (bm.Y < -Third) a.DcDef++; else if (bm.Y > Third) a.DcOff++; else a.DcMid++;
+                        if (diff > 0) a.DcAhead++; else if (diff < 0) a.DcBehind++; else a.DcTied++;
+                        if (now - liveStart < 3) a.DcKickoff++;
+                    }
+                    a.InDc = close;
+
+                    double ClosingOn(Vec carPos, Vec carVel)
+                    {
+                        var r = bm - carPos;
+                        var dist = r.Length;
+                        return carVel.MirrorY(sgn).Dot(r) / (dist == 0 ? 1.0 : dist);
+                    }
+                    // at most one strict commit per loose (close) episode
+                    if (close && !a.InStrictDc && ClosingOn(pos, vel) > DcStrictClosing && ClosingOn(mate.Pos, mate.Vel) > DcStrictClosing)
+                    {
+                        a.DcStrict++;
+                        if (bm.Y < -Third) a.DcsDef++;
+                        if (diff < 0) a.DcsBehind++;
+                        a.InStrictDc = true;
+                    }
+                    if (!close) a.InStrictDc = false;
+                }
+
+                // whiffs, in raw world coordinates
+                var rel = bpos - pos.MirrorY(sgn);
+                var dball = rel.Length;
+                if (dball == 0) dball = 1.0;
+                var rv = vel - bvel;
+                var closing = rv.Dot(rel) / dball;
+                if (!whiffState.TryGetValue(nm, out var ws))
+                {
+                    if (dball < WhiffStart && closing > WhiffClosing && rv.Length > DribbleRel
+                        && now - lastTouch.GetValueOrDefault(nm, -1e9) > 1.0 && now >= whiffCool.GetValueOrDefault(nm)
+                        && now - liveStart > 3)
+                        whiffState[nm] = new Whiff { T0 = now, DMin = dball, TMin = now, Y = pos.Y };
+                }
+                else
+                {
+                    if (dball < ws.DMin) { ws.DMin = dball; ws.TMin = now; ws.Y = pos.Y; }
+                    if (lastTouchAny >= ws.T0 - 0.05)
+                    {
+                        whiffState.Remove(nm); whiffCool[nm] = now + 0.5;
+                    }
+                    else if (now - ws.TMin > WhiffSettle)
+                    {
+                        whiffState.Remove(nm); whiffCool[nm] = now + 1.5;
+                        if (ws.DMin < WhiffClose)
+                        {
+                            a.Whiffs++;
+                            if (ws.Y < -Third) a.WhiffDef++;
+                            if (ws.Y > Third) a.WhiffOff++;
+                        }
+                    }
+                }
+
+                if (prevBoost.TryGetValue(nm, out var prev))
+                {
+                    if (bst > prev + 0.5) a.BoostCollected += bst - prev;
+                    else if (bst < prev) a.BoostUsed += prev - bst;
+                }
+                prevBoost[nm] = bst;
+            }
+        }
+
+        var myTeam = acc.TryGetValue(myName, out var mine) ? mine.Team : Int(header[myName], "Team");
+        var conceded = new List<ConcededGoal>();
+        foreach (var (time, scoringTeam, snap) in scoredAgainst)
+        {
+            if (scoringTeam == myTeam || !snap.TryGetValue(myName, out var me0)) continue;
+            var sgn = me0.Team == 0 ? 1 : -1;
+            var mates = snap.Where(s => s.Value.Team == me0.Team && s.Key != myName).Select(s => s.Value.Pos.Y * sgn).ToList();
+            var y = me0.Pos.Y * sgn;
+            conceded.Add(new(
+                TimeSeconds: RoundInt(time - firstTime),
+                MyY: RoundInt(y),
+                DistOwnGoal: RoundInt(new Vec(me0.Pos.X, y + 5120, 0).Length),
+                MyBoost: RoundInt(me0.Boost),
+                LastBack: mates.Count > 0 && y < mates[0],
+                MateY: mates.Count > 0 ? RoundInt(mates[0]) : null));
+        }
+
+        var stats = new Dictionary<string, IReadOnlyDictionary<string, double>>();
+        foreach (var (nm, a) in acc)
+        {
+            var t = a.T == 0 ? 1 : a.T;
+            double Pct(double x) => Round(100 * x / t, 1);
+            var h = header.GetValueOrDefault(nm);
+            var shots = Int(h, "Shots");
+            var attempts = Math.Max(a.ShotAttempts, shots);
+            stats[nm] = new Dictionary<string, double>
+            {
+                ["team"] = a.Team, ["minutes"] = Round(t / 60, 2),
+                ["avg_speed"] = Round(a.Speed / t), ["pct_supersonic"] = Pct(a.Supersonic),
+                ["avg_boost"] = Round(a.Boost / t, 1), ["pct_zero_boost"] = Pct(a.ZeroBoost), ["pct_full_boost"] = Pct(a.FullBoost),
+                ["boost_per_min"] = Round(a.BoostCollected / (t / 60)), ["used_per_min"] = Round(a.BoostUsed / (t / 60)),
+                ["pct_def_third"] = Pct(a.DefThird), ["pct_off_third"] = Pct(a.OffThird),
+                ["pct_ahead_of_ball"] = Pct(a.AheadOfBall), ["pct_air"] = Pct(a.Air), ["pct_ground"] = Pct(a.Ground),
+                ["avg_dist_ball"] = Round(a.DistBall / t), ["pct_last_man"] = Pct(a.LastMan),
+                ["avg_mate_dist"] = Round(a.MateDist / t), ["pct_both_ahead"] = Pct(a.BothAhead),
+                ["double_commits"] = a.DoubleCommits,
+                ["dc_strict"] = a.DcStrict, ["dcs_def"] = a.DcsDef, ["dcs_behind"] = a.DcsBehind,
+                ["dc_def"] = a.DcDef, ["dc_mid"] = a.DcMid, ["dc_off"] = a.DcOff,
+                ["dc_ahead"] = a.DcAhead, ["dc_tied"] = a.DcTied, ["dc_behind"] = a.DcBehind, ["dc_kickoff"] = a.DcKickoff,
+                ["touches"] = pri.Values.FirstOrDefault(d => d.Name == nm)?.Touches ?? 0,
+                ["whiffs"] = a.Whiffs, ["whiff_def"] = a.WhiffDef, ["whiff_off"] = a.WhiffOff,
+                ["shot_attempts"] = attempts, ["missed_shots"] = attempts - shots,
+                ["score"] = Int(h, "Score"), ["goals"] = Int(h, "Goals"), ["assists"] = Int(h, "Assists"),
+                ["saves"] = Int(h, "Saves"), ["shots"] = shots,
+            };
+        }
+
+        int myScore = Int(props, $"Team{myTeam}Score"), opScore = Int(props, $"Team{1 - myTeam}Score");
+        return new RocketLeagueMetrics
+        {
+            File = file,
+            Date = Str(props, "Date"),
+            Map = Str(props, "MapName"),
+            TeamSize = props.TryGetProperty("TeamSize", out var ts) ? ts.GetInt32() : null,
+            Me = myName,
+            MyTeam = myTeam,
+            Result = myScore > opScore ? "W" : "L",
+            Score = $"{myScore}-{opScore}",
+            LengthSeconds = RoundInt(props.TryGetProperty("TotalSecondsPlayed", out var len) ? len.GetDouble() : 0),
+            Players = stats,
+            Conceded = conceded,
+        };
+    }
+
+    static Vec? ReadVec(JsonElement e) => e.ValueKind == JsonValueKind.Object
+        ? new Vec(e.GetProperty("x").GetDouble(), e.GetProperty("y").GetDouble(), e.GetProperty("z").GetDouble())
+        : null;
+
+    static int Actor(JsonElement attr) => attr.GetProperty("ActiveActor").GetProperty("actor").GetInt32();
+
+    static int Int(JsonElement obj, string name) =>
+        obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out var v) ? v.GetInt32() : 0;
+
+    static string Str(JsonElement obj, string name) => obj.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "";
+
+    static int RoundInt(double x) => (int)Round(x);
+
+    /// <summary>
+    /// Python's round(): the nearest value with that many decimals to the exact binary number, exact ties to even.
+    /// Math.Round(x, digits) multiplies first and so gets e.g. 1.05 wrong (1.0 instead of 1.1).
+    /// </summary>
+    internal static double Round(double x, int digits = 0)
+    {
+        // An exact tie needs a fraction that is a multiple of 1/2^(digits+1); then scaling by 10^digits is exact too.
+        if (digits == 0 || Math.ScaleB(x, digits + 1) % 1 == 0)
+        {
+            var p = Math.Pow(10, digits);
+            return Math.Round(x * p, MidpointRounding.ToEven) / p;
+        }
+        return double.Parse(x.ToString("F" + digits, CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+    }
+}

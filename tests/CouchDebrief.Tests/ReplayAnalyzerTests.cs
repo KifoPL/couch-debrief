@@ -1,0 +1,117 @@
+using CouchDebrief.RocketLeague;
+
+namespace CouchDebrief.Tests;
+
+public class ReplayAnalyzerTests
+{
+    [Fact]
+    public void Double_commit_counts_once_per_episode_and_strict_needs_both_closing()
+    {
+        // Team 0 defends -y, so a ball at y = -3000 is in their defensive third.
+        var replay = new FakeReplay().Player(1, "me", 0).Player(2, "mate", 0)
+            .Ball(0, -3000, z: 17).Car(1, 0, -4500).Car(2, 1000, -4500).Frame(0, delta: 0)
+            // both within 600 uu, but only I am driving at the ball: loose, not strict
+            .Car(1, -300, -3000, vx: 500).Car(2, 300, -3000).Frame(0.1)
+            // now my mate closes too: strict, once, however long it lasts
+            .Car(2, 300, -3000, vx: -500).Frame(0.2)
+            .Frame(0.3)
+            // mate leaves, then we both go again after the kickoff window
+            .Car(2, 2000, -3000, vx: -500).Frame(0.4)
+            .Car(2, 300, -3000, vx: -500).Frame(5)
+            .Build();
+
+        var me = ReplayAnalyzer.Analyze(replay, "fake.replay", FakeReplay.Me)!.Players["me"];
+
+        Assert.Equal(2, me["double_commits"]);
+        Assert.Equal(2, me["dc_strict"]);
+        Assert.Equal((2, 0, 0), (me["dc_def"], me["dc_mid"], me["dc_off"]));
+        Assert.Equal(2, me["dcs_def"]);
+        Assert.Equal((0, 2, 0), (me["dc_ahead"], me["dc_tied"], me["dc_behind"]));
+        Assert.Equal(1, me["dc_kickoff"]);
+        Assert.Equal(300, me["avg_dist_ball"]);
+        Assert.Equal(940, me["avg_mate_dist"]);   // 600 uu in four frames, 2300 in one
+        Assert.Equal(0, me["pct_last_man"]);
+        Assert.Equal(100, me["pct_def_third"]);
+        Assert.Equal(0, me["whiffs"]);
+    }
+
+    [Theory]
+    [InlineData(false, 1, 0)]
+    [InlineData(true, 0, 1)]
+    public void Close_pass_is_a_whiff_unless_someone_touches_the_ball(bool touch, int whiffs, int shotAttempts)
+    {
+        // I drive past the ball at 1000 uu/s, 150 uu away at the closest. With a touch, the ball then heads at their goal.
+        var replay = new FakeReplay().Player(1, "me", 0)
+            .Ball(0, 1000).Car(1, -4000, 1000, z: 93).Frame(0, delta: 0)
+            .Car(1, -250, 1000, z: 93, vx: 1000).Frame(4.0)
+            .Car(1, -150, 1000, z: 93, vx: 1000).Frame(4.1);
+        if (touch) replay.Touches(1, 1).Ball(0, 1000, vy: 2000);
+        replay.Car(1, 150, 1000, z: 93, vx: 1000).Frame(4.2);
+        for (var i = 3; i <= 8; i++) replay.Car(1, 100 * i, 1000, z: 93, vx: 1000).Frame(4 + i / 10.0);
+
+        var me = ReplayAnalyzer.Analyze(replay.Build(), "fake.replay", FakeReplay.Me)!.Players["me"];
+
+        Assert.Equal(whiffs, me["whiffs"]);
+        Assert.Equal(0, me["whiff_def"] + me["whiff_off"]);   // it happened in the middle third
+        Assert.Equal(touch ? 1 : 0, me["touches"]);
+        Assert.Equal(shotAttempts, me["shot_attempts"]);
+        Assert.Equal(shotAttempts, me["missed_shots"]);       // the game counted no shot
+    }
+
+    [Fact]
+    public void Replay_without_me_is_not_analysed() =>
+        Assert.Null(ReplayAnalyzer.Analyze(new FakeReplay().Player(1, "me", 0).Frame(0).Build(), "fake.replay", "someone else"));
+
+    [Theory] // expected values are what Python's round() returns
+    [InlineData(1.05, 1, 1.1)]
+    [InlineData(0.25, 1, 0.2)]
+    [InlineData(0.35, 1, 0.3)]
+    [InlineData(0.75, 1, 0.8)]
+    [InlineData(1.15, 1, 1.1)]
+    [InlineData(49.95, 1, 50.0)]
+    [InlineData(2.675, 2, 2.67)]
+    [InlineData(0.125, 2, 0.12)]
+    [InlineData(0.375, 2, 0.38)]
+    [InlineData(2.5, 0, 2)]
+    [InlineData(3.5, 0, 4)]
+    public void Rounds_like_Python(double x, int digits, double expected) =>
+        Assert.Equal(expected, ReplayAnalyzer.Round(x, digits));
+
+    static RocketLeagueMetrics Game(string file, string date, int length, int teamSize = 2, string result = "W", params string[] others) => new()
+    {
+        File = file, Date = date, Map = "", Me = "me", Result = result, Score = "2-1", LengthSeconds = length,
+        TeamSize = teamSize, MyTeam = 0, Conceded = [],
+        Players = others.Prepend("me").ToDictionary(n => n, n => (IReadOnlyDictionary<string, double>)
+            ReplaySet.Keys.ToDictionary(k => k.Key, _ => n == "me" ? 4.0 : 1.0)),
+    };
+
+    [Fact]
+    public void Select_drops_the_later_copy_of_a_match_and_other_modes()
+    {
+        var t = new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
+        (RocketLeagueMetrics, DateTime)[] games =
+        [
+            (Game("resaved", "2026-12-17 20-00-00", 310, others: ["a", "b", "c"]), t.AddHours(3)),
+            (Game("original", "2026-12-17 19-00-00", 300, others: ["a", "b", "c"]), t),
+            (Game("rematch", "2026-12-17 19-10-00", 360, others: ["a", "b", "c"]), t.AddHours(1)),
+            (Game("threes", "2026-12-16 19-00-00", 300, teamSize: 3, others: ["a", "b", "c", "d", "e"]), t.AddHours(2)),
+        ];
+
+        Assert.Equal(["original", "rematch"], ReplaySet.Select(games).Select(g => g.File));
+        Assert.Equal(["threes", "original", "rematch"], ReplaySet.Select(games, allModes: true).Select(g => g.File));
+        Assert.Equal(["rematch"], ReplaySet.Select(games, last: 1).Select(g => g.File));
+        Assert.Equal(["original", "rematch"], ReplaySet.Select(games, allModes: true, since: "2026-12-17").Select(g => g.File));
+    }
+
+    [Fact]
+    public void Summary_averages_me_and_the_lobby_separately()
+    {
+        var summary = ReplaySet.Summarize([Game("w", "1", 300, others: ["a", "b", "c"]), Game("l", "2", 300, result: "L", others: ["a", "b", "c"])]);
+
+        Assert.Equal((2, 1, 1), (summary.Games, summary.Wins, summary.Losses));
+        Assert.All(summary.Averages, a => Assert.Equal((4, 4, 4, 1), (a.Me, a.MeWins, a.MeLosses, a.Lobby)));
+        Assert.Equal(new Shooting(8, 8, 8), summary.ShootingAll);
+        Assert.Equal(100, summary.ShootingAll.AccuracyPct);
+        Assert.Null(summary.Conceded);
+    }
+}
