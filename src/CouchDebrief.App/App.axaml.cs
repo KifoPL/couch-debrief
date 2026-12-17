@@ -1,4 +1,3 @@
-using System;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -15,6 +14,7 @@ public partial class App : Application
 {
     readonly CancellationTokenSource _cts = new();
     MainViewModel? _vm;
+    SettingsWindow? _settingsWindow;
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -25,10 +25,11 @@ public partial class App : Application
             var settings = Settings.Load();
             StartupRegistration.Apply(settings.StartWithWindows);
 
-            _vm = new MainViewModel(settings);
+            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings };
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
 
+            // shortcut: a changed replay folder applies after restart; restart the watcher when that gets annoying
             var watcher = new GameWatcher(RocketLeague.RocketLeague.Definition(settings.ReplayFolderOverride));
             watcher.GameRunningChanged += running => Dispatcher.UIThread.Post(() => _vm.GameRunning = running);
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path));
@@ -47,8 +48,27 @@ public partial class App : Application
         desktop.MainWindow.Activate();
     }
 
+    void ShowSettings()
+    {
+        if (_vm is null) return;
+        if (_settingsWindow is { } open) { open.Activate(); return; }
+        var vm = new SettingsViewModel(_vm.Settings);
+        _settingsWindow = new SettingsWindow { DataContext = vm };
+        vm.Saved += saved =>
+        {
+            saved.Save();
+            StartupRegistration.Apply(saved.StartWithWindows);
+            _vm.Settings = saved;
+            _settingsWindow?.Close();
+        };
+        vm.Cancelled += () => _settingsWindow?.Close();
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+    }
+
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
+    void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
 
     void OnQuitClicked(object? sender, EventArgs e)
     {

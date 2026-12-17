@@ -47,3 +47,10 @@ Rocket League is a trademark of Psyonix LLC.
 ## License
 
 MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it).
+
+## Screenshots
+
+Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
+
+![Main window](docs/screenshots/main-empty.png)
+![Settings](docs/screenshots/settings.png)
