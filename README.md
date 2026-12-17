@@ -43,3 +43,7 @@ Another game later means another project next to `CouchDebrief.RocketLeague`, no
 
 Couch Debrief is a fan project, not affiliated with or endorsed by Psyonix or Epic Games.
 Rocket League is a trademark of Psyonix LLC.
+
+## License
+
+MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it).
