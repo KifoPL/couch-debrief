@@ -2,14 +2,23 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App.ViewModels;
 
-public sealed record ReplayEntry(string Time, string Name);
+public partial class ReplayEntry(string time, string title) : ObservableObject
+{
+    public string Time { get; } = time;
+    [ObservableProperty] public partial string Title { get; set; } = title;
+    [ObservableProperty] public partial string Details { get; set; } = "Reading the replay…";
+    [ObservableProperty] public partial bool IsWin { get; set; }
+}
 
 public partial class MainViewModel(Settings settings) : ViewModelBase
 {
     public Action? OpenSettings { get; init; }
+    /// <summary>Turns a saved replay into metrics; null when the player could not be found in it.</summary>
+    public Func<string, CancellationToken, Task<RocketLeagueMetrics?>>? Analyze { get; init; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachName), nameof(Status), nameof(NeedsKey), nameof(EmptyHint))]
@@ -39,11 +48,29 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [RelayCommand]
     void ShowSettings() => OpenSettings?.Invoke();
 
-    public void OnReplaySaved(string path)
+    public Task OnReplaySaved(string path, CancellationToken ct = default)
     {
-        // TODO(next): parse with Rrrocket, compute metrics, ask the coach.
-        Replays.Insert(0, new(DateTime.Now.ToString("HH:mm"), Path.GetFileNameWithoutExtension(path)));
+        var entry = new ReplayEntry(DateTime.Now.ToString("HH:mm"), "New replay");
+        Replays.Insert(0, entry);
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(Status));
+        return Analyze is null ? Task.CompletedTask : Fill(entry, path, Analyze, ct);
+    }
+
+    // TODO(next): hand the metrics to the coach and show his take under the stats.
+    static async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct)
+    {
+        try
+        {
+            var game = await Task.Run(() => analyze(path, ct), ct);
+            if (game is null) { entry.Details = "Couldn't find you in this replay."; return; }
+            entry.Title = GameNotes.Headline(game);
+            entry.Details = GameNotes.Details(game);
+            entry.IsWin = game.Result == "W";
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            entry.Details = "Couldn't read this replay. It may still be saving, or be from an older game version.";
+        }
     }
 }

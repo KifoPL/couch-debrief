@@ -25,19 +25,36 @@ public partial class App : Application
             var settings = Settings.Load();
             StartupRegistration.Apply(settings.StartWithWindows);
 
-            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings };
+            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings, Analyze = AnalyzeAsync };
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
 
             // shortcut: a changed replay folder applies after restart; restart the watcher when that gets annoying
             var watcher = new GameWatcher(RocketLeague.RocketLeague.Definition(settings.ReplayFolderOverride));
             watcher.GameRunningChanged += running => Dispatcher.UIThread.Post(() => _vm.GameRunning = running);
-            watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path));
+            watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
             _ = watcher.RunAsync(TimeSpan.FromSeconds(5), _cts.Token);
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
+    {
+        var id = _vm!.Settings.PlayerId;
+        if (id is null)
+        {
+            id = await RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
+            if (id is null) return null;
+            var found = id;
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                _vm.Settings = _vm.Settings with { PlayerId = found };
+                _vm.Settings.Save();
+            });
+        }
+        return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
     }
 
     void ShowMainWindow()

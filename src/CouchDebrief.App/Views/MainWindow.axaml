@@ -57,9 +57,12 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ReplayEntry">
                                 <Border Classes="cushion" Padding="16,12">
-                                    <Grid ColumnDefinitions="64,*">
+                                    <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto">
                                         <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Title}"
+                                                   Classes.win="{Binding IsWin}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
+                                                   Text="{Binding Details}" TextWrapping="Wrap" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
