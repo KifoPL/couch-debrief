@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # to replace the dev release on pushes to main
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool restore
+
+      - name: Build and test
+        if: github.event_name == 'pull_request'
+        run: dotnet cake --target=Test --commit=${{ github.sha }}
+
+      - name: Build, test and package
+        if: github.event_name != 'pull_request'
+        shell: bash
+        run: |
+          version="0.1.0-dev.$(date -u +%Y%m%d).${{ github.run_number }}"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          dotnet cake --target=Package --app-version="$version" --commit=${{ github.sha }}
+
+      # One rolling "dev" pre-release that always holds the newest build of main.
+      - name: Replace the dev release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete dev --cleanup-tag --yes || true
+          gh release create dev artifacts/*.zip --prerelease --target "$GITHUB_SHA" \
+            --title "Dev build $VERSION" \
+            --notes "Latest build of main (${GITHUB_SHA::7}). Unzip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
