@@ -1,0 +1,18 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CouchDebrief.App.ViewModels"
+        x:Class="CouchDebrief.App.Views.MainWindow"
+        x:DataType="vm:MainViewModel"
+        Icon="/Assets/couch-debrief.ico"
+        Width="720" Height="480"
+        Title="Couch Debrief">
+
+    <!-- Bare scaffold. Visual identity comes from the impeccable pass, not from here. -->
+    <DockPanel Margin="24">
+        <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,16">
+            <TextBlock Text="Couch Debrief" FontSize="28" FontWeight="SemiBold" />
+            <TextBlock Text="{Binding Status}" Opacity="0.8" />
+        </StackPanel>
+        <ListBox ItemsSource="{Binding Replays}" />
+    </DockPanel>
+</Window>

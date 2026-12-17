@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CouchDebrief.App/CouchDebrief.App.csproj" />
+    <Project Path="src/CouchDebrief.Core/CouchDebrief.Core.csproj" />
+    <Project Path="src/CouchDebrief.RocketLeague/CouchDebrief.RocketLeague.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CouchDebrief.Tests/CouchDebrief.Tests.csproj" />
+  </Folder>
+</Solution>

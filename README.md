@@ -1,0 +1,45 @@
+# Couch Debrief
+
+Your AI coach, roasting your replays from the couch.
+
+Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
+Each game gets a short debrief from your coach, **John Debrief** (rename him to whatever you like, the surname stays).
+
+Status: early bootstrap. The watcher and tray work; replay analysis and the AI coach are next.
+
+## How it works
+
+1. Starts with Windows, minimized to the tray (toggle in settings).
+2. Sleeps until `RocketLeague.exe` is running. Works for Steam and Epic installs, no launch options needed.
+3. When a new `.replay` lands in `Documents\My Games\Rocket League\TAGame\Demos`, it parses it with
+   [rrrocket](https://github.com/nickbabcock/rrrocket) and computes the stats.
+4. Your coach turns the stats into a couple of blunt, useful lines.
+
+Bring your own API key, or (later) subscribe to use ours.
+
+## Build
+
+Needs the .NET 10 SDK.
+
+```
+dotnet build
+dotnet test
+dotnet run --project src/CouchDebrief.App
+```
+
+The first build downloads rrrocket from its GitHub release into `obj/`.
+
+## Layout
+
+| Project | What it holds |
+| --- | --- |
+| `CouchDebrief.App` | Avalonia UI, tray icon, start-with-Windows |
+| `CouchDebrief.Core` | Game-agnostic bits: process + replay folder watcher, settings |
+| `CouchDebrief.RocketLeague` | Everything Rocket League: replay folder, rrrocket, metrics |
+
+Another game later means another project next to `CouchDebrief.RocketLeague`, not a rewrite.
+
+## Not affiliated
+
+Couch Debrief is a fan project, not affiliated with or endorsed by Psyonix or Epic Games.
+Rocket League is a trademark of Psyonix LLC.

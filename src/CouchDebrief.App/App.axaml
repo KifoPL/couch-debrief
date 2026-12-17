@@ -1,0 +1,25 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CouchDebrief.App.App"
+             Name="Couch Debrief"
+             RequestedThemeVariant="Dark">
+
+    <Application.Styles>
+        <Fluent2Theme />
+    </Application.Styles>
+
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <!-- placeholder icon until the Seedream assets land -->
+            <TrayIcon Icon="/Assets/couch-debrief.ico" ToolTipText="Couch Debrief" Clicked="OnTrayClicked">
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="Open Couch Debrief" Click="OnOpenClicked" />
+                        <NativeMenuItemSeparator />
+                        <NativeMenuItem Header="Quit" Click="OnQuitClicked" />
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
+    </TrayIcon.Icons>
+</Application>

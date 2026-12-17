@@ -1,0 +1,32 @@
+using System.Text.Json;
+
+namespace CouchDebrief.Core;
+
+public sealed record Settings
+{
+    /// <summary>The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name.</summary>
+    public string CoachFirstName { get; init; } = "John";
+    public string? ReplayFolderOverride { get; init; }
+    public bool StartWithWindows { get; init; } = true;
+
+    public string CoachName => $"{(string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim())} Debrief";
+
+    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    public static string DefaultPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchDebrief", "settings.json");
+
+    public static Settings Load(string? path = null)
+    {
+        path ??= DefaultPath;
+        try { return File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new() : new(); }
+        catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
+    }
+
+    public void Save(string? path = null)
+    {
+        path ??= DefaultPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+    }
+}
