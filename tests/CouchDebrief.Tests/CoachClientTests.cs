@@ -185,4 +185,37 @@ public class CoachClientTests
         Assert.Equal(CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", usual: usual).User,
             json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString());
     }
+
+    [Fact]
+    public async Task With_copilot_the_prompt_goes_to_copilot_and_nothing_to_the_endpoint()
+    {
+        var endpoint = new Endpoint(_ => throw new InvalidOperationException("no endpoint call with Copilot"));
+        using var http = new HttpClient(endpoint);
+        var asked = new List<(string System, string User)>();
+        CoachClient.CopilotAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back when you're behind."); };
+        var settings = Configured with { UseCopilot = true, CopilotTokenProtected = "t" };
+
+        Assert.Equal("Sit back when you're behind.", await CoachClient.AskAsync(http, settings, null, Game, default, copilot: copilot));
+        var (system, user) = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", settings.CoachTone);
+        Assert.Equal((system, user), asked.Single());
+        Assert.Empty(endpoint.Seen);
+    }
+
+    [Theory]
+    [InlineData("authentication", "no_account", null, TakeState.BadKey)]
+    [InlineData(null, null, "Request failed: 401 Unauthorized", TakeState.BadKey)]
+    [InlineData("authorization", null, null, TakeState.BadKey)]
+    [InlineData("policy", null, null, TakeState.BadKey)]
+    [InlineData("quota", null, null, TakeState.UsedUp)]
+    [InlineData("session_limits", "ai_credit_soft_cap_exhausted", null, TakeState.UsedUp)]
+    [InlineData(null, null, "HTTP 402 Payment Required", TakeState.UsedUp)]
+    [InlineData("rate_limit", "user_global_rate_limited", null, TakeState.RateLimited)]
+    [InlineData("capacity", "flex_capacity_unavailable", null, TakeState.Failed)]
+    [InlineData(null, null, "The pipe is broken.", TakeState.Failed)]
+    public void Copilot_errors_map_to_take_states(string? type, string? code, string? message, TakeState expected) =>
+        Assert.Equal(expected, CopilotCoach.Classify(type, code, null, message).Kind);
+
+    [Fact]
+    public void A_copilot_rate_limit_keeps_its_wait() =>
+        Assert.Equal(TimeSpan.FromSeconds(12), CopilotCoach.Classify("rate_limit", null, 12, null).RetryAfter);
 }

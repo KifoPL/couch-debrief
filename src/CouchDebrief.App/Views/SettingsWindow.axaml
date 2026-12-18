@@ -72,6 +72,15 @@
             <Setter Property="CornerRadius" Value="14" />
             <Setter Property="Padding" Value="16,10,10,10" />
         </Style>
+        <!-- The device code: Fredoka, spaced so it reads character by character off a second monitor. -->
+        <Style Selector="SelectableTextBlock.code">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="LetterSpacing" Value="3" />
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
         <Style Selector="ProgressBar.looking">
             <Setter Property="Foreground" Value="{StaticResource ShellBrush}" />
             <Setter Property="Background" Value="{StaticResource SeamBrush}" />
@@ -208,18 +217,83 @@
                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="Changes apply after you restart Couch Debrief." />
                 </StackPanel>
 
-                <!-- AI coach: pick where the key is from; a named provider fills the endpoint and model, and links to its key page. -->
+                <!-- AI coach: the player's GitHub Copilot plan (first: no key needed), or where the key is from; a named provider
+                     fills the endpoint and model, and links to its key page. -->
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="AI coach" />
-                    <WrapPanel ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="Where your key is from">
+                    <WrapPanel ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="How the coach reaches an AI">
+                        <RadioButton GroupName="provider" Classes="segment" Content="GitHub Copilot" IsChecked="{Binding IsCopilotProvider}" />
                         <RadioButton GroupName="provider" Classes="segment" Content="OpenAI" IsChecked="{Binding IsOpenAi}" />
                         <RadioButton GroupName="provider" Classes="segment" Content="Anthropic" IsChecked="{Binding IsAnthropic}" />
                         <RadioButton GroupName="provider" Classes="segment" Content="Gemini" IsChecked="{Binding IsGemini}" />
                         <RadioButton GroupName="provider" Classes="segment" Content="Custom" IsChecked="{Binding IsCustom}" />
                     </WrapPanel>
                     <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoProvider}"
-                               Text="Pick where your key is from. Without one you still get the stats." />
-                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding HasProvider}">
+                               Text="Use your Copilot plan or an API key. Without either you still get the stats." />
+
+                    <!-- GitHub Copilot: sign in, then a cushion with the big code, Copy and Open GitHub; signed in, a row like "You". -->
+                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsCopilotProvider}">
+                        <StackPanel Spacing="8" IsVisible="{Binding ShowSignIn}">
+                            <StackPanel Classes="fade-slow">
+                                <StackPanel IsVisible="{Binding HasCopilotError}">
+                                    <WrapPanel ItemSpacing="12">
+                                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding CopilotError}" />
+                                        <Button Classes="link" Content="See Copilot plans" Command="{Binding OpenCopilotPlansCommand}" IsVisible="{Binding IsNoPlan}"
+                                                ToolTip.Tip="https://github.com/settings/copilot" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Classes="fade-slow">
+                                <StackPanel IsVisible="{Binding HasPendingSignOut}">
+                                    <WrapPanel ItemSpacing="12">
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignOutLine}" />
+                                        <Button Classes="link" Content="Undo" Command="{Binding UndoSignOutCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+                            <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding CopilotHint}" IsVisible="{Binding ShowCopilotHint}" />
+                        </StackPanel>
+                        <StackPanel Classes="reveal">
+                            <StackPanel IsVisible="{Binding IsBusy}">
+                                <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                                <Border Classes="who">
+                                    <StackPanel Spacing="12" Margin="0,4,4,4">
+                                        <StackPanel Spacing="6" IsVisible="{Binding IsWaiting}">
+                                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding DeviceHost, StringFormat='Enter this code at {0}'}" />
+                                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                                <SelectableTextBlock Classes="code" Text="{Binding UserCode}" AutomationProperties.Name="Your sign-in code" />
+                                                <Button Grid.Column="1" Classes="quiet" Content="{Binding CopyLabel}" Command="{Binding CopyCodeCommand}"
+                                                        VerticalAlignment="Center" />
+                                            </Grid>
+                                            <Button Content="Open GitHub" Command="{Binding OpenDevicePageCommand}" Margin="0,4,0,0"
+                                                    ToolTip.Tip="{Binding VerificationUri}" />
+                                        </StackPanel>
+                                        <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="{Binding BusyLine}" />
+                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding BusyLine}" VerticalAlignment="Center" />
+                                            <Button Grid.Column="1" Classes="link" Content="Cancel" Command="{Binding CancelSignInCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Classes="fade">
+                            <StackPanel IsVisible="{Binding IsSignedIn}">
+                                <Border Classes="who">
+                                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="display" FontSize="17" Text="{Binding CopilotLogin}" />
+                                            <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding SignedInLine}" />
+                                        </StackPanel>
+                                        <Button Grid.Column="1" Classes="quiet" Content="Sign out" VerticalAlignment="Center" Command="{Binding SignOutCommand}" />
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding ShowKeyFields}">
                         <StackPanel Spacing="8" Margin="0,0,0,8" IsVisible="{Binding IsCustomProvider}">
                             <TextBlock Text="Endpoint" />
                             <TextBox Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" AutomationProperties.Name="Endpoint" />

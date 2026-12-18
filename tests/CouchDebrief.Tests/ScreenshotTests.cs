@@ -313,8 +313,8 @@ public partial class ScreenshotTests
             }
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, true, $"provider {stage} {size}");
             var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
-            Assert.Equal(["OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
-            Assert.Equal("Where your key is from", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)pills[0].GetVisualParent()!));
+            Assert.Equal(["GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
+            Assert.Equal("How the coach reaches an AI", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)pills[0].GetVisualParent()!));
             var endpointShown = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>()
                 .Any(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Endpoint" && t.IsEffectivelyVisible);
             Assert.Equal(stage == "custom", endpointShown);

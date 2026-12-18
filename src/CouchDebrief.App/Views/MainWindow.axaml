@@ -353,7 +353,7 @@
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI key to talk'}" />
                             <TextBlock Classes="muted" TextWrapping="Wrap"
-                                       Text="Stats work without one. Pick OpenAI, Anthropic or Gemini (free tier) in Settings to get his take on each game." />
+                                       Text="Stats work without one. Use your GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get his take on each game." />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
                                 Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />

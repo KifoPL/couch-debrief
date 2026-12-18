@@ -21,11 +21,15 @@ public sealed record AiProvider(string Name, string BaseUrl, string Model, strin
     /// <summary>Any other endpoint (OpenRouter, Ollama, LM Studio): today's exact request.</summary>
     public static readonly AiProvider Custom = new("Custom", "", "", "", "");
 
+    /// <summary>The player's GitHub Copilot plan, through the Copilot SDK: no endpoint, key or model to type. Never returned by FromUrl or FromKey.</summary>
+    public static readonly AiProvider Copilot = new("GitHub Copilot", "", "auto", "", "");
+
     static readonly AiProvider[] Named = [OpenAi, Anthropic, Gemini];
 
     public const string OpenRouterUrl = "https://openrouter.ai/api/v1";
 
     public bool IsCustom => this == Custom;
+    public bool IsCopilot => this == Copilot;
 
     /// <summary>The reasoning_effort for this model: Gemini Flash-Lite already thinks minimally, and Gemini 3.8 Flash rejects "minimal".</summary>
     public string? EffortFor(string model) =>
