@@ -15,7 +15,10 @@ report the exact question instead of guessing.
 
 ## Build
 
-Invoke the `ponytail` skill (full level), then implement the approved variant for real:
+Invoke the `ponytail` skill (full level), and the `impeccable` skill for every view, copy or motion
+change, then implement the approved variant for real. Take approved art as-is from
+`docs/design-mockups/<slug>-prototype/art/`; if it needs a change, report it so the coordinator sends it
+to the Fable `artist` agent instead of drawing it yourself:
 
 - Views in `.axaml` with the app's existing styles and resources (`DESIGN.md`); logic in view models
   (CommunityToolkit.Mvvm), game-agnostic code in `CouchDebrief.Core`, Rocket League code in
