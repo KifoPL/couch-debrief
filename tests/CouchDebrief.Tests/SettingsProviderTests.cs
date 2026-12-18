@@ -1,0 +1,147 @@
+using CouchDebrief.App.ViewModels;
+using CouchDebrief.Core;
+
+namespace CouchDebrief.Tests;
+
+/// <summary>The AI provider pills in Settings: presets fill the endpoint and model, and a key from another provider is caught.</summary>
+public class SettingsProviderTests
+{
+    const string GeminiUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
+    const string GeminiKey = "AIzaSyB3x-7qLmZf0pTcWv2KdR9nHsYgEoU41aQ";
+    static readonly Settings SavedOpenAi = new() { AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" };
+
+    [Fact]
+    public void A_fresh_install_picks_nothing_and_a_preset_fills_endpoint_and_model()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        Assert.Null(vm.Provider);
+        Assert.True(vm.NoProvider);
+
+        vm.IsAnthropic = true;
+        Assert.Equal(("https://api.anthropic.com/v1", "claude-haiku-5-5"), (vm.AiBaseUrl, vm.AiModel));
+        vm.AiModel = "claude-sonnet-5-5";
+        vm.IsGemini = true; // a model typed for another provider is replaced
+        Assert.Equal((GeminiUrl, "gemini-3.5-flash-lite"), (vm.AiBaseUrl, vm.AiModel));
+        vm.IsOpenAi = true;
+        Assert.Equal(("https://api.openai.com/v1", "gpt-6-luna"), (vm.AiBaseUrl, vm.AiModel));
+        Assert.Equal(AiProvider.OpenAi, vm.Provider);
+    }
+
+    [Fact]
+    public void A_fresh_install_saved_with_nothing_picked_keeps_the_stats_only_setup()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal((AiProvider.OpenRouterUrl, "", null), (saved?.AiBaseUrl, saved?.AiModel, saved?.AiKeyProtected));
+    }
+
+    [Fact]
+    public void The_preset_comes_from_the_saved_endpoint_and_keeps_the_saved_model()
+    {
+        var vm = new SettingsViewModel(SavedOpenAi with { AiModel = "gpt-6.1-terra" });
+        Assert.Equal(AiProvider.OpenAi, vm.Provider);
+        Assert.Equal("gpt-6.1-terra", vm.AiModel);
+        Assert.Equal(AiProvider.Gemini, new SettingsViewModel(new Settings { AiBaseUrl = GeminiUrl + "/", AiModel = "m" }).Provider);
+    }
+
+    [Fact]
+    public void Custom_comes_back_to_the_saved_endpoint_and_model()
+    {
+        var vm = new SettingsViewModel(new Settings { AiBaseUrl = "http://localhost:1234/v1", AiModel = "qwen3", AiKeyProtected = "x" });
+        Assert.Equal(AiProvider.Custom, vm.Provider);
+        vm.IsOpenAi = true;
+        vm.IsCustom = true;
+        Assert.Equal(("http://localhost:1234/v1", "qwen3"), (vm.AiBaseUrl, vm.AiModel));
+
+        vm.AiModel = "llama4"; // typed under Custom, then a look at another preset: still there
+        vm.IsGemini = true;
+        vm.IsCustom = true;
+        Assert.Equal("llama4", vm.AiModel);
+
+        var fresh = new SettingsViewModel(new Settings()) { IsCustom = true };
+        Assert.Equal((AiProvider.OpenRouterUrl, ""), (fresh.AiBaseUrl, fresh.AiModel));
+    }
+
+    [Fact]
+    public void A_saved_key_from_another_provider_blocks_save_until_switching_back()
+    {
+        var vm = new SettingsViewModel(SavedOpenAi);
+        var saves = 0;
+        vm.Saved += _ => saves++;
+
+        vm.IsGemini = true;
+        Assert.Equal("Your saved key is for OpenAI. Paste a Gemini key.", vm.KeyWarning);
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(0, saves);
+        Assert.Equal("Paste a Gemini key, or switch back to OpenAI.", vm.Error);
+
+        vm.IsOpenAi = true;
+        Assert.Null(vm.KeyWarning);
+        Assert.Null(vm.Error);
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(1, saves);
+    }
+
+    [Fact]
+    public void Forgetting_the_other_providers_key_lets_save_through()
+    {
+        var vm = new SettingsViewModel(SavedOpenAi) { IsAnthropic = true };
+        Assert.NotNull(vm.KeyWarning);
+        vm.ForgetKeyCommand.Execute(null);
+        Assert.Null(vm.KeyWarning);
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(("https://api.anthropic.com/v1", null), (saved?.AiBaseUrl, saved?.AiKeyProtected));
+    }
+
+    [Fact]
+    public void A_typed_key_that_looks_like_another_providers_only_warns()
+    {
+        var vm = new SettingsViewModel(new Settings()) { IsAnthropic = true, NewApiKey = GeminiKey };
+        Assert.Equal("That looks like a Gemini key, not an Anthropic one.", vm.KeyWarning);
+        Assert.False(vm.ShowKeyHint);
+        vm.NewApiKey = "sk-ant-api03-abc";
+        Assert.Null(vm.KeyWarning);
+
+        vm.NewApiKey = GeminiKey;
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SaveCommand.Execute(null);
+        Assert.NotNull(saved?.AiKeyProtected); // a hint, never a block
+    }
+
+    [Theory]
+    [InlineData("sk-ant-api03-x", "Anthropic")]
+    [InlineData("AIzaSy-x", "Gemini")]
+    [InlineData("sk-proj-x", "OpenAI")]
+    [InlineData("sk-or-v1-x", "Custom")] // OpenRouter
+    [InlineData("my-gateway-token", null)]
+    public void The_key_prefix_names_its_provider(string key, string? provider) => Assert.Equal(provider, AiProvider.FromKey(key)?.Name);
+
+    [Theory]
+    [InlineData("Gemini", "https://aistudio.google.com/apikey", "Get a free AI Studio key")]
+    [InlineData("Anthropic", "https://platform.claude.com/keys/api-keys", "Get a Claude key")]
+    [InlineData("OpenAI", "https://platform.openai.com/api-keys", "Get an OpenAI key")]
+    public void The_key_link_opens_the_providers_key_page(string provider, string page, string link)
+    {
+        var opened = new List<string>();
+        var vm = new SettingsViewModel(new Settings()) { OpenUrl = opened.Add };
+        vm.Provider = AiProvider.FromUrl(provider switch { "Gemini" => GeminiUrl, "Anthropic" => "https://api.anthropic.com/v1", _ => "https://api.openai.com/v1" });
+        Assert.Equal(link, vm.KeyLink);
+        vm.OpenKeyPageCommand.Execute(null);
+        Assert.Equal([page], opened);
+    }
+
+    [Fact]
+    public void Custom_has_no_key_link()
+    {
+        var opened = new List<string>();
+        var vm = new SettingsViewModel(new Settings()) { OpenUrl = opened.Add, IsCustom = true };
+        Assert.False(vm.IsNamed);
+        vm.OpenKeyPageCommand.Execute(null);
+        Assert.Empty(opened);
+    }
+}
