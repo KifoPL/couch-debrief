@@ -4,7 +4,7 @@ namespace CouchDebrief.App.John;
 /// Which clip John plays and where in it. Idle: <c>idle-sit</c> loops; after <see cref="DozeAfter"/> with nobody around he
 /// dozes off (<c>idle-doze-to-sleep</c> up to 4.7 s) and holds <c>idle-sleep</c>; a wake plays the start-awake end of
 /// <c>idle-cursor-follow</c>. A reaction (watching, notes, roast-*, proud) plays its in segment from idle, repeats its loop
-/// while it is the target, then plays its out back to idle. Where a clip jumps (a loop wraps, a state change cuts in) the
+/// while it is the target, then plays its out back to idle; a new reaction cuts straight into its own in. Where a clip jumps (a loop wraps, a state change cuts in) the
 /// pose blends over <see cref="BlendMs"/>, so no part ever pops.
 /// </summary>
 public sealed class JohnDirector
@@ -67,7 +67,9 @@ public sealed class JohnDirector
         if (_blend > 0) _blend -= ms;
         switch (Now)
         {
-            case Act.In or Act.Loop when Target != Clip.Name: Go(Act.Out, Clip, Clip.Segments!.OutStart); break;
+            // reaction to reaction: straight into the new in (the blend covers the jump), so notes start as the replay lands
+            case Act.In or Act.Loop or Act.Out when Target is { } next && (next != Clip.Name || Now == Act.Out): Go(Act.In, JohnClips.Get(next), 0); break;
+            case Act.In or Act.Loop when Target is null: Go(Act.Out, Clip, Clip.Segments!.OutStart); break;
             case Act.Sit when Target is { } t: Go(Act.In, JohnClips.Get(t), 0); break;
             case Act.Doze or Act.Sleep when Target is not null: Go(Act.Wake, Waking, WakeFrom); break;
         }
