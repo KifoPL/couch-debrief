@@ -283,6 +283,60 @@ public class PlayerPickerTests
         Assert.Equal("nightowl_rl", vm.PlayerName);
     }
 
+    /// <summary>Settings saved before this change have a PlayerId but no PlayerName; the row must never show an empty name.</summary>
+    [Fact]
+    public void A_player_detected_before_this_change_never_shows_an_empty_name()
+    {
+        var vm = new SettingsViewModel(new Settings { PlayerId = Steam });
+        vm.SetPlayers([], null);
+
+        Assert.False(vm.ShowPlayerRow && vm.PlayerName.Length == 0, "the \"You\" row shows a blank name");
+    }
+
+    [Fact]
+    public void A_player_without_a_saved_name_is_looked_up_not_shown_blank()
+    {
+        var vm = new SettingsViewModel(new Settings { PlayerId = Steam });
+        Assert.True(vm.IsLooking); // until the replays name them
+        Assert.False(vm.ShowPlayerRow);
+
+        vm.SetPlayers(Wrong, Steam);
+
+        Assert.Equal("nightowl_rl", vm.PlayerName);
+        Assert.True(vm.ShowPlayerRow);
+    }
+
+    [Fact]
+    public void Not_me_waits_for_the_players_from_the_replays()
+    {
+        var vm = new SettingsViewModel(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" });
+        Assert.True(vm.ShowPlayerRow);
+        Assert.False(vm.NotMeCommand.CanExecute(null)); // the list would be empty
+
+        vm.SetPlayers(Wrong, Steam);
+
+        Assert.True(vm.NotMeCommand.CanExecute(null));
+    }
+
+    /// <summary>Regression: the old player's scan could still write a game or a skip after a new pick cleared the history.</summary>
+    [Fact]
+    public void A_scan_for_the_previous_player_cannot_write_into_the_new_history()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer(Steam);
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        history.SetPlayer(Kestrel); // the pick, while the old scan is mid-replay
+
+        history.Add(game, DateTime.UtcNow, Steam);
+        history.Skip("old.replay", Steam);
+
+        Assert.Empty(history.Games());
+        Assert.False(history.Knows(game.File)); // the new scan still reads both for the new player
+        Assert.False(history.Knows("old.replay"));
+        history.Add(game, DateTime.UtcNow, Kestrel);
+        Assert.Single(history.Games());
+    }
+
     [Fact]
     public void Cancel_changes_nothing()
     {

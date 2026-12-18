@@ -66,7 +66,8 @@ public partial class SettingsViewModel
             // Platform and counts come with the replays (SetPlayers); until then, the saved name.
             Player = new PlayerChoice(new(id, s.PlayerName ?? "", "", 0, 0)) { IsSelected = true, IsDetected = !s.PlayerPicked };
             PickedByHand = s.PlayerPicked;
-            Lookup = PlayerLookup.Found;
+            // No name yet (settings from before PlayerName): "looking" until the replays name them.
+            Lookup = Player.Name.Length > 0 ? PlayerLookup.Found : PlayerLookup.Looking;
         }
         else Lookup = PlayerLookup.Looking;
     }
@@ -80,9 +81,11 @@ public partial class SettingsViewModel
         var keep = Player;
         Players.Clear();
         foreach (var c in candidates) Players.Add(new PlayerChoice(c) { IsDetected = c.Id == detectedId });
+        NotMeCommand.NotifyCanExecuteChanged();
 
         var current = PickedByHand || _chosen ? keep?.Id : detectedId ?? keep?.Id;
-        Player = Players.FirstOrDefault(p => p.Id == current) ?? (current == keep?.Id ? keep : null);
+        // The saved player outside the recent replays stays, if there is a name to show for them.
+        Player = Players.FirstOrDefault(p => p.Id == current) ?? (current == keep?.Id && keep?.Name.Length > 0 ? keep : null);
         foreach (var p in Players) p.IsSelected = p == Player;
         Lookup = Player is not null ? PlayerLookup.Found
             : stillLooking ? PlayerLookup.Looking
@@ -92,7 +95,10 @@ public partial class SettingsViewModel
         PickerOpen = Lookup == PlayerLookup.Unsure || (PickerOpen && keep is not null && Player is not null);
     }
 
-    [RelayCommand]
+    /// <summary>The list needs the players from the replays; until they are read there is nothing to pick from.</summary>
+    bool CanPick => Players.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanPick))]
     void NotMe() => PickerOpen = true;
 
     /// <summary>Closes the list without a change (Esc). With nobody chosen yet the list is the question, so it stays.</summary>

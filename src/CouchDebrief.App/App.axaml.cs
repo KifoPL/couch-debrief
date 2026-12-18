@@ -22,6 +22,7 @@ public partial class App : Application
     (GameDefinition Game, CancellationToken FolderToken)? _watched;
     CancellationTokenSource? _scan;
     Task _backfill = Task.CompletedTask;
+    (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -167,11 +168,12 @@ public partial class App : Application
                 try
                 {
                     var played = await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct);
-                    ct.ThrowIfCancellationRequested(); // a new pick cleared the history for someone else
-                    if (played is not null) history.Add(played, f.LastWriteTimeUtc);
-                    else history.Skip(f.Name);
+                    ct.ThrowIfCancellationRequested();
+                    // a new pick may have moved the history to someone else meanwhile: then these writes are dropped
+                    if (played is not null) history.Add(played, f.LastWriteTimeUtc, id);
+                    else history.Skip(f.Name, id);
                 }
-                catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name); }
+                catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
                 if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(_vm.Refresh); }
             }
             history.Save();
@@ -192,6 +194,12 @@ public partial class App : Application
     {
         if (_vm is null) return;
         if (_settingsWindow is { } open) { open.Activate(); return; }
+        // Settings from before PlayerName: take the name from a game already read for this player.
+        if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.Games().MaxBy(g => g.Date)?.Me is { } name)
+        {
+            _vm.Settings = _vm.Settings with { PlayerName = name };
+            _vm.Settings.Save();
+        }
         // Save builds on the app's settings of that moment: detection may have found the player since this opened.
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings);
         _settingsVm = vm;
@@ -225,9 +233,17 @@ public partial class App : Application
     {
         if (_settingsVm is not { } vm || _vm is null) return;
         var folder = RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride).ReplayFolder;
+        if (_candidates is { } cached && cached.Folder == folder) Fill(cached.Players);
         try
         {
             var found = await Task.Run(() => RocketLeague.PlayerIdentity.CandidatesAsync(folder, ct: _cts.Token));
+            _candidates = (folder, found);
+            Fill(found);
+        }
+        catch (OperationCanceledException) { }
+
+        void Fill(IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> found)
+        {
             var s = _vm.Settings;
             // Detection keeps only the key; remember the name so Settings can show it before any replay is read.
             if (found.FirstOrDefault(c => c.Id == s.PlayerId) is { } me && me.Name != s.PlayerName)
@@ -237,7 +253,6 @@ public partial class App : Application
             }
             if (_settingsVm == vm) vm.SetPlayers(found, s.Detected, stillLooking: s.PlayerId is null && _detecting);
         }
-        catch (OperationCanceledException) { }
     }
 
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
