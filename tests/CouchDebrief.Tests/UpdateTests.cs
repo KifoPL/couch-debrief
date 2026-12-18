@@ -12,8 +12,8 @@ public class UpdateTests
 {
     static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
     static readonly Settings WithKey = new() { AiModel = "some/model", AiKeyProtected = "x" };
-    // Settings shots read the same on every machine: a found player and a fixed folder.
-    static readonly Settings Found = WithKey with { PlayerId = "epic:k", PlayerName = "Kestrel", ReplayFolderOverride = @"D:\Games\Rocket League\Demos" };
+    // Settings shots read the same on every machine (a found player, a fixed folder) and match the approved shots' model.
+    static readonly Settings Found = WithKey with { AiModel = "anthropic/claude-sonnet-5.5", PlayerId = "epic:k", PlayerName = "Kestrel", ReplayFolderOverride = @"D:\Games\Rocket League\Demos" };
 
     sealed class FakeGitHub
     {
