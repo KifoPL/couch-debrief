@@ -20,8 +20,9 @@ coordinator. Read the working-tree diff (`git diff`, `git status`) in the worktr
    dotnet cake --target=Test
    ```
    If the change touches `build.cake`, a `.csproj`, `Directory.Build.props` or packaging (rrrocket,
-   assets), run `dotnet cake --target=Package` too and check the zip in `artifacts/` holds
-   `CouchDebrief.exe` and `tools\rrrocket.exe`.
+   assets), run `dotnet cake --target=Package` too and check the Velopack output in
+   `artifacts/releases`: a `*-Setup.exe`, and a `*-Portable.zip` holding `Couch Debrief.exe`,
+   `current\CouchDebrief.exe` and `current\tools\rrrocket.exe`.
 4. Replay analysis changed (`CouchDebrief.RocketLeague`): the Python parity tests need `RL_REPLAY_DIR`
    (README "Build"). If it is set, run `--filter "FullyQualifiedName~PythonParityTests"` and confirm they
    ran, not skipped. If it is not set, say so under "Scope not exercised".
