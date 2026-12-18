@@ -1,9 +1,9 @@
-﻿name: Website
+name: Website
 
 on:
   push:
     branches: [main]
-    paths: [site/**, .github/workflows/pages.yml]
+    paths: [site/**, docs/*.md, README.md, CONTRIBUTING.md, THIRD-PARTY-NOTICES.md, tools/docs/**, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,11 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Render the docs into site/docs
+        run: dotnet run tools/docs/build-docs.cs
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

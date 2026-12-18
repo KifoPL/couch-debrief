@@ -23,6 +23,7 @@ mono_crash.*
 [Dd]ebug/
 [Dd]ebugPublic/
 [Rr]elease/
+!.agents/skills/release/
 [Rr]eleases/
 x64/
 x86/
@@ -487,3 +488,6 @@ graphify-out/
 # impeccable local consent
 .impeccable/config.local.json
 artifacts/
+
+# Rendered by tools/docs/build-docs.cs in the Pages workflow
+site/docs/

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · Couch Debrief</title>
+<meta name="description" content="{{description}}">
+<meta name="theme-color" content="#15142A">
+<link rel="canonical" href="{{canonical}}">
+<link rel="icon" href="{{root}}assets/art/john-icon-32.svg" type="image/svg+xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Couch Debrief">
+<meta property="og:title" content="{{heading}} · Couch Debrief">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:image" content="https://couchdebrief.com/assets/share-card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="{{root}}assets/base.css">
+<link rel="stylesheet" href="{{root}}assets/docs.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap bar">
+  <a class="wordmark" href="{{root}}"><img src="{{root}}assets/art/john-icon-32.svg" alt="" width="36" height="36">Couch Debrief</a>
+  <a class="quiet" href="https://github.com/KifoPL/couch-debrief">Source</a>
+</header>
+<div class="wrap docs">
+  <nav class="toc" aria-label="Docs">
+    <p class="label">Docs</p>
+    <ul>{{nav}}</ul>
+  </nav>
+  <main id="main" class="page">
+    <h1>{{heading}}</h1>
+    <article class="{{kind}}">
+{{body}}
+    </article>
+    <p class="fine edit"><a href="{{source}}">Edit this page on GitHub</a></p>
+  </main>
+</div>
+<footer class="wrap foot">
+  <p class="fine">Couch Debrief is a fan project, not affiliated with or endorsed by Psyonix or Epic Games. Rocket League is a trademark of Psyonix LLC.</p>
+  <p class="fine"><a href="https://github.com/KifoPL/couch-debrief">GitHub</a> · MIT License</p>
+</footer>
+</body>
+</html>
