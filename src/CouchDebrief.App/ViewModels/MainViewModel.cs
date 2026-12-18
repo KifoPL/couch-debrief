@@ -83,6 +83,9 @@ public sealed record DayBar(string Day, double Height, bool IsToday, string Tip)
 
 public sealed record LeftDot(bool Left);
 
+/// <summary>A mode you have games in, and whether the dashboard shows it now.</summary>
+public sealed record ModeOption(int TeamSize, string Name, bool Current);
+
 public partial class MainViewModel(Settings settings) : ViewModelBase
 {
     public Action? OpenSettings { get; init; }
@@ -194,12 +197,34 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [ObservableProperty] public partial string MateLeftCount { get; private set; } = "";
     [ObservableProperty] public partial IReadOnlyList<LeftDot> MateLeftDots { get; private set; } = [];
 
+    // ---- Modes: every number, baseline and line is about one mode at a time ----
+
+    /// <summary>The team size the dashboard shows: 1, 2 or 3.</summary>
+    [ObservableProperty] public partial int Mode { get; private set; } = 2;
+    bool _modePicked;
+    /// <summary>The modes you have games in (2v2, 3v3, 1v1 order); pills only when there is more than one.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowModePills))]
+    public partial IReadOnlyList<ModeOption> ModeOptions { get; private set; } = [];
+    public bool ShowModePills => ModeOptions.Count > 1;
+
+    /// <summary>A picked mode holds until the app restarts or that mode has no games left.</summary>
+    [RelayCommand]
+    void PickMode(int teamSize) { _modePicked = true; Mode = teamSize; Refresh(); }
+
     /// <summary>Rebuilds every dashboard number and the coach's line from history and playtime.</summary>
     public void Refresh()
     {
         var now = Clock();
-        var games = History.Games();
-        var stats = Dashboard.Build(games, PlaySessions, Period, now);
+        var everything = History.AllGames();
+        var modes = ReplaySet.Modes(everything);
+        // Follow the newest game's mode until the player picks one.
+        var newest = everything.Where(g => Dashboard.PlayedAt(g) is not null).MaxBy(g => Dashboard.PlayedAt(g))?.TeamSize ?? 2;
+        if (!_modePicked || !modes.Contains(Mode)) Mode = modes.Contains(newest) ? newest : modes.FirstOrDefault(2);
+        var games = History.Games(Mode);
+        int[] order = [2, 3, 1];
+        ModeOptions = [.. modes.OrderBy(m => Array.IndexOf(order, m)).Select(m => new ModeOption(m, ReplaySet.ModeName(m), m == Mode))];
+        var stats = Dashboard.Build(games, PlaySessions, Period, now, everything);
         var prev = Dashboard.Previous(games, PlaySessions, Period, now);
         var sessions = Dashboard.Sessions(PlaySessions, games);
         var says = CoachLine.For(games, sessions, stats, GameRunning, now);
@@ -264,7 +289,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             ? worst is null ? "Per match, worst gap first. Nothing stands out yet." : "Per match, worst gap first."
             : "Needs at least one win and one loss in this period.";
 
-        HasMateLeft = stats.Losses > 0;
+        HasMateLeft = stats.Losses > 0 && ReplaySet.HasTeammates(Mode); // 1v1 has no teammate to leave
         MateLeftCount = $"{stats.LossesMateLeft} of {stats.Losses}";
         MateLeftDots = [.. Enumerable.Range(0, stats.Losses).Select(i => new LeftDot(i < stats.LossesMateLeft))];
         NotifyHero(); // also where a take's 45 minutes run out: the app refreshes every minute
@@ -528,7 +553,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 NotifyHero();
                 return;
             }
-            entry.Vs = Baseline.Compare(game, History.Games());
+            entry.Vs = Baseline.Compare(game, History.AllGames());
             Refresh();
             analysed = true;
         }
@@ -740,7 +765,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             var played = PlaySessions.Count > 0 && PlaySessions[^1].End >= _sessionEnd.AddMinutes(-5)
                 ? PlaySessions[^1].Length
                 : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
-            Summary = Baseline.Session(games, History.Games(), played);
+            Summary = Baseline.Session(games, History.AllGames(), played);
             SaveSession(null);
         }
         if (Summary is null) return;

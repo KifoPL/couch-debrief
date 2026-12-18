@@ -27,6 +27,8 @@ public sealed record GameVsUsual(bool Win, int UsualCount, IReadOnlyList<StatVsU
     public StatVsUsual? Standout => Stats.Where(s => s.Gap is { } g && Math.Abs(g) >= Baseline.Notable).MaxBy(s => Math.Abs(s.Gap!.Value));
 
     public string Kind => Win ? "win" : "loss";
+    /// <summary>"3v3 " or "1v1 " so a first game in a new mode says which; empty for 2v2, which reads as before.</summary>
+    public string Mode { get; init; } = "";
 }
 
 /// <summary>Tonight's wins against your usual win and tonight's losses against your usual loss.</summary>
@@ -57,16 +59,22 @@ public static class Baseline
     /// <paramref name="game"/> against the games in <paramref name="history"/> with the same result, the game itself left out.
     /// </summary>
     public static GameVsUsual Compare(RocketLeagueMetrics game, IReadOnlyList<RocketLeagueMetrics> history) =>
-        Average([game], game.Result == "W", history.Where(h => h.File != game.File).ToList());
+        Average([game], game.Result == "W", history.Where(h => h.File != game.File && SameMode(h, game)).ToList());
+
+    /// <summary>A 3v3 game is only ever measured against 3v3 games, a 1v1 against 1v1.</summary>
+    static bool SameMode(RocketLeagueMetrics a, RocketLeagueMetrics b) => (a.TeamSize ?? 2) == (b.TeamSize ?? 2);
 
     /// <summary>The session's games against everything saved before it.</summary>
     public static SessionVsUsual Session(IReadOnlyList<RocketLeagueMetrics> tonight, IReadOnlyList<RocketLeagueMetrics> history, TimeSpan played)
     {
         var files = tonight.Select(g => g.File).ToHashSet();
-        var before = history.Where(h => !files.Contains(h.File)).ToList();
-        var wins = tonight.Where(g => g.Result == "W").ToList();
-        var losses = tonight.Where(g => g.Result != "W").ToList();
-        return new(wins.Count, losses.Count, played,
+        // The stats compare tonight's main mode (most games); the record counts every game.
+        var mode = ReplaySet.Modes(tonight).FirstOrDefault(2);
+        var main = tonight.Where(g => (g.TeamSize ?? 2) == mode).ToList();
+        var before = history.Where(h => !files.Contains(h.File) && (h.TeamSize ?? 2) == mode).ToList();
+        var wins = main.Where(g => g.Result == "W").ToList();
+        var losses = main.Where(g => g.Result != "W").ToList();
+        return new(tonight.Count(g => g.Result == "W"), tonight.Count(g => g.Result != "W"), played,
             wins.Count > 0 ? Average(wins, true, before) : null,
             losses.Count > 0 ? Average(losses, false, before) : null);
     }
@@ -76,8 +84,10 @@ public static class Baseline
         var same = before.Where(h => (h.Result == "W") == win).ToList();
         static double Avg(IEnumerable<RocketLeagueMetrics> sel, string key) =>
             sel.Select(g => g.Players.TryGetValue(g.Me, out var m) ? m.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Average();
-        return new(win, same.Count, [.. Stats.Select(s =>
-            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent))]);
+        var teammates = games.Count == 0 || ReplaySet.HasTeammates(games[0].TeamSize);
+        return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key)).Select(s =>
+            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent))])
+        { Mode = games.Count > 0 && games[0].TeamSize is 1 or 3 ? ReplaySet.ModeName(games[0].TeamSize) + " " : "" };
     }
 
     /// <summary>Numbers in English sentences: "2.4" on every machine, as CoachLine writes them.</summary>
@@ -88,8 +98,8 @@ public static class Baseline
     /// <summary>The one-line verdict for a game: which stat stood out against your usual win or loss, with both numbers.</summary>
     public static string Verdict(GameVsUsual vs)
     {
-        if (vs.FirstOfKind) return $"Your first {vs.Kind} on record. It sets the bar.";
-        if (vs.Standout is not { } s) return $"About your usual {vs.Kind}. Nothing stands out.";
-        return $"{(s.Better ? "Better" : "Worse")} than your usual {vs.Kind}: {s.Label.ToLowerInvariant()} {s.ThisText}, you average {s.UsualText}.";
+        if (vs.FirstOfKind) return $"Your first {vs.Mode}{vs.Kind} on record. It sets the bar.";
+        if (vs.Standout is not { } s) return $"About your usual {vs.Mode}{vs.Kind}. Nothing stands out.";
+        return $"{(s.Better ? "Better" : "Worse")} than your usual {vs.Mode}{vs.Kind}: {s.Label.ToLowerInvariant()} {s.ThisText}, you average {s.UsualText}.";
     }
 }

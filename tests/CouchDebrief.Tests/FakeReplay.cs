@@ -6,7 +6,7 @@ namespace CouchDebrief.Tests;
 /// Builds just enough of rrrocket's JSON for the analyzer: player n drives car 10+n, owns PRI 20+n,
 /// and has a jump component 30+n and a flip component 40+n.
 /// </summary>
-sealed class FakeReplay
+sealed class FakeReplay(int teamSize = 2)
 {
     public const string Me = "1";
     static readonly string[] Objects =
@@ -87,7 +87,7 @@ sealed class FakeReplay
 
     public JsonElement Build() => JsonSerializer.SerializeToElement(new
     {
-        properties = new { TeamSize = 2, PlayerStats = _stats, Goals = _goals },
+        properties = new { TeamSize = teamSize, PlayerStats = _stats, Goals = _goals },
         objects = Objects,
         network_frames = new { frames = _frames },
     });

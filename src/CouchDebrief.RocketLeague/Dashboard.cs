@@ -85,9 +85,11 @@ public static class Dashboard
         _ => null,
     };
 
+    /// <param name="games">One mode's games; in 1v1 (no teammates) the double-commit rows are left out.</param>
     public static DashboardStats Build(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> sessions,
-        DashboardPeriod period, DateTime now)
+        DashboardPeriod period, DateTime now, IReadOnlyList<RocketLeagueMetrics>? playtimeGames = null)
     {
+        var teammates = games.Count == 0 || ReplaySet.HasTeammates(games[^1].TeamSize);
         var from = Start(period, now);
         var inPeriod = games.Where(g => from is null || PlayedAt(g) is not { } t || (t >= from && t <= now)).ToList();
         var mine = inPeriod.Select(g => g.Players[g.Me]).ToList();
@@ -103,7 +105,7 @@ public static class Dashboard
         var attempts = mine.Sum(m => m.GetValueOrDefault("shot_attempts"));
         var onTarget = mine.Sum(m => m.GetValueOrDefault("shots"));
 
-        var all = Sessions(sessions, games);
+        var all = Sessions(sessions, playtimeGames ?? games); // time played is every mode
         var logged = sessions.Any(s => from is null || s.End >= from);
         var periodStart = from ?? (all.Count > 0 ? all.Min(s => s.Start) : now);
         var weeks = Math.Max(1, (now - periodStart).TotalDays / 7);
@@ -118,7 +120,7 @@ public static class Dashboard
             PerWeek = TimeSpan.FromTicks((long)(Overlap(all, periodStart, now).Ticks / weeks)),
             Today = Overlap(all, now.Date, now),
             PlaytimeFromReplays = !logged,
-            WinsVsLosses = [.. Compared.Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent, c.Outcome))],
+            WinsVsLosses = [.. Compared.Where(c => teammates || !ReplaySet.TeammateKeys.Contains(c.Key)).Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent, c.Outcome))],
             LossesMateLeft = losses.Count(MateLeft),
             LastDays = [.. Enumerable.Range(0, 7).Select(i => now.Date.AddDays(i - 6)).Select(d => Overlap(all, d, d.AddDays(1) < now ? d.AddDays(1) : now))],
             RecentWins = [.. games.Select(g => (g, At: PlayedAt(g))).Where(x => x.At is not null && x.At <= now).OrderBy(x => x.At)

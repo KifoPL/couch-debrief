@@ -22,7 +22,7 @@ public sealed class GameHistory
     }
 
     // Bump when the analysis changes enough that cached metrics are wrong; old caches are then re-read.
-    const int CurrentVersion = 1;
+    const int CurrentVersion = 2; // 2: 3v3 counts every teammate (2v2 numbers unchanged)
 
     static readonly JsonSerializerOptions Json = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
 
@@ -99,10 +99,16 @@ public sealed class GameHistory
             if (player is null || player == _store.PlayerId) _store.Skipped.Add(Path.GetFileName(file));
     }
 
-    /// <summary>The games that count: duplicate saves dropped, 2v2 only, oldest first (see <see cref="ReplaySet.Select"/>).</summary>
-    public IReadOnlyList<RocketLeagueMetrics> Games()
+    /// <summary>The games that count: duplicate saves dropped, one mode (2v2 unless <paramref name="mode"/> says otherwise), oldest first (see <see cref="ReplaySet.Select"/>).</summary>
+    public IReadOnlyList<RocketLeagueMetrics> Games(int mode = 2)
     {
-        lock (_lock) return ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList());
+        lock (_lock) return ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), mode: mode);
+    }
+
+    /// <summary>Every mode at once, duplicates dropped, oldest first. A replay without a team size is in no mode, as before.</summary>
+    public IReadOnlyList<RocketLeagueMetrics> AllGames()
+    {
+        lock (_lock) return [.. ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), allModes: true).Where(g => g.TeamSize is not null)];
     }
 
     /// <summary>Writes the cache; a failed write only costs re-reading those replays next start.</summary>
