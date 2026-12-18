@@ -95,6 +95,7 @@ public partial class SettingsViewModel : ViewModelBase
             PlayerId = playerId,
             PlayerName = playerName,
             PlayerPicked = picked,
+            DetectedPlayerId = now.Detected, // a pick keeps who detection found, for going back to automatic
             CoachFirstName = CoachFirstName.Trim(),
             StartWithWindows = StartWithWindows,
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
