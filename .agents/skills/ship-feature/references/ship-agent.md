@@ -51,10 +51,10 @@ pre-release.
 
 1. Find that run (`gh run list --workflow CI --branch main --limit 3`) and watch it to the end
    (`gh run watch <id> --exit-status`). Red: fix it in a new PR the same way, and report.
-2. Check the release points at the merged commit and has the zip:
+2. Check the release points at the merged commit and has the Velopack files:
    `gh release view dev --json tagName,targetCommitish,assets` (the tag's commit is
-   `gh api repos/KifoPL/couch-debrief/git/ref/tags/dev`), and the asset is
-   `CouchDebrief-0.1.0-dev.<date>.<run>-win-x64.zip`.
+   `gh api repos/KifoPL/couch-debrief/git/ref/tags/dev`), and the assets include
+   `CouchDebrief-dev-Setup.exe`, `CouchDebrief-dev-Portable.zip` and `releases.dev.json`.
 3. Then the `done` skill's clean-up: fast-forward local `main`, remove the worktree, delete the merged
    branch with `git branch -d`, `git pull --ff-only` in the main checkout.
 
