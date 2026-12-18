@@ -10,8 +10,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    
-    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\john\anim\**" />
+    <!-- John's clips, read by JohnClips without Avalonia's asset loader (so the rig works in plain unit tests). -->
+    <EmbeddedResource Include="Assets\john\anim\clips.json" LogicalName="john-clips.json" />
   </ItemGroup>
 
   <ItemGroup>
