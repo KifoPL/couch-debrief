@@ -24,14 +24,7 @@ public partial class ScreenshotTests
     {
         w.Width = width; w.Height = height;
         w.Show();
-        var frame = w.CaptureRenderedFrame();
-        Assert.NotNull(frame);
-        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
-        {
-            Directory.CreateDirectory(dir);
-            using var f = File.Create(Path.Combine(dir, $"{name}.png"));
-            frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-        }
+        Keep(w, name);
         w.Close();
     }
 
@@ -184,15 +177,7 @@ public partial class ScreenshotTests
                         Assert.True(corner.X <= width && corner.Y <= w.Height, $"{stage} {size}: {c.GetType().Name} ends at {corner}");
                         if (c is Avalonia.Controls.TextBlock t) Assert.True(t.Bounds.Height >= t.DesiredSize.Height - t.Margin.Top - t.Margin.Bottom - 0.5, $"{stage} {size}: text clipped");
                     }
-                    var name = stage == "success" && size == "960" ? "coach-take" : $"take-{stage}-{size}";
-                    var frame = w.CaptureRenderedFrame();
-                    Assert.NotNull(frame);
-                    if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
-                    {
-                        Directory.CreateDirectory(dir);
-                        using var f = File.Create(Path.Combine(dir, $"{name}.png"));
-                        frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
-                    }
+                    Keep(w, stage == "success" && size == "960" ? "coach-take" : $"take-{stage}-{size}");
                     w.Close();
                 }
             }
@@ -233,17 +218,25 @@ public partial class ScreenshotTests
         Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
     }, CancellationToken.None);
 
-    /// <summary>Saves the frame when SCREENSHOT_DIR is set.</summary>
+    /// <summary>
+    /// Saves the frame when SCREENSHOT_DIR is set. SCREENSHOT_SCALE (say 2) renders it at that many pixels per point instead,
+    /// for the website's high-DPI screenshots.
+    /// </summary>
     internal static void Keep(Avalonia.Controls.Window w, string name)
     {
         var frame = w.CaptureRenderedFrame();
         Assert.NotNull(frame);
-        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
+        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { } dir) return;
+        Directory.CreateDirectory(dir);
+        using var f = File.Create(Path.Combine(dir, $"{name}.png"));
+        if (double.TryParse(Environment.GetEnvironmentVariable("SCREENSHOT_SCALE"), System.Globalization.CultureInfo.InvariantCulture, out var scale) && scale > 1)
         {
-            Directory.CreateDirectory(dir);
-            using var f = File.Create(Path.Combine(dir, $"{name}.png"));
-            frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            using var sharp = new Avalonia.Media.Imaging.RenderTargetBitmap(
+                new PixelSize((int)Math.Ceiling(w.Bounds.Width * scale), (int)Math.Ceiling(w.Bounds.Height * scale)), new Vector(96 * scale, 96 * scale));
+            sharp.Render(w);
+            sharp.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
         }
+        else frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
     }
 
     /// <summary>Opens a window at a size, or at the full height of its content, and checks nothing in it is cut off on the right.</summary>
