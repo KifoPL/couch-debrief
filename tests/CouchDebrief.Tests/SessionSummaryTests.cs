@@ -300,6 +300,24 @@ public class SessionSummaryTests
     }
 
     [Fact]
+    public async Task A_late_game_that_cannot_be_read_still_lets_john_sum_up_the_rest()
+    {
+        var coach = new Coach();
+        var (vm, late) = WithLateGame(coach);
+        await Save(vm, 0, 1);
+        var reading = vm.OnReplaySaved("2");
+        vm.GameRunning = false;
+        Assert.Empty(coach.Asked);
+
+        late.SetException(new InvalidDataException("corrupt"));
+        await reading;
+
+        Assert.Equal((1, 1), (vm.Summary!.Wins, vm.Summary.Losses));
+        Assert.Same(vm.Summary, Assert.Single(coach.Asked));
+        Assert.Equal(TakeState.Ready, vm.SummaryState);
+    }
+
+    [Fact]
     public async Task A_game_read_after_the_next_session_started_does_not_bring_back_the_old_summary()
     {
         var coach = new Coach();
