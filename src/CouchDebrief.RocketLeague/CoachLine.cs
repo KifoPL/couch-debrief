@@ -66,7 +66,7 @@ public static class CoachLine
                 : "Fresh session. Five minutes of free play before your first ranked game.", CoachMood.Watching);
 
         if (stats.BiggestGap is { } gap)
-            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and your losses all look the same. One thing to fix, right below.",
+            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and one stat sets your losses apart from your wins. It's right below.",
                 gap.LossGap >= 0.4 ? CoachMood.Unimpressed : CoachMood.Smug);
 
         return stats.WinRatePct is { } wr
