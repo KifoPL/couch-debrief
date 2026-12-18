@@ -54,6 +54,18 @@ public partial class App : Application
                 return true;
             }, TimeSpan.FromMinutes(1));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
+            // Each folder gets the startup scan of its older replays; a swap cancels the previous scan and waits
+            // for it, so two scans never write the history at once. History dedupes replays it already knows.
+            var backfill = Task.CompletedTask;
+            watcher.Started += (g, ct) =>
+            {
+                var previous = backfill;
+                backfill = Task.Run(async () =>
+                {
+                    await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    await BackfillAsync(g, history, ct);
+                });
+            };
             watcher.Watch(game);
             // A replay folder changed in Settings swaps the watcher; same folder keeps it.
             _vm.PropertyChanged += (_, e) =>
@@ -61,7 +73,6 @@ public partial class App : Application
                 if (e.PropertyName == nameof(MainViewModel.Settings))
                     watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
             };
-            _ = Task.Run(() => BackfillAsync(game, history, _cts.Token));
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
         }
