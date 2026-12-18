@@ -20,7 +20,8 @@ public partial class SettingsViewModel
         if (_savedProvider.IsCustom) { _customUrl = settings.AiBaseUrl; _customModel = settings.AiModel; }
         // Fresh install (no key, no model): nothing picked yet, so the section opens on the choice. A saved model is kept.
         _init = true;
-        Provider = HasStoredKey || !string.IsNullOrWhiteSpace(settings.AiModel) ? _savedProvider : null;
+        Provider = settings.UseCopilot ? AiProvider.Copilot
+            : HasStoredKey || !string.IsNullOrWhiteSpace(settings.AiModel) ? _savedProvider : null;
         _init = false;
     }
 
@@ -32,7 +33,7 @@ public partial class SettingsViewModel
         {
             if (oldValue is { IsCustom: true }) { _customUrl = AiBaseUrl; _customModel = AiModel; } // coming back to Custom keeps what was typed
             if (newValue.IsCustom) { AiBaseUrl = _customUrl; AiModel = _customModel; }
-            else { AiBaseUrl = newValue.BaseUrl; AiModel = newValue.Model; }
+            else if (!newValue.IsCopilot) { AiBaseUrl = newValue.BaseUrl; AiModel = newValue.Model; } // Copilot keeps the key setup for coming back
             Error = null;
         }
         RaiseProvider();
@@ -45,13 +46,14 @@ public partial class SettingsViewModel
     void RaiseProvider()
     {
         foreach (var name in new[] { nameof(HasProvider), nameof(NoProvider), nameof(IsNamed), nameof(IsCustomProvider), nameof(KeyLink),
-                     nameof(KeyWarning), nameof(HasKeyWarning), nameof(ShowKeyHint), nameof(IsOpenAi), nameof(IsAnthropic), nameof(IsGemini), nameof(IsCustom) })
+                     nameof(KeyWarning), nameof(HasKeyWarning), nameof(ShowKeyHint), nameof(IsOpenAi), nameof(IsAnthropic), nameof(IsGemini), nameof(IsCustom),
+                     nameof(IsCopilotProvider), nameof(ShowKeyFields) })
             OnPropertyChanged(name);
     }
 
     public bool HasProvider => Provider is not null;
     public bool NoProvider => Provider is null;
-    public bool IsNamed => Provider is { IsCustom: false };
+    public bool IsNamed => Provider is { IsCustom: false, IsCopilot: false };
     public bool IsCustomProvider => Provider is { IsCustom: true };
 
     public bool IsOpenAi { get => Provider == AiProvider.OpenAi; set { if (value) Provider = AiProvider.OpenAi; } }
@@ -66,7 +68,7 @@ public partial class SettingsViewModel
     {
         get
         {
-            if (Provider is null) return null;
+            if (Provider is null or { IsCopilot: true }) return null;
             var typed = NewApiKey.Trim();
             if (typed.Length > 0)
                 return AiProvider.FromKey(typed) is { IsCustom: false } whose && whose != Provider && !Provider.IsCustom
@@ -84,6 +86,7 @@ public partial class SettingsViewModel
     /// <summary>Save would keep a key that belongs to another provider: say so instead.</summary>
     bool BlockSave()
     {
+        if (Provider is { IsCopilot: true }) return BlockCopilotSave();
         if (Provider is null || NewApiKey.Trim().Length > 0 || !HasStoredKey || Provider == _savedProvider) return false;
         Error = $"Paste {(Provider.IsCustom ? "the key for this endpoint" : $"{Article(Provider.Name)} {Provider.Name} key")}, or switch back to {_savedProvider.Name}.";
         return true;

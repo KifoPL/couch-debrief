@@ -23,6 +23,7 @@ public partial class SettingsViewModel : ViewModelBase
         HasStoredKey = !string.IsNullOrEmpty(settings.AiKeyProtected);
         Tone = settings.CoachTone;
         InitProvider(settings);
+        InitCopilot(settings);
     }
 
     /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
@@ -92,6 +93,7 @@ public partial class SettingsViewModel : ViewModelBase
         var folder = ReplayFolder.Trim();
         var now = _current?.Invoke() ?? _original;
         var (playerId, playerName, picked) = PlayerToSave(now);
+        var copilot = CopilotToSave(now);
         Saved?.Invoke(now with
         {
             PlayerId = playerId,
@@ -106,6 +108,9 @@ public partial class SettingsViewModel : ViewModelBase
             CoachTone = Tone,
             AiKeyProtected = NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
                 : HasStoredKey ? _original.AiKeyProtected : null,
+            UseCopilot = copilot.Use,
+            CopilotTokenProtected = copilot.Token,
+            CopilotLogin = copilot.Login,
         });
     }
 }

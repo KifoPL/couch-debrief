@@ -17,12 +17,21 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with an AI
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
 
-Bring your own API key, or (later) subscribe to use ours.
+Bring your own API key, sign in with GitHub to use your own Copilot plan, or (later) subscribe to use ours.
+
+### GitHub Copilot
+
+Pick **GitHub Copilot** in Settings and sign in with GitHub: Couch Debrief shows a code, you enter it at
+github.com/login/device and approve the Couch Debrief GitHub App (device flow, no password or key pasted here).
+The coach then talks through the official Copilot SDK (`Microsoft.Copilot.SDK`), model `auto`, with no tools, and
+every take counts against your own Copilot allowance. The token is stored encrypted for your Windows account, like
+an API key. Sign out removes it from this PC; to revoke the app's access too, use GitHub's *Settings → Applications*.
 
 ## Download
 
 Every push to `main` is built by CI and published as the **dev** pre-release on the Releases page:
-a zip with `CouchDebrief.exe` (self-contained, no .NET install needed) and `tools\rrrocket.exe`.
+a zip with `CouchDebrief.exe` (self-contained, no .NET install needed), `tools\rrrocket.exe` and the GitHub Copilot
+runtime in `runtimes\win-x64\native` (about 400 MB unpacked).
 It is not code-signed yet, so SmartScreen warns on first run.
 
 ## Build
@@ -42,7 +51,8 @@ dotnet tool restore
 dotnet cake --target=Package
 ```
 
-The first build downloads rrrocket from its GitHub release into `obj/`.
+The first build downloads rrrocket from its GitHub release into `obj/`, and the GitHub Copilot runtime
+(~118 MB, from the github/copilot-cli release the pinned SDK names) for win-x64.
 
 The replay metrics are checked against the output of the original Python script. Those tests need real
 replays, which are not in git: set `RL_REPLAY_DIR` to a folder that holds them plus a `parity/` folder with the script output (see `PythonParityTests.cs`; and, outside Windows, have
@@ -65,7 +75,8 @@ Rocket League is a trademark of Psyonix LLC.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it).
+MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it). The bundled GitHub Copilot runtime is
+under the [GitHub Copilot CLI License](src/CouchDebrief.App/GitHub-Copilot-CLI-LICENSE.md), shipped next to `CouchDebrief.exe`.
 Everything else the app ships or builds on is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Contributing

@@ -56,7 +56,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 /// <summary>What John is doing: picks his clip in the header and his tray icon.</summary>
 public enum JohnState { Idle, Watching, Notes, Roasting }
 
-public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, Failed }
+/// <summary>UsedUp: the Copilot plan's monthly allowance is spent; it comes back on the 1st, so nothing retries.</summary>
+public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, UsedUp, Failed }
 
 /// <summary>Why the coach could not answer: a bad key, rate limited (with the server's wait, if it gave one), or failed.</summary>
 public sealed class CoachTakeException(TakeState kind, TimeSpan? retryAfter = null) : Exception(kind.ToString())
@@ -124,7 +125,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public bool HasReplays => Replays.Count > 0;
     /// <summary>The session list shows once there is anything to show; before the first game the onboarding card covers it.</summary>
     public bool ShowSession => HasReplays || HasGames;
-    public bool NeedsKey => string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
+    public bool NeedsKey => Settings.UseCopilot ? string.IsNullOrEmpty(Settings.CopilotTokenProtected)
+        : string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
 
     public string Status => (GameRunning, Replays.Count(r => !r.Duplicate)) switch
     {
@@ -357,10 +359,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public string HeroAction => Action(HeroSession ? SummaryState : Latest?.TakeState);
     public bool HeroHasAction => HeroAction.Length > 0;
 
-    static string Action(TakeState? state) => state switch
+    string Action(TakeState? state) => state switch
     {
         TakeState.NoKey => "Add an AI key",
-        TakeState.BadKey => "Check it in Settings",
+        TakeState.BadKey => Settings.UseCopilot ? "Sign in again" : "Check it in Settings",
         TakeState.Timeout or TakeState.Failed => "Try again",
         TakeState.RateLimited => "Try now",
         _ => "",
@@ -420,6 +422,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         catch (Exception e) when (e is not OperationCanceledException && ask == entry.Asks) { SetTake(entry, TakeState.Failed); }
     }
 
+    string BadKeyNote => Settings.UseCopilot ? "GitHub signed you out. Sign in again in Settings." : "The AI endpoint turned your key down.";
+    const string UsedUpNote = "Your Copilot allowance is used up until the 1st.";
+
     /// <summary>Sets a take state with its line, in the coach's name. <paramref name="retryIn"/> is the rate-limit countdown.</summary>
     public void SetTake(ReplayEntry e, TakeState state, int? retryIn = null)
     {
@@ -428,7 +433,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             TakeState.NoKey => $"Add an AI key and {john} has a take on every game.",
             TakeState.Pending => $"{john} is watching the replay…",
-            TakeState.BadKey => "The AI endpoint turned your key down.",
+            TakeState.BadKey => BadKeyNote,
+            TakeState.UsedUp => UsedUpNote,
             TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
             TakeState.RateLimited => retryIn is { } n ? $"The AI says too many requests. Trying again in {n} s." : "The AI says too many requests.",
             TakeState.Failed => "Couldn't reach the AI.",
@@ -774,7 +780,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             TakeState.NoKey => $"Add an AI key and {john} sums up every session.",
             TakeState.Pending => $"{john} is going over tonight…",
-            TakeState.BadKey => "The AI endpoint turned your key down.",
+            TakeState.BadKey => BadKeyNote,
+            TakeState.UsedUp => UsedUpNote,
             TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
             TakeState.RateLimited => "The AI says too many requests.",
             TakeState.Failed => "Couldn't reach the AI.",
