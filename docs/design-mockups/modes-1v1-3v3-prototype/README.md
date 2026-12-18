@@ -58,3 +58,8 @@ Scratch harness (not in the repo) analysed the 44 real 2v2 replays in the Demos 
 - History cache version 1 → 2 so cached games are re-analysed.
 - Validated on 5 real public 1v1 and 5 real 3v3 ranked replays from ballchasing.com (user approved the download); see brief.md.
 - Base rebased to origin/main 9a4fc39. Commits since a4c6131 (AI provider picker, website, one copy line in the AI-key banner) do not touch the dashboard, analysis or session card: ignored.
+
+### Fixed along the way
+
+- **Flaky headless screenshot test** (`ScreenshotTests.No_verdict_chip_before_a_game_is_compared`, "The calling thread cannot access this object because a different thread owns it", about 1 run in 25 on main). Svg.Skia's `Svg` control parses a new `Source` on a pool thread and then calls `Dispatcher.UIThread.InvokeAsync`, sometimes after its test has ended (`Dashboard_john_follows_the_tone` swaps John's SVG many times). With a fresh Avalonia app per test there is no UI dispatcher between tests, so that call made the pool thread the UI thread, and the next test's render loop failed its thread check. Fix: the headless session shares one app and dispatcher across the test assembly (`AvaloniaTestIsolationLevel.PerAssembly`), so late calls queue on the session thread. Regression test: `ScreenshotTests.A_late_background_ui_call_between_tests_lands_on_the_session_dispatcher` (failed before the fix); 30 consecutive full-suite runs with no failure after it.
+- **Stale README screenshot** `docs/screenshots/settings.png`: still showed the Settings window from before the AI provider picker. Re-rendered with the screenshot pipeline.
