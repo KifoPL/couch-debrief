@@ -56,3 +56,8 @@ Screens are full-page Edge (Chromium) captures via Playwright at 1440 and 390 wi
   - No hosting set up; the repo is private, so the link only works for signed-in collaborators until releases are public.
   - Screenshots: render 2x versions so they're sharp on high-DPI and phones.
   - No invented John quotes; Segoe UI body text; no tracking, no third-party hosts.
+
+### Hosting (2026-12-18)
+
+GitHub Pages from the private repo (Michał's account allows it), deployed by .github/workflows/pages.yml on pushes to main that touch site/. Custom domain couchdebrief.com (site/CNAME), DNS on Cloudflare. The repo goes public at go-live; until then the download button 404s for visitors, which is accepted.
+
