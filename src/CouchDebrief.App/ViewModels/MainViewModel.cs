@@ -99,6 +99,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     /// <summary>Asks the coach for his take on one game; throws <see cref="CoachTakeException"/> when the endpoint says no.</summary>
     public Func<RocketLeagueMetrics, CancellationToken, Task<string>>? AskCoach { get; init; }
+    /// <summary>The dashboard's "Fix this next" stat, passed to the coach so his take and the dashboard agree.</summary>
+    public WinLossStat? Focus { get; private set; }
     public TimeSpan TakeTimeout { get; init; } = TimeSpan.FromSeconds(20);
     /// <summary>The rate-limit countdown's one-second tick.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
@@ -278,7 +280,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
         // Only behaviour stats: goals and saves follow from winning, so they can't say what to change.
         HasComparisons = stats.Wins > 0 && stats.Losses > 0;
-        var worst = stats.BiggestGap;
+        var worst = Focus = stats.BiggestGap;
         Comparisons = [.. stats.WinsVsLosses.Where(s => !s.Outcome).OrderByDescending(s => s.LossGap).Select(s =>
         {
             var top = Math.Max(Math.Max(s.Wins, s.Losses), 1e-9);
