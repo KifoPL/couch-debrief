@@ -314,6 +314,23 @@
                         <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" AutomationProperties.Name="Model" />
                     </StackPanel>
                 </StackPanel>
+
+                <!-- Which version this is, and the update state in one line with its one action. -->
+                <StackPanel Spacing="8" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Classes="label" Text="Version" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Updates.VersionLine, FallbackValue=''}" />
+                            <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding Updates.UpdateLine, FallbackValue=''}"
+                                       IsVisible="{Binding Updates.CheckUpdate, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="link" VerticalAlignment="Center" Content="{Binding Updates.UpdateAction, FallbackValue=''}"
+                                IsVisible="{Binding Updates.HasUpdateAction, FallbackValue=False}" Command="{Binding Updates.RunUpdateCommand, FallbackValue={x:Null}}" />
+                    </Grid>
+                    <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Updates.UpdateProgress, FallbackValue=0}"
+                                 IsIndeterminate="{Binding Updates.UpdateChecking, FallbackValue=False}"
+                                 IsVisible="{Binding Updates.UpdateBusy, FallbackValue=False}" AutomationProperties.Name="Update progress" />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 
