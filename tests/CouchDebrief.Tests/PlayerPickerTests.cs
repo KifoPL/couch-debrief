@@ -201,6 +201,38 @@ public class PlayerPickerTests
         Assert.Equal((Steam, false), (saved.PlayerId, saved.PlayerPicked));
     }
 
+    /// <summary>Regression: after a pick was saved, reopening lost who detection found, so there was no way back to automatic.</summary>
+    [Fact]
+    public void After_a_saved_pick_the_detected_player_is_still_tagged()
+    {
+        var vm = Open(new Settings { PlayerId = Steam, DetectedPlayerId = Steam, PlayerName = "nightowl_rl" }, out var save);
+        vm.SetPlayers(Wrong, Steam);
+        vm.NotMeCommand.Execute(null);
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+        var picked = save()!;
+        Assert.Equal((Kestrel, true, Steam), (picked.PlayerId, picked.PlayerPicked, picked.Detected));
+
+        var again = Open(picked, out var saveAgain);
+        again.SetPlayers(Wrong, picked.Detected); // App.LoadPlayersAsync, no fresh detection
+        Assert.Equal("nightowl_rl", again.Players.Single(p => p.IsDetected).Name);
+        again.NotMeCommand.Execute(null);
+        again.ChooseCommand.Execute(again.Players.Single(p => p.IsDetected));
+
+        var automatic = saveAgain()!;
+        Assert.Equal((Steam, false), (automatic.PlayerId, automatic.PlayerPicked));
+    }
+
+    [Fact]
+    public void A_pick_over_a_player_detected_before_this_change_remembers_them()
+    {
+        // settings.json from before DetectedPlayerId: the coached player was the detected one
+        var vm = Open(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" }, out var save);
+        vm.SetPlayers(Wrong, Steam);
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+
+        Assert.Equal(Steam, save()!.Detected);
+    }
+
     [Fact]
     public void No_clear_winner_asks_with_the_list_open_and_esc_cannot_close_it()
     {
