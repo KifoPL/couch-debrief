@@ -3,7 +3,9 @@ name: CI
 on:
   push:
     branches: [develop, main]
-    tags: ['v[0-9]+.[0-9]+.[0-9]+'] # plain vX.Y.Z only: a v1.0.0-rc1 must never reach stable installs
+    # vX.Y.Z is a stable release; vX.Y.Z-alpha.N, -beta.N or -rc.N is a pre-release (GitHub pre-releases never reach
+    # stable installs, see the publish step)
+    tags: ['v[0-9]+.[0-9]+.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-alpha.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-beta.[0-9]+', 'v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+']
   pull_request:
   workflow_dispatch:
 
@@ -37,22 +39,24 @@ jobs:
           key: copilot-cli-win-x64-${{ hashFiles('src/CouchDebrief.App/CouchDebrief.App.csproj') }}
 
       # Pull requests and pushes to main only build and test: main changes through release and hotfix PRs, and only
-      # its vX.Y.Z tags publish.
+      # its release tags publish.
       - name: Build and test
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         run: dotnet cake --target=Test --commit=${{ github.sha }}
 
-      # The version comes from the vX.Y.Z tags. A tag builds X.Y.Z on the stable "win" channel. develop builds the next
-      # minor after the highest tag (0.1.0 before the first) as X.Y.0-dev.<date>.<run> on the "dev" channel, so dev
-      # builds always increase, also across releases and hotfixes, and never reach stable installs.
+      # The version comes from the release tags. A tag vX.Y.Z, or vX.Y.Z-alpha.N (or beta, rc), builds that version on
+      # the "win" channel. develop builds the next minor after the highest plain tag (0.1.0 before the first) as
+      # X.Y.0-dev.<date>.<run> on the "dev" channel, so dev builds always increase, also across releases and hotfixes,
+      # and never reach stable installs.
       - name: Build, test and package
         if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main'
         shell: bash
         run: |
           plain='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          release='^v[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             # also guards a manual run on some other tag
-            [[ "$GITHUB_REF_NAME" =~ $plain ]] || { echo "::error::Only plain vX.Y.Z tags are released"; exit 1; }
+            [[ "$GITHUB_REF_NAME" =~ $release ]] || { echo "::error::Only vX.Y.Z and vX.Y.Z-alpha|beta|rc.N tags are released"; exit 1; }
             version="${GITHUB_REF_NAME#v}"
             channel=win
           elif [[ "$GITHUB_REF" == refs/heads/develop ]]; then
@@ -63,7 +67,7 @@ jobs:
             version="$next-dev.$(date -u +%Y%m%d).${{ github.run_number }}"
             channel=dev
           else
-            echo "::error::Packages are built only for develop and vX.Y.Z tags"; exit 1
+            echo "::error::Packages are built only for develop and release tags"; exit 1
           fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
           dotnet cake --target=Package --app-version="$version" --channel="$channel" --commit=${{ github.sha }}
@@ -91,5 +95,9 @@ jobs:
             docs/changelog.md > notes.md
           grep -q '[^[:space:]]' notes.md || { echo "::error::docs/changelog.md has no section for $VERSION"; exit 1; }
           printf '\n---\n\n%s\n' "Run CouchDebrief-win-Setup.exe to install for your Windows account (no admin needed); it checks for updates on start. Or unzip CouchDebrief-win-Portable.zip anywhere and run Couch Debrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway." >> notes.md
-          gh release create "$GITHUB_REF_NAME" artifacts/releases/* --verify-tag \
+          # A version with a suffix (0.1.0-alpha.1) is a GitHub pre-release. A stable build's updater skips
+          # pre-releases, so only pre-release installs pick it up; they move on to the stable X.Y.Z when it ships.
+          prerelease=()
+          [[ "$VERSION" == *-* ]] && prerelease=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" artifacts/releases/* --verify-tag "${prerelease[@]}" \
             --title "Couch Debrief $VERSION" --notes-file notes.md

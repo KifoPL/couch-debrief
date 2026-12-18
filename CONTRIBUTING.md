@@ -46,6 +46,9 @@ The repo follows git flow, so a merge is not a release:
   `X.Y` is the minor after the newest tag.
 - `main` holds released code only. It changes through a PR from a release or hotfix branch, merged with a
   merge commit, and every such merge is tagged `vX.Y.Z`. The tag makes CI publish the stable release.
+  A pre-release is tagged `vX.Y.Z-alpha.N` (or `-beta.N`, `-rc.N`) the same way and published as a GitHub
+  pre-release: installs of a pre-release update to newer pre-releases and to the stable release, while stable
+  installs never see pre-releases.
 - `release/X.Y.Z` comes off `develop` when it is time to ship. It takes the changelog entry in
   `docs/changelog.md` and last fixes only, merges into `main`, gets the tag, and `main` merges back into
   `develop`.
