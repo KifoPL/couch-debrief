@@ -41,8 +41,10 @@ public partial class ScreenshotTests
             History = PastGames(past), Clock = () => clock, PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Session3[int.Parse(path)].Game),
             AskCoach = (game, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
-            AskSession = askSession ?? ((_, _) => Task.FromResult("One win, two losses. Your losses had fewer double commits than usual, "
-                                                                  + "but you shot like the net owed you money. Set it up first.")),
+            // John's canned summary has to agree with the night it sums up.
+            AskSession = askSession ?? ((s, _) => Task.FromResult(s.Wins > 0
+                ? "One win, two losses. Your losses had fewer double commits than usual, but you shot like the net owed you money. Set it up first."
+                : "No wins tonight, but your losses had fewer double commits than usual. Down a goal, the second man waits.")),
             GameRunning = true,
         };
         foreach (var i in which)
