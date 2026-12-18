@@ -159,11 +159,11 @@ public partial class ScreenshotTests
             vm.GameRunning = false;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
-            Assert.Equal("/Assets/john/couch-unimpressed.svg", vm.HeroArt);
+            Assert.Equal("unimpressed", vm.HeroPose); // the tray face; the header plays idle (the game closed)
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {tone} {size}");
-                Assert.Equal(CouchDebrief.App.JohnTint.Load(vm.HeroArt, tone), Source(w, "JohnArt"));
+                Assert.Equal(tone, HeaderJohn(w).Tone);
                 Keep(w, $"baseline-summary-tone-{tone.ToString().ToLowerInvariant()}-{size}");
                 w.Close();
             }

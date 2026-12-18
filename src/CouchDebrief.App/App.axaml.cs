@@ -31,6 +31,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
             var settings = Settings.Load();
             StartupRegistration.Apply(settings.StartWithWindows);
 
@@ -47,6 +48,7 @@ public partial class App : Application
             };
             _vm.PlaySessions = _playLog.Sessions;
             _vm.Refresh();
+            if (TrayIcon.GetIcons(this) is [var tray, ..]) _ = new John.TrayJohn(tray, _vm);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
 
@@ -254,6 +256,16 @@ public partial class App : Application
             }
             if (_settingsVm == vm) vm.SetPlayers(found, s.Detected, stillLooking: s.PlayerId is null && _detecting);
         }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool SystemParametersInfo(uint action, uint param, ref bool value, uint winIni);
+
+    /// <summary>Windows' "Animation effects" setting (SPI_GETCLIENTAREAANIMATION); on where it cannot be read.</summary>
+    static bool WindowsAnimations()
+    {
+        var on = true;
+        return !OperatingSystem.IsWindows() || !SystemParametersInfo(0x1042, 0, ref on, 0) || on;
     }
 
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();

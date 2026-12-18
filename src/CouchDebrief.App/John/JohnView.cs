@@ -1,0 +1,196 @@
+using System.Diagnostics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Threading;
+using CouchDebrief.App.Views;
+using CouchDebrief.Core;
+
+namespace CouchDebrief.App.John;
+
+/// <summary>
+/// The header John: plays the clips of <see cref="JohnDirector"/> on the couch scene, with the springs and the eyes following
+/// the cursor while he sits idle. Runs only while its window is shown and not minimised; with motion off (Windows animations
+/// off, or <see cref="MainWindow.Motion"/> false) it draws the held pose of the current state and never starts a timer.
+/// </summary>
+public sealed class JohnView : Control
+{
+    /// <summary>The reaction clip of John's state (watching, notes, roast-gentle/honest/savage, proud), null while idle.</summary>
+    public static readonly StyledProperty<string?> ReactionProperty = AvaloniaProperty.Register<JohnView, string?>(nameof(Reaction));
+    /// <summary>The days-off mood: he starts idle asleep.</summary>
+    public static readonly StyledProperty<bool> AsleepProperty = AvaloniaProperty.Register<JohnView, bool>(nameof(Asleep));
+    public static readonly StyledProperty<CoachTone> ToneProperty = AvaloniaProperty.Register<JohnView, CoachTone>(nameof(Tone), CoachTone.Honest);
+
+    public string? Reaction { get => GetValue(ReactionProperty); set => SetValue(ReactionProperty, value); }
+    public bool Asleep { get => GetValue(AsleepProperty); set => SetValue(AsleepProperty, value); }
+    public CoachTone Tone { get => GetValue(ToneProperty); set => SetValue(ToneProperty, value); }
+
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    readonly Stopwatch _clock = new();
+    readonly JohnSim _sim = new();
+    JohnDirector? _director;
+    JohnFrame? _frame;
+    Window? _window;
+    double _now, _acc, _lastMove = double.NegativeInfinity, _lastTick;
+    Point _cursor;
+
+    /// <summary>The frame timer runs (only while shown, not minimised, with motion on).</summary>
+    public bool Animating => _timer.IsEnabled;
+    /// <summary>The frame on screen.</summary>
+    public JohnFrame? Frame => _frame;
+    /// <summary>What he is playing now; null with motion off.</summary>
+    public JohnDirector? Director => _director;
+
+    public JohnView()
+    {
+        ClipToBounds = true;
+        _timer.Tick += (_, _) => Tick();
+    }
+
+    static JohnView()
+    {
+        AffectsRender<JohnView>(ToneProperty);
+        ReactionProperty.Changed.AddClassHandler<JohnView>((v, _) =>
+        {
+            if (v._director is { } d) d.Target = v.Reaction;
+            else v.Restart();
+        });
+        AsleepProperty.Changed.AddClassHandler<JohnView>((v, _) => { if (v._director is null) v.Restart(); });
+    }
+
+    protected override Size MeasureOverride(Size availableSize) => new(168, 126);
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _window = TopLevel.GetTopLevel(this) as Window;
+        if (_window is null) { Restart(); return; }
+        _window.PropertyChanged += OnWindowChanged;
+        _window.AddHandler(PointerMovedEvent, OnPointerMoved, RoutingStrategies.Tunnel, handledEventsToo: true);
+        _window.AddHandler(PointerExitedEvent, OnPointerLeft, RoutingStrategies.Direct | RoutingStrategies.Bubble, handledEventsToo: true);
+        Restart();
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _timer.Stop();
+        if (_window is { } w)
+        {
+            w.PropertyChanged -= OnWindowChanged;
+            w.RemoveHandler(PointerMovedEvent, OnPointerMoved);
+            w.RemoveHandler(PointerExitedEvent, OnPointerLeft);
+        }
+        _window = null;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty) Restart();
+    }
+
+    bool ShouldRun => MainWindow.Motion && _window is { IsVisible: true } w && w.WindowState != WindowState.Minimized;
+
+    /// <summary>Back to the start of the current state: on show, on motion changes, and while static on every state change.</summary>
+    void Restart()
+    {
+        var run = ShouldRun;
+        if (run && _timer.IsEnabled) return; // already playing: state changes go through the director
+        _timer.Stop();
+        if (!run)
+        {
+            _director = null;
+            var held = JohnDirector.Held(Reaction, Asleep);
+            _sim.Reset(JohnRig.Targets(held, 0, default)); // springs at rest: no lag, no sway
+            _frame = new(held, _sim.Snapshot(), false, Reaction is { } r ? JohnClips.Get(r).Attach : null);
+            InvalidateVisual();
+            return;
+        }
+        _director = new JohnDirector(Reaction, Asleep);
+        _sim.Reset(JohnRig.Targets(_director.Current(), 0, default));
+        _now = _acc = 0;
+        _lastMove = double.NegativeInfinity;
+        _clock.Restart();
+        _lastTick = 0;
+        Capture();
+        _timer.Start();
+    }
+
+    void Tick()
+    {
+        if (_director is null) return;
+        var elapsed = _clock.Elapsed.TotalMilliseconds;
+        _acc += Math.Min(100, elapsed - _lastTick); // a stalled UI thread never fast-forwards more than 100 ms
+        _lastTick = elapsed;
+        Advance(0);
+    }
+
+    /// <summary>Steps the director and springs at the fixed 120 Hz rate through <paramref name="ms"/> plus any time owed.</summary>
+    public void Advance(double ms)
+    {
+        if (_director is not { } d) return;
+        _acc += ms;
+        while (_acc >= JohnSim.Dt)
+        {
+            _acc -= JohnSim.Dt;
+            _now += JohnSim.Dt;
+            d.Advance(JohnSim.Dt);
+            _sim.Step(JohnRig.Targets(d.Current(), LookW(), _cursor));
+        }
+        Capture();
+    }
+
+    /// <summary>1 while the cursor moved in the last second, easing to 0 over 550 ms after that; 0 unless he sits awake.</summary>
+    double LookW()
+    {
+        if (_director is not { FollowsCursor: true }) return 0;
+        var since = _now - _lastMove;
+        if (since < 1000) return 1;
+        var u = Math.Min(1, (since - 1000) / 550);
+        return 1 - Ease.ByName["io"](u);
+    }
+
+    void Capture()
+    {
+        var d = _director!;
+        var pose = d.Current();
+        var p = _sim.P;
+        var look = pose["look"];
+        bool Off(double[] cap) => Math.Abs(cap[0] - look[0]) + Math.Abs(cap[1] - look[1]) > .5;
+        var tracking = d.FollowsCursor && (LookW() > 0 || Off(p[3]) || Off(p[4]));
+        _frame = new(pose, _sim.Snapshot(), tracking, d.Clip.Attach);
+        InvalidateVisual();
+    }
+
+    void OnPointerMoved(object? sender, PointerEventArgs e)
+    {
+        var at = e.GetPosition(this);
+        var k = Scale();
+        _cursor = new(JohnRig.Stage.X + (at.X - k.Dx) / k.K, JohnRig.Stage.Y + (at.Y - k.Dy) / k.K);
+        _lastMove = _now;
+        if (_director is not { } d) return;
+        d.Poke();
+        if (new Rect(Bounds.Size).Contains(at)) d.Wake();
+    }
+
+    void OnPointerLeft(object? sender, PointerEventArgs e)
+    {
+        if (ReferenceEquals(e.Source, _window)) _lastMove = Math.Min(_lastMove, _now - 1000); // the eyes drift back now
+    }
+
+    (double K, double Dx, double Dy) Scale()
+    {
+        var k = Math.Min(Bounds.Width / JohnRig.Stage.Width, Bounds.Height / JohnRig.Stage.Height);
+        return (k, (Bounds.Width - JohnRig.Stage.Width * k) / 2, (Bounds.Height - JohnRig.Stage.Height * k) / 2);
+    }
+
+    public override void Render(DrawingContext context)
+    {
+        if (_frame is null || Bounds.Width <= 0) return;
+        var (k, dx, dy) = Scale();
+        using (context.PushTransform(Matrix.CreateTranslation(-JohnRig.Stage.X, -JohnRig.Stage.Y) * Matrix.CreateScale(k, k) * Matrix.CreateTranslation(dx, dy)))
+            JohnRig.Draw(context, _frame, Tone);
+    }
+}

@@ -1,8 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CouchDebrief.App.ViewModels"
-        xmlns:svg="using:Avalonia.Svg.Skia"
-        xmlns:app="using:CouchDebrief.App"
+        xmlns:john="using:CouchDebrief.App.John"
         x:Class="CouchDebrief.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/couch-debrief.ico"
@@ -73,25 +72,9 @@
 
             <!-- Hero: John on the couch says his line. His face follows the line; the window title already says the name. -->
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
-                <Panel Width="168" Height="126" VerticalAlignment="Top">
-                    <!-- His colours follow the coach tone (JohnTint), live when the tone is saved. -->
-                    <svg:Svg Name="JohnArt" Stretch="Uniform">
-                        <svg:Svg.Source>
-                            <MultiBinding Converter="{x:Static app:JohnTint.Converter}">
-                                <Binding Path="HeroArt" />
-                                <Binding Path="Settings.CoachTone" />
-                            </MultiBinding>
-                        </svg:Svg.Source>
-                    </svg:Svg>
-                    <svg:Svg Name="JohnBlink" Stretch="Uniform" IsVisible="False">
-                        <svg:Svg.Source>
-                            <MultiBinding Converter="{x:Static app:JohnTint.Converter}">
-                                <Binding Source="/Assets/john/couch-blink.svg" />
-                                <Binding Path="Settings.CoachTone" />
-                            </MultiBinding>
-                        </svg:Svg.Source>
-                    </svg:Svg>
-                </Panel>
+                <!-- John on the couch plays the clip of what he is doing (JohnView); his colours follow the coach tone. -->
+                <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
+                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}" />
 
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
                     <!-- His usual line, or for 45 minutes after a saved game his take on it. -->

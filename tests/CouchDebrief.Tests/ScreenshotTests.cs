@@ -262,6 +262,10 @@ public partial class ScreenshotTests
         return w;
     }
 
+    /// <summary>The dashboard header's animated John.</summary>
+    internal static CouchDebrief.App.John.JohnView HeaderJohn(Avalonia.Controls.Window w) =>
+        Avalonia.Controls.ControlExtensions.FindControl<CouchDebrief.App.John.JohnView>(w, "John")!;
+
     static string Source(Avalonia.Controls.Window w, string name) =>
         w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>().Single(s => s.Name == name).Source ?? "";
 
@@ -334,7 +338,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task John_tint_swaps_only_his_shell_colours() => Session.Dispatch(() =>
     {
-        const string asset = "/Assets/john/couch-unimpressed.svg";
+        const string asset = "/Assets/john/john.svg";
         using var reader = new StreamReader(Avalonia.Platform.AssetLoader.Open(new Uri($"avares://CouchDebrief{asset}")));
         var drawn = reader.ReadToEnd();
 
@@ -368,8 +372,8 @@ public partial class ScreenshotTests
                 foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
                 {
                     var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"dashboard {tone} {size}");
-                    Assert.Equal(CouchDebrief.App.JohnTint.Load(vm.HeroArt, tone), Source(w, "JohnArt"));
-                    Assert.Equal(CouchDebrief.App.JohnTint.Load("/Assets/john/couch-blink.svg", tone), Source(w, "JohnBlink"));
+                    Assert.Equal(tone, HeaderJohn(w).Tone);
+                    Assert.Equal("watching", HeaderJohn(w).Reaction);
                     Keep(w, $"dashboard-tone-{tone.ToString().ToLowerInvariant()}-{size}");
                     w.Close();
                 }
@@ -378,10 +382,9 @@ public partial class ScreenshotTests
             var open = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
             open.Show();
             vm.Settings = vm.Settings with { CoachTone = CoachTone.Honest };
-            var honest = Source(open, "JohnArt");
+            Assert.Equal(CoachTone.Honest, HeaderJohn(open).Tone);
             vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // saved from Settings while the window is open
-            Assert.NotEqual(honest, Source(open, "JohnArt"));
-            Assert.Contains("#EE3D2A", Source(open, "JohnArt"), StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(CoachTone.Savage, HeaderJohn(open).Tone);
             open.Close();
         }
         finally { MainWindow.Motion = true; }
@@ -415,12 +418,14 @@ public partial class ScreenshotTests
             clock = now;
             vm.Refresh();
             Assert.True(vm.HeroTakes);
-            Assert.Equal("/Assets/john/couch-unimpressed.svg", vm.HeroArt);
+            Assert.Equal("roast", vm.HeroPose);
+            Assert.Equal($"roast-{tone.ToString().ToLowerInvariant()}", vm.JohnReaction);
 
             foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"take {tone} {size}");
-                Assert.Equal(CouchDebrief.App.JohnTint.Load(vm.HeroArt, tone), Source(w, "JohnArt"));
+                Assert.Equal(tone, HeaderJohn(w).Tone);
+                Assert.Equal(vm.JohnReaction, HeaderJohn(w).Reaction);
                 Keep(w, $"dashboard-take-{tone.ToString().ToLowerInvariant()}-{size}");
                 w.Close();
             }
