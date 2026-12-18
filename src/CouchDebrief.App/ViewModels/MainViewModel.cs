@@ -28,6 +28,23 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     public bool HasTake => TakeState == TakeState.Ready;
     /// <summary>Bumped on every ask, so a rate-limit countdown stops once something else asked again.</summary>
     internal int Asks;
+
+    /// <summary>This game against your usual game with the same result; null until it is analysed.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasVs), nameof(Verdict), nameof(VerdictBetter), nameof(VerdictMark))]
+    public partial GameVsUsual? Vs { get; set; }
+    public bool HasVs => Vs is not null;
+    public string Verdict => Vs is { } v ? Baseline.Verdict(v) : "";
+    public bool VerdictBetter => Vs?.Standout?.Better == true;
+    /// <summary>Arrow and word, so the verdict never rests on colour.</summary>
+    public string VerdictMark => Vs switch
+    {
+        null => "",
+        { FirstOfKind: true } => "New bar",
+        { Standout.Better: true } => "↑ Better",
+        { Standout.Worse: true } => "↓ Worse",
+        _ => "≈ Usual",
+    };
 }
 
 public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, Failed }
@@ -85,10 +102,11 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         NotifyHero();
         // A key was just added or fixed in Settings: the newest game gets its take now.
         if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
+        if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey) _ = AskSummary();
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary))]
     public partial bool GameRunning { get; set; }
 
     public ObservableCollection<ReplayEntry> Replays { get; } = [];
@@ -113,7 +131,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public partial DashboardPeriod Period { get; set; } = DashboardPeriod.Month;
 
     partial void OnPeriodChanged(DashboardPeriod value) => Refresh();
-    partial void OnGameRunningChanged(bool value) => Refresh();
+    partial void OnGameRunningChanged(bool value)
+    {
+        // Rocket League starting begins a new session; closing it ends this one and brings up its summary.
+        if (value) StartSession();
+        else _ = EndSession();
+        Refresh();
+    }
 
     public bool IsWeek { get => Period == DashboardPeriod.Week; set { if (value) Period = DashboardPeriod.Week; } }
     public bool IsMonth { get => Period == DashboardPeriod.Month; set { if (value) Period = DashboardPeriod.Month; } }
@@ -131,7 +155,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>John on the couch, wearing the face that goes with his line.</summary>
     public string MoodArt => $"/Assets/john/couch-{Mood.ToString().ToLowerInvariant()}.svg";
     /// <summary>Only open eyes blink; asleep, proud and shocked faces hold still.</summary>
-    public bool CanBlink => HeroTakes ? !Latest!.IsWin : Mood is CoachMood.Smug or CoachMood.Watching or CoachMood.Unimpressed;
+    public bool CanBlink => HeroSums ? SessionMood != "proud" : HeroTakes ? !Latest!.IsWin : Mood is CoachMood.Smug or CoachMood.Watching or CoachMood.Unimpressed;
     [ObservableProperty] public partial string? NextGame { get; private set; }
 
     [ObservableProperty]
@@ -266,17 +290,25 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     void NotifyHero()
     {
-        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction)])
             OnPropertyChanged(n);
     }
 
     /// <summary>John says his take on the newest game, for 45 minutes after it was saved.</summary>
-    public bool HeroTakes => Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
-    public string HeroLine => HeroTakes ? Latest!.Take : Coach;
+    public bool HeroTakes => !HeroSession && Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
+    /// <summary>After the game closes, John's bubble belongs to the session summary until it starts again.</summary>
+    public bool HeroSession => HasSummary;
+    bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
+    /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
+    public bool HeroSpeaks => HeroSums || HeroTakes;
+    public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : Coach;
     /// <summary>With a take his face follows the result, not the model: proud after a win, unimpressed after a loss.</summary>
-    public string HeroArt => HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
-    public string HeroNote => Latest is { } l
+    public string HeroArt => HeroSums ? $"/Assets/john/couch-{SessionMood}.svg"
+        : HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
+    public string HeroNote => HeroSession
+        ? SummaryState is TakeState.Ready or TakeState.None ? $"Tonight: {SummaryRecord}." : SummaryNote
+        : Latest is { } l
         ? l.TakeState switch
         {
             TakeState.Ready when HeroTakes => $"On your {l.Time} {(l.IsWin ? "win" : "loss")}, {l.Game?.Score.Replace('-', '–')}.",
@@ -284,8 +316,11 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             _ => l.TakeNote,
         }
         : Status;
-    public bool HeroPending => Latest is { TakeState: TakeState.Pending };
-    public string HeroAction => Latest?.TakeState switch
+    public bool HeroPending => HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
+    public string HeroAction => Action(HeroSession ? SummaryState : Latest?.TakeState);
+    public bool HeroHasAction => HeroAction.Length > 0;
+
+    static string Action(TakeState? state) => state switch
     {
         TakeState.NoKey => "Add an AI key",
         TakeState.BadKey => "Check it in Settings",
@@ -293,11 +328,16 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         TakeState.RateLimited => "Try now",
         _ => "",
     };
-    public bool HeroHasAction => HeroAction.Length > 0;
 
     [RelayCommand]
     void RunHeroAction()
     {
+        if (HeroSession)
+        {
+            if (SummaryState is TakeState.NoKey or TakeState.BadKey) ShowSettings();
+            else _ = AskSummary();
+            return;
+        }
         if (Latest is not { } l) return;
         if (l.TakeState is TakeState.NoKey or TakeState.BadKey) ShowSettings();
         else _ = AskTake(l);
@@ -325,6 +365,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             if (ask != entry.Asks) return;
             entry.Take = take;
             SetTake(entry, TakeState.Ready);
+            Debriefs.Save(new GameDebrief(game.File, Dashboard.PlayedAt(game) ?? entry.Saved, game.Result, take));
         }
         catch (CoachTakeException e) when (e.Kind == TakeState.RateLimited && autoRetry)
         {
@@ -384,6 +425,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             entry.Game = game;
             History.Add(game, File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime());
             await Task.Run(History.Save, ct);
+            entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();
             await AskTake(entry, ct);
         }
@@ -391,5 +433,134 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             entry.Details = "Couldn't read this replay. It may still be saving, or be from an older game version.";
         }
+    }
+
+    // ---- The session: games saved since Rocket League started, summed up when it closes ----
+
+    /// <summary>Asks the coach to sum up a session; throws <see cref="CoachTakeException"/> like <see cref="AskCoach"/>.</summary>
+    public Func<SessionVsUsual, CancellationToken, Task<string>>? AskSession { get; init; }
+
+    /// <summary>The coach's words per game and per session; in memory now, file-backed in issue #4.</summary>
+    public IDebriefStore Debriefs { get; init; } = new InMemoryDebriefStore();
+
+    /// <summary>When Rocket League last started.</summary>
+    public DateTime? SessionStart { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSummary), nameof(SummaryRecord), nameof(SummaryDots), nameof(SessionMood), nameof(SummaryLine),
+        nameof(SummaryTitle))]
+    public partial SessionVsUsual? Summary { get; private set; }
+    [ObservableProperty] public partial TakeState SummaryState { get; private set; }
+    [ObservableProperty] public partial string SummaryTake { get; private set; } = "";
+    /// <summary>The pending or error line under John's bubble while the summary is up.</summary>
+    [ObservableProperty] public partial string SummaryNote { get; private set; } = "";
+    partial void OnSummaryChanged(SessionVsUsual? value) => NotifyHero();
+    partial void OnSummaryStateChanged(TakeState value) => NotifyHero();
+    partial void OnSummaryTakeChanged(string value) => NotifyHero();
+    partial void OnSummaryNoteChanged(string value) => NotifyHero();
+    int _summaryAsks;
+    DateTime _sessionEnd;
+
+    public bool HasSummary => Summary is not null && !GameRunning;
+    public string SummaryTitle => Summary is { Games: 1 } ? "Tonight's game" : "Tonight";
+    public string SummaryRecord => Summary is { } s ? $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}" : "";
+    public IReadOnlyList<ResultDot> SummaryDots => [.. SessionGames().Select(g => new ResultDot(g.Result == "W"))];
+    /// <summary>John's face for the summary: proud with more wins, unimpressed with more losses, smug when even.</summary>
+    public string SessionMood => Summary is { } s && s.Wins != s.Losses ? s.Wins > s.Losses ? "proud" : "unimpressed" : "smug";
+
+    /// <summary>The one stat of the session that moved most against usual, as a sentence with both numbers.</summary>
+    public string SummaryLine
+    {
+        get
+        {
+            if (Summary is not { } s) return "";
+            var groups = new[] { s.InWins, s.InLosses }.OfType<GameVsUsual>().ToList();
+            var pick = groups.Where(g => g.Standout is not null).MaxBy(g => Math.Abs(g.Standout!.Gap!.Value));
+            if (pick?.Standout is { } st)
+                return $"{st.Label} in tonight's {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
+            return groups.Any(g => g.FirstOfKind)
+                ? "Not enough history to compare yet. Tonight sets the bar."
+                : "Tonight looked like your usual games. Nothing stands out.";
+        }
+    }
+
+    static string Played(TimeSpan t) => t.TotalMinutes < 60 ? $"{Math.Max(1, (int)t.TotalMinutes)} min" : CoachLine.Duration(t);
+
+    /// <summary>This session's analysed games, oldest first.</summary>
+    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+
+    void StartSession()
+    {
+        SessionStart = Clock();
+        _summaryAsks++;
+        Summary = null;
+        SummaryTake = "";
+        SetSummary(TakeState.None);
+        Replays.Clear();
+        Latest = null;
+        OnPropertyChanged(nameof(HasReplays));
+        OnPropertyChanged(nameof(ShowSession));
+    }
+
+    /// <summary>Builds the summary of this session's games against everything before them, then asks the coach to sum it up.</summary>
+    public async Task EndSession(CancellationToken ct = default)
+    {
+        var games = SessionGames();
+        if (games.Count == 0) return;
+        // The play log's session, if it just ended; otherwise the games' own lengths.
+        var played = PlaySessions.Count > 0 && PlaySessions[^1].End >= Clock().AddMinutes(-5)
+            ? PlaySessions[^1].Length
+            : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
+        _sessionEnd = Clock();
+        Summary = Baseline.Session(games, History.Games(), played);
+        SaveSession(null);
+        await AskSummary(ct);
+    }
+
+    /// <summary>Asks the coach for the summary and tracks the answer. Never throws but for cancellation.</summary>
+    public async Task AskSummary(CancellationToken ct = default)
+    {
+        if (Summary is not { } s) return;
+        var ask = ++_summaryAsks;
+        if (NeedsKey) { SetSummary(TakeState.NoKey); return; }
+        if (AskSession is null) return;
+        SetSummary(TakeState.Pending);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TakeTimeout);
+            var take = await AskSession(s, timeout.Token);
+            if (ask != _summaryAsks) return;
+            SummaryTake = take;
+            SetSummary(TakeState.Ready);
+            SaveSession(take);
+        }
+        // No countdown here: a rate-limited summary waits for "Try now".
+        catch (CoachTakeException e) when (ask == _summaryAsks) { SetSummary(e.Kind); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && ask == _summaryAsks) { SetSummary(TakeState.Timeout); }
+        catch (Exception e) when (e is not OperationCanceledException && ask == _summaryAsks) { SetSummary(TakeState.Failed); }
+    }
+
+    /// <summary>Sets the summary's state with its line, in the coach's name.</summary>
+    public void SetSummary(TakeState state)
+    {
+        var john = Settings.CoachFirst;
+        SummaryNote = state switch
+        {
+            TakeState.NoKey => $"Add an AI key and {john} sums up every session.",
+            TakeState.Pending => $"{john} is going over tonight…",
+            TakeState.BadKey => "The AI endpoint turned your key down.",
+            TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
+            TakeState.RateLimited => "The AI says too many requests.",
+            TakeState.Failed => "Couldn't reach the AI.",
+            _ => "",
+        };
+        SummaryState = state;
+    }
+
+    void SaveSession(string? take)
+    {
+        if (Summary is not { } s) return;
+        Debriefs.Save(new SessionDebrief(SessionStart ?? _sessionEnd - s.Played, _sessionEnd, [.. SessionGames().Select(g => g.File)], s.Wins, s.Losses, take));
     }
 }

@@ -32,7 +32,11 @@ public partial class App : Application
             _vm = new MainViewModel(settings)
             {
                 OpenSettings = ShowSettings, Analyze = AnalyzeAsync, History = history,
-                AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct),
+                AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
+                    RocketLeague.Baseline.Compare(game, _vm.History.Games())),
+                AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
+                // shortcut: in memory, so takes and summaries are lost on restart; issue #4 swaps in a file-backed store here
+                Debriefs = new RocketLeague.InMemoryDebriefStore(),
             };
             _vm.PlaySessions = _playLog.Sessions;
             _vm.Refresh();
