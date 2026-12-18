@@ -11,20 +11,25 @@ public static class CoachPrompt
 
     static readonly string[] Metrics =
     [
-        "goals", "shots", "shot_attempts", "missed_shots", "saves", "double_commits", "dc_strict", "dc_behind", "dc_def",
+        "goals", "shots", "shot_attempts", "missed_shots", "saves", "double_commits", "dc_behind",
         "pct_last_man", "pct_zero_boost", "whiffs",
     ];
 
     /// <summary>
     /// The take on one game. With <paramref name="usual"/>, the user JSON also carries the player's usual game with the same
-    /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss".
+    /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss",
+    /// and <c>stands_out</c> names the stat furthest from usual. With <paramref name="focus"/>, <c>focus</c> carries the stat the
+    /// dashboard shows as "Fix this next" (worst in losses against wins), so the take and the dashboard point the same way.
     /// </summary>
     public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
-        GameVsUsual? usual = null)
+        GameVsUsual? usual = null, WinLossStat? focus = null)
     {
         const string rules = "Reply with one or two sentences, under 220 characters. Quote at least one number from the stats. "
                              + "End with exactly one concrete thing to do next game. No greetings, no emojis. "
-                             + "Use your own words for this game; no catchphrases, memes or stock lines.";
+                             + "Use your own words for this game; no catchphrases, memes or stock lines. "
+                             + "Talk about what made this game different: the stat named in stands_out, or else the focus stat "
+                             + "the player is working on, or else whatever decided the result. "
+                             + "A stat close to its usual value is normal for this player, however big the number: leave it out.";
         var stats = new Dictionary<string, object>
         {
             ["result"] = game.Result == "W" ? "win" : "loss",
@@ -41,7 +46,13 @@ public static class CoachPrompt
             stats["usual_games"] = usual.UsualCount;
             foreach (var s in usual.Stats)
                 if (s.Usual is { } u) stats[$"usual_{s.Key}"] = Math.Round(u, 1);
+            if (usual.Standout is { } so) stats["stands_out"] = so.Key;
         }
+        if (focus is not null)
+            stats["focus"] = new Dictionary<string, object>
+            {
+                ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
+            };
 
         return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
     }
