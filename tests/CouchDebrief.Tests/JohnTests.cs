@@ -11,6 +11,7 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.Tests;
 
 /// <summary>John's animation: the clip data, the state machine that plays it, his state in the view model, and the header view.</summary>
+[Collection(HeadlessUi.Name)]
 public class JohnTests
 {
     // ---- the clip data ----

@@ -8,6 +8,7 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.Tests;
 
 /// <summary>Issue #4: the last session across a restart, a restart mid-session and a duplicate save, with a screenshot of every stage.</summary>
+[Collection(HeadlessUi.Name)]
 public class HistoryRestartsTests
 {
     static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
