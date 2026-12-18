@@ -355,6 +355,7 @@ public class PlayerPickerTests
 
         var saving = vm.OnReplaySaved("live.replay");
         history.SetPlayer("new");
+        await vm.OnPlayerChanged(); // App, on a saved pick
         gate.SetResult(game with { PlayerId = "old" });
         await saving;
 
@@ -381,6 +382,7 @@ public class PlayerPickerTests
         await vm.OnReplaySaved("live.replay");
 
         history.SetPlayer("new"); // what App does on a pick saved in Settings
+        await vm.OnPlayerChanged(); // App, on a saved pick
         vm.GameRunning = false; // the game closes: tonight is summed up
 
         Assert.True(vm.Summary is null || vm.Summary.Games == 0, $"summary counts {vm.Summary?.Games} game(s) read for the previous player");
@@ -422,6 +424,7 @@ public class PlayerPickerTests
 
         var saving = vm.OnReplaySaved("live.replay");
         history.SetPlayer("new");
+        await vm.OnPlayerChanged(); // App, on a saved pick
         gate.SetResult(null); // the old player was not in this replay
         await saving;
 
@@ -457,6 +460,91 @@ public class PlayerPickerTests
         Assert.False(history.Knows("old.replay"));
         history.Add(game with { PlayerId = Kestrel }, DateTime.UtcNow);
         Assert.Single(history.Games());
+    }
+
+    /// <summary>Regression: tonight's summary, already up when the game closed, kept the previous player's record after a pick.</summary>
+    [Fact]
+    public async Task A_pick_after_the_game_closed_does_not_keep_the_previous_players_summary()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history, GameRunning = true, Debriefs = new InMemoryDebriefStore(),
+            // the old player won this one; the new player is not in it
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(history.PlayerId == "old" ? game with { PlayerId = "old" } : null),
+        };
+        await vm.OnReplaySaved("live.replay");
+        vm.GameRunning = false; // the game closes: tonight is summed up
+        Assert.Equal(1, vm.Summary?.Games);
+
+        history.SetPlayer("new"); // App, on a saved pick
+        await vm.OnPlayerChanged();
+
+        Assert.True(vm.Summary is null || vm.Summary.Games == 0,
+            $"summary still shows the previous player's night: {vm.SummaryRecord} (dots: {vm.SummaryDots.Count})");
+    }
+
+    /// <summary>Regression: a take still being written for the previous player's game landed after the pick, in John's bubble.</summary>
+    [Fact]
+    public async Task A_take_for_the_previous_players_game_does_not_land_after_a_pick()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var take = new TaskCompletionSource<string>();
+        var vm = new MainViewModel(new Settings { AiModel = "some/model", AiKeyProtected = "x" })
+        {
+            History = history, Debriefs = new InMemoryDebriefStore(),
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(history.PlayerId == "old" ? game with { PlayerId = "old" } : null),
+            AskCoach = (_, ct) => take.Task.WaitAsync(ct),
+        };
+        var saving = vm.OnReplaySaved("live.replay");
+        while (vm.Latest!.TakeState != TakeState.Pending) await Task.Delay(10); // John is writing the old player's take
+
+        history.SetPlayer("new");
+        await vm.OnPlayerChanged();
+        take.SetResult("Nice demo on the old player's win.");
+        await saving;
+
+        Assert.Null(vm.Latest!.Game);
+        Assert.NotEqual(TakeState.Ready, vm.Latest.TakeState);
+        Assert.DoesNotContain("old player's", vm.HeroLine);
+    }
+
+    /// <summary>Regression: a second pick during the re-read for the first one left tonight's replay as "Couldn't find you", never read for the latest player.</summary>
+    [Fact]
+    public async Task A_second_pick_during_the_re_read_still_reads_the_replay_for_the_latest_player()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("a");
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var first = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var second = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var reads = 0;
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history,
+            Analyze = (_, _) => ++reads switch
+            {
+                1 => first.Task,
+                2 => second.Task,
+                _ => Task.FromResult<RocketLeagueMetrics?>(game with { PlayerId = history.PlayerId }),
+            },
+        };
+
+        var saving = vm.OnReplaySaved("live.replay");
+        history.SetPlayer("b");
+        await vm.OnPlayerChanged();
+        first.SetResult(game with { PlayerId = "a" });
+        while (reads < 2) await Task.Delay(10); // re-reading for "b"
+        history.SetPlayer("c");
+        await vm.OnPlayerChanged();
+        second.SetResult(game with { PlayerId = "b" });
+        await saving;
+
+        Assert.Equal("c", vm.Replays[0].Game?.PlayerId);
     }
 
     [Fact]
