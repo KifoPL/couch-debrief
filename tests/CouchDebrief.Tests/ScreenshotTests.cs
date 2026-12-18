@@ -8,7 +8,13 @@ using CouchDebrief.Core;
 
 namespace CouchDebrief.Tests;
 
+/// <summary>Every class that renders on <see cref="ScreenshotTests.Session"/>: one at a time, since xUnit runs classes in parallel
+/// and the shared headless session fails with "a different thread owns it" when two dispatch at once.</summary>
+[CollectionDefinition(Name)]
+public sealed class HeadlessUi { public const string Name = "Headless UI"; }
+
 /// <summary>Renders the real windows headlessly. Set SCREENSHOT_DIR to keep the PNGs for a look.</summary>
+[Collection(HeadlessUi.Name)]
 public partial class ScreenshotTests
 {
     /// <summary>One headless app for every UI test. Per-test isolation resets the UI dispatcher before each test, and whichever

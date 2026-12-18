@@ -16,6 +16,7 @@ namespace CouchDebrief.Tests;
 /// nothing cut off, the code and the pills named for screen readers, every visible button reachable by keyboard.
 /// SCREENSHOT_DIR keeps them as copilot-&lt;nn&gt;-&lt;stage&gt;-&lt;size&gt;.png.
 /// </summary>
+[Collection(HeadlessUi.Name)]
 public class CopilotSigninScreenshotTests
 {
     static readonly Settings Fresh = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder };

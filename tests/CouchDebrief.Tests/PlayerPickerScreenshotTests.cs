@@ -8,6 +8,7 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.Tests;
 
 /// <summary>The "You" section in every stage of every flow, at 600x720, 480x720 and full height, nothing cut off.</summary>
+[Collection(HeadlessUi.Name)]
 public class PlayerPickerScreenshotTests
 {
     const string Kestrel = "epic:a1b2c3d4e5f60718293a4b5c6d7e8f90"; // Epic, OnlineID 0
