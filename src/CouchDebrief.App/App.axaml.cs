@@ -218,7 +218,7 @@ public partial class App : Application
             if (newPlayer)
             {
                 Scan(); // re-read the replays for the new player
-                _vm.Refresh();
+                _ = _vm.OnPlayerChanged(_cts.Token);
             }
             _settingsWindow?.Close();
         };
