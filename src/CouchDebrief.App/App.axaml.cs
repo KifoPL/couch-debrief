@@ -44,12 +44,12 @@ public partial class App : Application
                     RocketLeague.Baseline.Compare(game, _vm.History.Games())),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
-                GameStartedAt = () => System.Diagnostics.Process.GetProcessesByName("RocketLeague")
-                    .Select(p => { try { return (DateTime?)p.StartTime; } catch (Exception) { return null; } }).Min(),
+                GameStartedAt = RocketLeagueStartedAt,
+                ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
             };
             _vm.PlaySessions = _playLog.Sessions;
             _vm.Refresh();
-            _vm.Restore(); // the last session, its takes and summary, until Rocket League starts again
+            _vm.Restore(); // the last session, its takes and summary, until Rocket League starts again (or the running one)
             if (TrayIcon.GetIcons(this) is [var tray, ..]) _ = new John.TrayJohn(tray, _vm);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
@@ -181,12 +181,34 @@ public partial class App : Application
                     else history.Skip(f.Name, id);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
-                if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(_vm.Refresh); }
+                if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
             }
             history.Save();
-            Dispatcher.UIThread.Post(_vm.Refresh);
+            Dispatcher.UIThread.Post(Landed);
         }
         catch (OperationCanceledException) { }
+    }
+
+    /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>
+    void Landed()
+    {
+        _vm!.Refresh();
+        _vm.CatchUp();
+    }
+
+    /// <summary>When Rocket League started; now if it runs but its start time cannot be read; null when it is not running.</summary>
+    static DateTime? RocketLeagueStartedAt()
+    {
+        var running = System.Diagnostics.Process.GetProcessesByName("RocketLeague");
+        try
+        {
+            return running.Length == 0 ? null : running.Min(p =>
+            {
+                try { return p.StartTime; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return DateTime.Now; }
+            });
+        }
+        finally { foreach (var p in running) p.Dispose(); }
     }
 
     void ShowMainWindow()
