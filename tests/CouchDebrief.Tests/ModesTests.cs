@@ -252,4 +252,21 @@ public class ModesTests
         Assert.Equal("Only three 3v3 games in. Save a few more and I'll start judging your 3v3 properly.",
             CoachLine.For([.. Enumerable.Range(1, 3).Select(i => Game(Now.AddDays(-i), true, teamSize: 3))], [], Dashboard.Build([], [], DashboardPeriod.All, Now), false, Now, "3v3").Text);
     }
+
+    [Fact]
+    public void A_restored_session_keeps_its_3v3_and_1v1_games()
+    {
+        // The app restarts after a mixed evening: every game of the last session comes back, not only the 2v2 ones.
+        var history = GameHistory.InMemory();
+        var night = new[] { Game(Now.AddMinutes(-40), true, teamSize: 3), Game(Now.AddMinutes(-30), false, teamSize: 1), Game(Now.AddMinutes(-20), true) };
+        foreach (var g in night) history.Add(g, Dashboard.PlayedAt(g)!.Value.ToUniversalTime());
+        var debriefs = new InMemoryDebriefStore();
+        debriefs.Save(new SessionDebrief(Now.AddMinutes(-45), Now.AddMinutes(-10), [.. night.Select(g => g.File)], 2, 1, "Two wins, one loss."));
+        var vm = new MainViewModel(new Settings()) { History = history, Debriefs = debriefs, Clock = () => Now };
+
+        vm.Restore();
+
+        Assert.True(vm.Restored);
+        Assert.Equal(night.Select(g => g.File).Order(), vm.Replays.Select(r => r.Game!.File).Order());
+    }
 }
