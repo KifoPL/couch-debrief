@@ -86,7 +86,7 @@ public sealed class FileDebriefStore : IDebriefStore
         try
         {
             if (!File.Exists(path)) return new(path, playerId);
-            text = File.ReadAllText(path);
+            text = Retry(() => File.ReadAllText(path));
         }
         // Locked or not ours to read: start empty and leave the file alone this run, so its words are not overwritten.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true); }
@@ -154,9 +154,26 @@ public sealed class FileDebriefStore : IDebriefStore
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
             var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, text);
-            File.Move(tmp, _path, overwrite: true);
+            Retry(() =>
+            {
+                File.WriteAllText(tmp, text);
+                File.Move(tmp, _path, overwrite: true);
+                return 0;
+            });
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// A virus scanner or indexer can hold a just-written file for a moment; wait it out briefly (5 tries, 50 ms apart)
+    /// before treating the file as locked. Replacing a file someone holds open fails as access denied, so that is retried too.
+    /// </summary>
+    static T Retry<T>(Func<T> io)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try { return io(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 5) { Thread.Sleep(50); }
+        }
     }
 }
