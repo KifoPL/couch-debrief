@@ -9,7 +9,7 @@ using CouchDebrief.Core;
 namespace CouchDebrief.Tests;
 
 /// <summary>Renders the real windows headlessly. Set SCREENSHOT_DIR to keep the PNGs for a look.</summary>
-public class ScreenshotTests
+public partial class ScreenshotTests
 {
     static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
 

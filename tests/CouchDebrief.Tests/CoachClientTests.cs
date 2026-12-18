@@ -113,4 +113,48 @@ public class CoachClientTests
 
     [Fact]
     public async Task An_empty_reply_fails() => Assert.Equal(TakeState.Failed, (await Fails(Reply("  \"\" "))).Kind);
+
+    [Theory]
+    [InlineData(CoachTone.Gentle)]
+    [InlineData(CoachTone.Savage)]
+    public async Task The_session_summary_goes_to_the_same_endpoint_in_the_saved_tone(CoachTone tone)
+    {
+        var endpoint = new Endpoint(_ => Reply(" \"One win, two losses. Set it up first.\" "));
+        using var http = new HttpClient(endpoint);
+        var session = CouchDebrief.RocketLeague.Baseline.Session([Game], [], TimeSpan.FromMinutes(6));
+
+        var summary = await CoachClient.AskSessionAsync(http, Configured with { CoachTone = tone }, "sk-test", session, default);
+
+        Assert.Equal("One win, two losses. Set it up first.", summary);
+        var (request, body) = Assert.Single(endpoint.Seen);
+        Assert.Equal("https://ai.test/v1/chat/completions", request.RequestUri!.ToString());
+        Assert.Equal("Bearer sk-test", request.Headers.Authorization!.ToString());
+        using var json = JsonDocument.Parse(body);
+        var expected = CouchDebrief.RocketLeague.CoachPrompt.BuildSession(session, "John", tone);
+        Assert.Equal(expected.System, json.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
+        Assert.Equal(expected.User, json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString());
+    }
+
+    [Fact]
+    public async Task The_session_summary_maps_errors_like_the_take()
+    {
+        using var http = new HttpClient(new Endpoint(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+        var session = CouchDebrief.RocketLeague.Baseline.Session([Game], [], TimeSpan.FromMinutes(6));
+        var e = await Assert.ThrowsAsync<CoachTakeException>(() => CoachClient.AskSessionAsync(http, Configured, "sk-test", session, default));
+        Assert.Equal(TakeState.BadKey, e.Kind);
+    }
+
+    [Fact]
+    public async Task The_take_can_carry_the_usual_game()
+    {
+        var endpoint = new Endpoint(_ => Reply("Sit back."));
+        using var http = new HttpClient(endpoint);
+        var usual = CouchDebrief.RocketLeague.Baseline.Compare(Game, [Game, DashboardFixture.Game(new(2026, 12, 16, 20, 0, 0), win: false, dc: 8)]);
+
+        await CoachClient.AskAsync(http, Configured, "sk-test", Game, default, usual);
+
+        using var json = JsonDocument.Parse(Assert.Single(endpoint.Seen).Body);
+        Assert.Equal(CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", usual: usual).User,
+            json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString());
+    }
 }

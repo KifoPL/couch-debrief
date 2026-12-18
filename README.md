@@ -14,6 +14,8 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with an AI
 3. When a new `.replay` lands in `Documents\My Games\Rocket League\TAGame\Demos`, it parses it with
    [rrrocket](https://github.com/nickbabcock/rrrocket) and computes the stats.
 4. Your coach turns the stats into a couple of blunt, useful lines.
+5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
+   When Rocket League closes, John sums up the session against that baseline.
 
 Bring your own API key, or (later) subscribe to use ours.
 
@@ -71,4 +73,5 @@ Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 
 ![Dashboard](docs/screenshots/dashboard.png)
 ![John's take on the last game](docs/screenshots/coach-take.png)
+![John sums up the session when the game closes](docs/screenshots/session-summary.png)
 ![Settings](docs/screenshots/settings.png)

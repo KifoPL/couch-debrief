@@ -58,6 +58,8 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Speech bubble: Cushion fill, no border, radius 18, a 14 px tail pointing at John, Fredoka 22.
 - Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix.
 - Tone rows (Settings, under "Your coach"): one radio group of three Cushion rows, radius 14, Seam border; 64 px tone portrait, Fredoka 17 name, 13 px muted attitude, a 16 px dot on the right. Picked: Shell border and filled Shell dot, switched at once; hover: muted border.
+- Verdict chip: a game against your usual game with the same result. Seam-outlined pill (radius 10), 12 px semibold muted arrow + word ("↑ Better", "↓ Worse", "≈ Usual", "New bar"); teal text and outline only for Better. Followed by one 13 px sentence with both numbers. Under John's bubble for the newest game and on each session card.
+- Tonight strip: once the game closes, one cushion (padding 18,12) with the session's W/L dots and one 16 px semibold sentence naming the stat that moved most against usual. Sits right under the hero, above the Next game strip; gone when the game starts again.
 - Fluent2 theme with the accent palette set to Shell (dark) / Shell shade (light).
 
 ## Layout
@@ -87,6 +89,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 
 - Product rules: 150 to 250 ms, exponential ease-out, no overshoot, nothing decorative.
 - John blinks every 3 to 7 s while the window is visible, a 140 ms snap to the blink pose, only on open-eyed moods (smug, watching, unimpressed).
+- The Tonight strip arrives with a fade + 8 px rise over 200 ms; John's session summary settles into his bubble with the take animation.
 - Mood changes snap for now; a lerp between poses (see docs/john-expressions.md) can come later.
 - Settings: own window, sections with a label each, sticky Save/Cancel bar.
 
