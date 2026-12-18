@@ -208,19 +208,36 @@
                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="Changes apply after you restart Couch Debrief." />
                 </StackPanel>
 
+                <!-- AI coach: pick where the key is from; a named provider fills the endpoint and model, and links to its key page. -->
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="AI coach" />
-                    <TextBlock Text="Endpoint" />
-                    <TextBox Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" />
-                    <TextBlock Text="Model" Margin="0,8,0,0" />
-                    <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" />
-                    <TextBlock Text="API key" Margin="0,8,0,0" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding NewApiKey}" PasswordChar="•"
-                                 PlaceholderText="Paste your key" />
-                        <Button Grid.Column="1" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
-                    </Grid>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" />
+                    <WrapPanel ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="Where your key is from">
+                        <RadioButton GroupName="provider" Classes="segment" Content="OpenAI" IsChecked="{Binding IsOpenAi}" />
+                        <RadioButton GroupName="provider" Classes="segment" Content="Anthropic" IsChecked="{Binding IsAnthropic}" />
+                        <RadioButton GroupName="provider" Classes="segment" Content="Gemini" IsChecked="{Binding IsGemini}" />
+                        <RadioButton GroupName="provider" Classes="segment" Content="Custom" IsChecked="{Binding IsCustom}" />
+                    </WrapPanel>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoProvider}"
+                               Text="Pick where your key is from. Without one you still get the stats." />
+                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding HasProvider}">
+                        <StackPanel Spacing="8" Margin="0,0,0,8" IsVisible="{Binding IsCustomProvider}">
+                            <TextBlock Text="Endpoint" />
+                            <TextBox Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" AutomationProperties.Name="Endpoint" />
+                        </StackPanel>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <TextBlock Text="API key" VerticalAlignment="Bottom" />
+                            <Button Grid.Column="1" Classes="link" Content="{Binding KeyLink}" IsVisible="{Binding IsNamed}"
+                                    Command="{Binding OpenKeyPageCommand}" ToolTip.Tip="{Binding Provider.KeyPage}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBox Text="{Binding NewApiKey}" PasswordChar="•" PlaceholderText="Paste your key" AutomationProperties.Name="API key" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
+                        </Grid>
+                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding KeyWarning}" IsVisible="{Binding HasKeyWarning}" />
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" IsVisible="{Binding ShowKeyHint}" />
+                        <TextBlock Text="Model" Margin="0,8,0,0" />
+                        <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" AutomationProperties.Name="Model" />
+                    </StackPanel>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -13,7 +13,7 @@ namespace CouchDebrief.App;
 public static class CoachClient
 {
     /// <summary>
-    /// Returns the cleaned take, or throws <see cref="CoachTakeException"/>: 401/403 is a bad key, 429 is rate limited,
+    /// Returns the cleaned take, or throws <see cref="CoachTakeException"/>: 401/403 (or Gemini's 400 naming the key) is a bad key, 429 is rate limited,
     /// a bad status or an empty reply is <see cref="TakeState.Failed"/>. Cancellation (the caller's timeout) passes through.
     /// With <paramref name="usual"/> the prompt also carries the player's usual game with the same result.
     /// </summary>
@@ -34,15 +34,15 @@ public static class CoachClient
     static async Task<string> SendAsync(HttpClient http, Settings settings, string? key, string system, string user, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
+        // The request fits the provider the endpoint belongs to; Custom gets the same request as always.
+        var provider = AiProvider.FromUrl(settings.AiBaseUrl);
+        var body = new Dictionary<string, object> { ["model"] = settings.AiModel, [provider.TokenField] = provider.MaxTokens };
+        if (provider.Temperature) body["temperature"] = 0.8;
+        if (provider.EffortFor(settings.AiModel) is { } effort) body["reasoning_effort"] = effort;
+        body["messages"] = new[] { new { role = "system", content = system }, new { role = "user", content = user } };
         using var request = new HttpRequestMessage(HttpMethod.Post, settings.AiBaseUrl.TrimEnd('/') + "/chat/completions")
         {
-            Content = JsonContent.Create(new
-            {
-                model = settings.AiModel,
-                max_tokens = 120,
-                temperature = 0.8,
-                messages = new[] { new { role = "system", content = system }, new { role = "user", content = user } },
-            }),
+            Content = JsonContent.Create(body),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         using var response = await http.SendAsync(request, ct);
@@ -53,11 +53,18 @@ public static class CoachClient
             var wait = after?.Delta ?? (after?.Date is { } at ? at - DateTimeOffset.UtcNow : null);
             throw new CoachTakeException(TakeState.RateLimited, wait > TimeSpan.Zero ? wait : null);
         }
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+        {
+            // Gemini answers a bad key with 400 INVALID_ARGUMENT (a JSON array body), not 401.
+            var error = await response.Content.ReadAsStringAsync(ct);
+            throw new CoachTakeException(error.Contains("API_KEY_INVALID", StringComparison.Ordinal)
+                                         || error.Contains("valid API key", StringComparison.OrdinalIgnoreCase) ? TakeState.BadKey : TakeState.Failed);
+        }
         if (!response.IsSuccessStatusCode) throw new CoachTakeException(TakeState.Failed);
 
         // Network errors and odd bodies throw on their own; the view model shows any of them as "Couldn't reach the AI."
-        using var body = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        var take = CoachPrompt.Clean(body.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "");
+        using var reply = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
+        var take = CoachPrompt.Clean(reply.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "");
         return take.Length > 0 ? take : throw new CoachTakeException(TakeState.Failed);
     }
 }
