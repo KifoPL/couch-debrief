@@ -56,3 +56,8 @@ Michał accepted **variant A, provider pills** ("A accepted", 10:31 UTC), after 
 5. Add OpenRouter as a fifth preset (it is today's default endpoint) or keep it under Custom (assumed)? And should a fresh install's default endpoint change from OpenRouter?
 6. Anthropic says its OpenAI compatibility layer is "not considered a long-term or production-ready solution". Fine for now, or plan the native Messages API for the Anthropic preset (#20 mentions it)?
 7. The main window's no-key empty state says "Add any OpenAI-compatible endpoint, like OpenRouter". Reword it to name the presets / Gemini's free tier in this issue?
+
+## Live check (2026-12-18)
+
+Anthropic was verified with a real key: `LiveProviderTests.Anthropic_answers` got a take from `claude-haiku-5-5`, and a wrong key came back as a bad key. OpenAI and Gemini were not verified live because no key was available; their request profiles follow the providers' docs (brief.md). Re-run with `COUCH_LIVE_<PROVIDER>_KEY` set: `dotnet test --filter FullyQualifiedName~LiveProviderTests`.
+
