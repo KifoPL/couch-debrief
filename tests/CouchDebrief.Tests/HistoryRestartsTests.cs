@@ -45,13 +45,14 @@ public class HistoryRestartsTests
 
     /// <summary>The app as App.axaml.cs builds it on launch, on the run's files, fixture games and a fake coach.</summary>
     static MainViewModel Launch(Run run, bool running, bool key = true, DateTime? gameStartedAt = null,
-        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false, bool polled = true)
+        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false, bool polled = true,
+        Func<string, Task<RocketLeagueMetrics?>?>? analyze = null)
     {
         var vm = new MainViewModel(key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings())
         {
             History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
             Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
-            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>((games ?? Tonights)(p)),
+            Analyze = (p, _) => analyze?.Invoke(p) ?? Task.FromResult<RocketLeagueMetrics?>((games ?? Tonights)(p)),
             AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
             AskSession = (_, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
         };
@@ -373,5 +374,89 @@ public class HistoryRestartsTests
         Assert.Empty(vm.Replays);
         Assert.True(vm.HasGames);
         Assert.Equal(history, File.ReadAllText(run.History));
+    });
+
+    /// <summary>
+    /// John's animated state agrees with the restored session: within the take's hold he is still on his newest take (the
+    /// line in the bubble, his roast in the header and tray), later he is back on the couch, never stuck taking notes.
+    /// </summary>
+    [Fact]
+    public Task Restart_keeps_John_in_step_with_the_restored_session() => Stage(() =>
+    {
+        var run = PlayedTonight();
+
+        run.Clock = Now.AddMinutes(20);
+        var same = Launch(run, running: false);
+        Assert.True(same.Restored);
+        Assert.Equal(Tonight[2].Take, same.HeroLine); // the 20:24 loss's take still holds the bubble
+        Assert.Equal(JohnState.Roasting, same.JohnState);
+        Assert.StartsWith("roast-", same.JohnReaction);
+        Assert.Equal("roast", same.HeroPose);
+        Assert.Equal("John is on the couch until Rocket League starts.", same.Status);
+
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var morning = Launch(run, running: false);
+        Assert.True(morning.Restored);
+        Assert.Equal((JohnState.Idle, (string?)null), (morning.JohnState, morning.JohnReaction));
+        Assert.Equal(morning.Coach, morning.HeroLine); // his usual line, the summary waits in the strip
+        Assert.Equal(morning.Mood.ToString().ToLowerInvariant(), morning.HeroPose);
+        Assert.Equal("John is on the couch until Rocket League starts.", morning.Status);
+        Assert.True(morning.HasStripTake);
+    });
+
+    /// <summary>
+    /// The last replay is still being read when the game closes: John takes notes (header, note and status agree), the summary
+    /// waits for it and then counts all three games, and a restart brings that whole session back with John off the notepad.
+    /// </summary>
+    [Fact]
+    public Task A_replay_read_after_the_game_closed_joins_the_summary_and_comes_back_after_a_restart() => Stage(() =>
+    {
+        var run = NewRun();
+        var last = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var vm = Launch(run, running: true, analyze: p => p == "2" ? last.Task : null);
+        for (var i = 0; i < 2; i++) Save(run, vm, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
+
+        run.Clock = Dashboard.PlayedAt(Tonight[2].Game)!.Value;
+        var reading = vm.OnReplaySaved("2");
+        Dispatcher.UIThread.RunJobs();
+        Close(vm);
+        Assert.Equal(JohnState.Notes, vm.JohnState);
+        Assert.Equal("notes", vm.JohnReaction);
+        Assert.Equal("John is taking notes.", vm.Status);
+        Assert.Equal(TakeState.Pending, vm.SummaryState); // waits for the last game
+
+        last.SetResult(Tonight[2].Game);
+        while (!reading.IsCompleted) Dispatcher.UIThread.RunJobs();
+        for (var spins = 0; spins < 200 && vm.SummaryState != TakeState.Ready; spins++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Assert.Equal(TakeState.Ready, vm.SummaryState);
+        Assert.Equal(3, vm.Summary!.Games);
+        Assert.Equal(1, run.SessionAsks); // asked once, about every game
+        Assert.NotEqual(JohnState.Notes, vm.JohnState);
+        Assert.Equal("John is on the couch until Rocket League starts.", vm.Status);
+
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var back = Launch(run, running: false);
+        Assert.True(back.Restored);
+        Assert.Equal([.. Tonight.Reverse().Select(t => t.Game.File)], back.Replays.Select(r => r.Game!.File));
+        Assert.Equal(Tonight[2].Take, back.Replays[0].Take);
+        Assert.All(back.Replays, r => Assert.False(r.Reading));
+        Assert.Equal($"“{SummaryText}”", back.StripTake);
+        Assert.Equal(JohnState.Idle, back.JohnState);
+        Assert.Equal("John is on the couch until Rocket League starts.", back.Status);
+    });
+
+    /// <summary>A match saved twice after the game closed puts the notepad away: nothing is left to read or ask.</summary>
+    [Fact]
+    public Task A_match_saved_twice_after_the_game_closed_does_not_leave_John_taking_notes() => Stage(() =>
+    {
+        var run = PlayedTonight();
+        run.Clock = Now.AddMinutes(20);
+        var copy = Tonight[2].Game with { File = "C2A3B4D5E6F708192A3B4C5D6E7F8091.replay", LengthSeconds = Tonight[2].Game.LengthSeconds + 3 };
+        var vm = Launch(run, running: false, games: p => p == "again" ? copy : Tonights(p));
+        Save(run, vm, "again", Now.AddMinutes(20));
+        Assert.True(vm.Replays[0].Duplicate);
+        Assert.False(vm.Replays[0].Reading);
+        Assert.NotEqual(JohnState.Notes, vm.JohnState);
+        Assert.Equal("John is on the couch until Rocket League starts.", vm.Status);
     });
 }
