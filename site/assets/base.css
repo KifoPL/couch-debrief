@@ -1,0 +1,138 @@
+/* Couch Debrief web: tokens and shared atoms from DESIGN.md. Layout lives in each page. */
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("fonts/Fredoka-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --room: #15142a;
+  --cushion: #211f40;
+  --seam: #2f2c57;
+  --ink: #1d1b38;
+  --shell: #ff5b3a;
+  --shell-shade: #d43d22;
+  --marigold: #ffc531;
+  --couch: #2e9ca3;
+  --couch-deep: #1f7781;
+  --paper: #fff9f2;
+  --muted: #b8b3db;
+  --win: #5cc8ce;
+
+  --display: "Fredoka", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+
+  --radius: 14px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--seam) var(--room); }
+
+body {
+  margin: 0;
+  background: var(--room);
+  color: var(--paper);
+  font: 400 1.0625rem/1.6 var(--body);
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--shell); color: var(--ink); }
+
+img, svg { display: block; max-width: 100%; height: auto; }
+
+h1, h2, h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+  margin: 0;
+}
+
+p { margin: 0; text-wrap: pretty; }
+
+a { color: var(--shell); text-underline-offset: 0.2em; text-decoration-thickness: 1.5px; }
+a:hover { color: #ff7a5e; }
+
+:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; border-radius: 6px; }
+
+.skip {
+  position: absolute; left: 1rem; top: -4rem;
+  background: var(--paper); color: var(--ink); padding: 0.5rem 1rem; border-radius: 999px; z-index: 10;
+}
+.skip:focus { top: 1rem; }
+
+/* Wordmark: the 256 icon art beside the name. */
+.wordmark {
+  display: inline-flex; align-items: center; gap: 0.6rem;
+  color: var(--paper); text-decoration: none;
+  font: 600 1.25rem/1 var(--display); letter-spacing: -0.01em;
+}
+.wordmark img { width: 36px; height: 36px; }
+.wordmark:hover { color: var(--paper); }
+
+/* Primary button: Shell fill, Ink text. One per viewport. */
+.download {
+  display: inline-flex; align-items: center; gap: 0.7rem;
+  background: var(--shell); color: var(--ink);
+  font: 600 1.2rem/1 var(--display);
+  padding: 1.05rem 1.5rem 1.05rem 1.25rem;
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: background-color 180ms var(--ease), transform 180ms var(--ease);
+}
+.download:hover { background: #ff7354; color: var(--ink); }
+.download:active { transform: translateY(1px); }
+.download svg { width: 22px; height: 22px; flex: none; }
+
+/* Quiet link-pill, same shape as the app's quiet button. */
+.quiet {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  border: 1px solid var(--seam); border-radius: 999px;
+  padding: 0.5rem 1rem; color: var(--paper); text-decoration: none;
+  font: 600 0.9375rem/1 var(--body);
+  transition: background-color 180ms var(--ease);
+}
+.quiet:hover { background: var(--cushion); color: var(--paper); }
+
+.label { font: 600 0.8125rem/1.3 var(--body); color: var(--muted); }
+.muted { color: var(--muted); }
+
+.cushion {
+  background: var(--cushion);
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+}
+
+/* A real app screenshot in a window frame. */
+.shot {
+  margin: 0;
+  border: 1px solid var(--seam);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--room);
+  box-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.55);
+}
+.shot img { width: 100%; }
+
+/* John on the couch, blinking every few seconds (DESIGN.md: 140 ms snap, open-eyed moods only). */
+.john { position: relative; display: block; aspect-ratio: 4 / 3; }
+.john img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.john .blink { opacity: 0; animation: blink 5.6s steps(1, end) infinite 1.8s; }
+@keyframes blink {
+  0% { opacity: 0; }
+  97.5%, 100% { opacity: 1; }
+}
+
+.fine { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .john .blink { animation: none; }
+  .download, .quiet { transition: none; }
+}
