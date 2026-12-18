@@ -14,9 +14,12 @@ argument-hint: "[patch|minor|major|hotfix <description>]"
 
 `develop` is the default branch and takes every feature PR. `main` holds released code only: it moves
 through a PR from `release/X.Y.Z` or `hotfix/X.Y.Z`, merged with a **merge commit**, and that merge commit
-gets an annotated tag `vX.Y.Z`. The tag push makes the `CI` workflow build the Velopack installer and zip on
+gets an annotated tag `vX.Y.Z`, or `vX.Y.Z-alpha.N` / `-beta.N` / `-rc.N` for a pre-release. The tag push makes the `CI` workflow build the Velopack installer and zip on
 the stable `win` channel and publish the GitHub release, with this version's section of
-`docs/changelog.md` as the notes (CI fails if the section is missing). The docs site shows the same
+`docs/changelog.md` as the notes (CI fails if the section is missing). A tag with a suffix is published as a
+GitHub pre-release: stable builds' updater skips pre-releases, pre-release installs take both. The changelog
+heading carries the full version, `## [0.1.0-alpha.1]`. A pre-release still bumps from the highest plain tag
+(the next alpha of the same version raises only N); the branch is `release/X.Y.Z-alpha.N`. The docs site shows the same
 changelog. Branch protection requires PRs and green CI on both `main` and `develop`.
 
 Use the user's own `git` and `gh`, and a linked worktree (`wt switch --create <branch> --base <base>
@@ -46,7 +49,8 @@ in commits, PRs, tags or notes.
 5. Recommend the bump: any Breaking → **major**; else any Feature → **minor**; else **patch**. While the
    major is 0, a breaking change bumps the minor instead, and 1.0.0 is the user's call, so ask whether it
    is time when the app looks feature-complete or a breaking change lands. The first release is 0.1.0
-   unless the user says otherwise.
+   unless the user says otherwise. If the user wants an alpha, beta or release candidate, use the suffix
+   (`0.1.0-alpha.1`) rather than leaving it to the notes.
 6. Draft the changelog section for `docs/changelog.md`:
 
    ```markdown
