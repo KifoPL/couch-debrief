@@ -188,9 +188,9 @@ public class CoachTakeTests
     }
 
     [Theory]
-    [InlineData(true, "/Assets/john/couch-proud.svg", "On your 20:24 win, 3–1.")]
-    [InlineData(false, "/Assets/john/couch-unimpressed.svg", "On your 20:24 loss, 1–3.")]
-    public async Task The_take_holds_johns_bubble_for_45_minutes(bool win, string art, string note)
+    [InlineData(true, "proud", "On your 20:24 win, 3–1.")]
+    [InlineData(false, "roast", "On your 20:24 loss, 1–3.")]
+    public async Task The_take_holds_johns_bubble_for_45_minutes(bool win, string pose, string note)
     {
         var now = Now;
         var vm = Vm(new Coach { Answer = (_, _) => Task.FromResult("Four double commits. Sit back.") }, clock: () => now, win: win);
@@ -199,9 +199,10 @@ public class CoachTakeTests
 
         Assert.True(vm.HeroTakes);
         Assert.Equal("Four double commits. Sit back.", vm.HeroLine);
-        Assert.Equal(art, vm.HeroArt);
+        Assert.Equal(pose, vm.HeroPose);
         Assert.Equal(note, vm.HeroNote);
-        Assert.Equal(!win, vm.CanBlink); // proud holds still, unimpressed blinks
+        Assert.Equal(JohnState.Roasting, vm.JohnState);
+        Assert.Equal(win ? "proud" : "roast-honest", vm.JohnReaction);
 
         now = Now.AddMinutes(44);
         vm.Refresh();
@@ -213,7 +214,8 @@ public class CoachTakeTests
         vm.Refresh();
         Assert.Contains(nameof(MainViewModel.HeroLine), changed);
         Assert.Equal(vm.Coach, vm.HeroLine);
-        Assert.Equal(vm.MoodArt, vm.HeroArt);
+        Assert.Equal(vm.Mood.ToString().ToLowerInvariant(), vm.HeroPose);
+        Assert.NotEqual(JohnState.Roasting, vm.JohnState);
         Assert.Equal(vm.Status, vm.HeroNote);
         Assert.Equal("Four double commits. Sit back.", vm.Latest!.Take); // still on the session card
     }
@@ -257,13 +259,13 @@ public class CoachTakeTests
         var coach = new Coach { Answer = (n, _) => Task.FromResult($"Take {n} in {vm.Settings.CoachTone}.") };
         vm = Vm(coach);
         await vm.OnReplaySaved("a.replay");
-        var art = vm.HeroArt;
+        var pose = vm.HeroPose;
 
         vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage };
 
         Assert.Equal(1, coach.Calls); // not redone
         Assert.Equal("Take 1 in Honest.", vm.HeroLine);
-        Assert.Equal(art, vm.HeroArt); // his face follows the result, not the tone
+        Assert.Equal(pose, vm.HeroPose); // his face follows the result, not the tone
         await vm.OnReplaySaved("b.replay");
         Assert.Equal("Take 2 in Savage.", vm.HeroLine);
     }

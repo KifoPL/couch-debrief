@@ -112,7 +112,7 @@ public class SessionSummaryTests
         Assert.Equal("One win, two losses. Set it up first.", vm.SummaryTake);
         Assert.Equal(vm.SummaryTake, vm.HeroLine);
         Assert.True(vm.HeroSpeaks);
-        Assert.Equal("/Assets/john/couch-unimpressed.svg", vm.HeroArt); // more losses than wins
+        Assert.Equal("unimpressed", vm.HeroPose); // more losses than wins
         Assert.Equal("Tonight: 1 W · 2 L in 15 min.", vm.HeroNote); // no play log: the three games' lengths
         Assert.Equal([false, true, false], vm.SummaryDots.Select(d => d.Win));
         Assert.Equal("Missed shots in tonight's losses: 3.5 a game, your usual loss has 2.", vm.SummaryLine);

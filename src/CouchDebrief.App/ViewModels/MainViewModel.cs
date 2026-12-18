@@ -13,6 +13,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [ObservableProperty] public partial string Title { get; set; } = title;
     [ObservableProperty] public partial string Details { get; set; } = "Reading the replay…";
     [ObservableProperty] public partial bool IsWin { get; set; }
+    /// <summary>The replay is still being read; John is taking notes from the moment it lands.</summary>
+    [ObservableProperty] public partial bool Reading { get; set; }
 
     /// <summary>When the replay was saved; the take holds John's bubble for a while after this.</summary>
     public DateTime Saved { get; init; }
@@ -48,6 +50,9 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
         _ => "≈ Usual",
     };
 }
+
+/// <summary>What John is doing: picks his clip in the header and his tray icon.</summary>
+public enum JohnState { Idle, Watching, Notes, Roasting }
 
 public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, Failed }
 
@@ -152,12 +157,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     [ObservableProperty] public partial string Coach { get; private set; } = "";
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MoodArt), nameof(CanBlink))]
+    [NotifyPropertyChangedFor(nameof(HeroPose), nameof(JohnAsleep))]
     public partial CoachMood Mood { get; private set; } = CoachMood.Smug;
-    /// <summary>John on the couch, wearing the face that goes with his line.</summary>
-    public string MoodArt => $"/Assets/john/couch-{Mood.ToString().ToLowerInvariant()}.svg";
-    /// <summary>Only open eyes blink; asleep, proud and shocked faces hold still.</summary>
-    public bool CanBlink => HeroSums ? SessionMood != "proud" : HeroTakes ? !Latest!.IsWin : Mood is CoachMood.Smug or CoachMood.Watching or CoachMood.Unimpressed;
+    /// <summary>Days off: idle John starts asleep on the couch.</summary>
+    public bool JohnAsleep => Mood == CoachMood.Asleep;
     [ObservableProperty] public partial string? NextGame { get; private set; }
 
     [ObservableProperty]
@@ -292,7 +295,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     void NotifyHero()
     {
-        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction)])
             OnPropertyChanged(n);
     }
@@ -307,9 +310,29 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
     public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : Coach;
-    /// <summary>With a take his face follows the result, not the model: proud after a win, unimpressed after a loss.</summary>
-    public string HeroArt => HeroSums ? $"/Assets/john/couch-{SessionMood}.svg"
-        : HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
+
+    /// <summary>Roasting while his take holds the bubble; taking notes from the replay landing until the take is in (errors leave
+    /// notes); watching while the game runs.</summary>
+    public JohnState JohnState => HeroTakes ? JohnState.Roasting
+        : Latest is { Reading: true } or { TakeState: TakeState.Pending } ? JohnState.Notes
+        : GameRunning ? JohnState.Watching : JohnState.Idle;
+
+    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss, proud after a win; null while idle.</summary>
+    public string? JohnReaction => JohnState switch
+    {
+        JohnState.Watching => "watching",
+        JohnState.Notes => "notes",
+        JohnState.Roasting => Latest!.IsWin ? "proud" : $"roast-{Settings.CoachTone.ToString().ToLowerInvariant()}",
+        _ => null,
+    };
+
+    /// <summary>His face for the tray icon: the result, not the model, with a take (proud or roast); his mood otherwise.</summary>
+    public string HeroPose => JohnState switch
+    {
+        JohnState.Roasting => Latest!.IsWin ? "proud" : "roast",
+        JohnState.Notes => "notes",
+        _ => HeroSums ? SessionMood : Mood.ToString().ToLowerInvariant(),
+    };
     public string HeroNote => HeroSession
         ? SummaryState is TakeState.Ready or TakeState.None ? $"Tonight: {SummaryRecord}." : SummaryNote
         : Latest is { } l
@@ -442,7 +465,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     Task Add(string path, DateTime now, CancellationToken ct, bool askTake = true)
     {
-        var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path };
+        var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path, Reading = Analyze is not null };
         Replays.Insert(0, entry);
         Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
@@ -481,8 +504,14 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         finally
         {
             if (generation == _generation) Settled(ct);
+            if (!(analysed && askTake)) entry.Reading = false;
         }
-        if (analysed && askTake) await AskTake(entry, ct);
+        if (analysed && askTake)
+        {
+            var asking = AskTake(entry, ct); // sets Pending before its first await, so John goes straight from reading to waiting
+            entry.Reading = false;
+            await asking;
+        }
     }
 
     /// <summary>The game closed while replays were still being read: once the last one is in, sum up the whole session.</summary>
