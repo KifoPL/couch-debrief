@@ -124,7 +124,7 @@ cap = (dx, dy, scale). upper/lower = (yl, yr, sag). brow = (dx, dy, rotation deg
 
 ## Coach tone tints
 
-The coach tone (Settings) recolours John wherever he appears in the app windows: dashboard John in every mood, the blink frame and the Settings header engineer. `JohnTint` swaps the two shell hexes in the SVG markup before it renders, so every element that uses them (shell, lids, lowlids, brows, rims, d-pad, cable, mouth shadow) follows. Every other colour stays. The tone portraits below keep their own drawn colours; the tray and window icons are not tinted.
+The coach tone (Settings) recolours John wherever he appears in the app windows: the animated dashboard John (`JohnRig` draws shell and shade in the tone's two hexes) and the Settings header engineer. `JohnTint` swaps the two shell hexes in the SVG markup before it renders, so every element that uses them (shell, lids, lowlids, brows, rims, d-pad, cable, mouth shadow) follows. Every other colour stays. The tone portraits below keep their own drawn colours; the tray and window icons are not tinted.
 
 | tone | shell `#FF5B3A` becomes | shade `#D43D22` becomes | effect |
 |---|---|---|---|
@@ -151,6 +151,22 @@ The coach tone (Settings) recolours John wherever he appears in the app windows:
 | savage | right | (-8, 8, 0.82) | (4, -40, 0) | (44, 44, -6) | 12 | (0, -4, -14) |
 
 The Savage portrait is hotter than the Savage tint on purpose: the portrait is the caricature, the tint is the everyday version.
+
+## Animation rig (dashboard header)
+
+The dashboard header John is animated, not a set of SVGs: `src/CouchDebrief.App/John/` ports the rig and clips of `docs/design-mockups/animate-john-prototype/anim/` (`john-anim.html`, `clips.json`, README there). `JohnRig` draws this document's parts every frame from numbers (lids with the lid model above, mouths from the 26 mouth numbers plus 26 teeth numbers and the dimple opacity), on the couch scene of `john-couch.svg`. Stage: viewBox `-42 40 596 447` (4:3, 168 x 126 in the header); John sits at `translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)`, so every John part below is still in the 512 frame.
+
+New parts on top of the ones above (draw order: `couch`, `cushion-pivot`, `seat-shadow`, `john` > `john-pivot` > `cable`, brows, `body`, sticks, `mouth`, `prop-notepad` > `prop-pen`, `hand-left`, `hand-right`; then `zzz`):
+
+| part | pivot | what moves it |
+|---|---|---|
+| `john-pivot` | bottom of the grips (256, 424) | body x, y, rotation, squash and stretch (scaleY = 1 + sq, scaleX = 1 - 0.55 sq), puff |
+| `hand-left`, `hand-right` > `-shadow`, `-shape`, `-crease` | centre of the mitt; the right hand is the left one mirrored | x, y, deg, scale; at rest inside the grips at scale 0, so idle John has no hands. Shell fill, shade outline (5), flat shade shadow 8 below, like the mouth. In `notes` they ride the props (left on the pad corner, right on the pencil) |
+| `prop-notepad` > `-cover`, `-page`, `-line-1..3`, `-rings`; `prop-pen` (child of the pad, origin at the nib tip) | pad centre | x, y, deg, scale; the three lines reveal left to right as he writes |
+| `couch` (`couch-seat`), `cushion-pivot`, `seat-shadow` | seat top edge; pillow centre (378, 330) | the seat dips under him, the pillow hops, the shadow narrows and fades while he is in the air |
+| `z-1..3` | glyph centre, stage coordinates | x, y, scale, opacity, deg; teal `#2E9CA3`, stroke 8, round caps; drift up while he sleeps |
+
+The cable tip, the face and mouth drag and the cursor-following caps are springs (see the anim README); the caps follow the cursor up to the rim (radius 23) and go cross-eyed when it is between them. Extra lid, brow and mouth shapes (`alert`, `wide`, `heavy`, `happyShut`, `squint`, `sly`, `skeptic`, `flat`; `up`, `angry`, `oneUp`, `worry`; `laughOpen`, `laughShut`, `smirk`, `chuckle`, `softSmile`, `yawn`, `tense`, `concentrate`, `sleepFlat`) keep this document's node counts; their numbers are inlined in `clips.json`. Props keep their own colours (the pencil eraser stays `#D43D22`); everything in shell and shade follows the tone. The tray keeps the hand-pixelled 16 and 32 px icons per face (`Assets/john/tray/`), swapped on state changes and never tinted.
 
 ## Settings header: engineer John
 
