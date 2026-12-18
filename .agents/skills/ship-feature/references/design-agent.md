@@ -16,14 +16,14 @@ your report is short.
   Find the root cause; the prototype then shows the fixed behaviour.
 - Too vague to design one screen: stop and return **one** question. Otherwise assume, and list the
   assumptions as open questions in the README.
-- Work in the worktree the coordinator gave you. It already contains the newest `origin/main` (base SHA in
+- Work in the worktree the coordinator gave you. It already contains the newest `origin/develop` (base SHA in
   your prompt). Do not change the base.
 
 Write `docs/design-mockups/<slug>-prototype/brief.md` (for the later agents, who see nothing of this
 conversation): the request in one sentence, feature/bug, issue number, root cause (bugs), affected views,
 view models, services, settings fields and files, acceptance criteria (each one testable: a view model
 state, a metric value, a rendered window), assumptions, branch name and the base SHA. List the affected
-files and areas completely: the coordinator compares new main commits against this list to decide if the
+files and areas completely: the coordinator compares new develop commits against this list to decide if the
 approval still holds. Facts a fresh implementer needs; no narrative.
 
 ## 2. Build the prototype in the real app
@@ -106,7 +106,7 @@ Short, no prose beyond this:
 The coordinator may message you with the user's tweaks. Apply the patch, change it, re-capture only the
 changed flows, save the patch again, revert, and report the same way (only the new paths).
 
-## New base (main moved and touched the same code)
+## New base (develop moved and touched the same code)
 
 The coordinator sends the new commits and a new base SHA. The branch is already rebased. Read what the
 commits changed, rebuild the affected variants on the new base, update the base SHA and the affected list

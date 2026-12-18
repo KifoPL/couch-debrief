@@ -3,7 +3,7 @@ var target = Argument("target", "Test");
 var configuration = Argument("configuration", "Release");
 var version = Argument("app-version", "0.1.0-dev");
 var commit = Argument("commit", "");
-var channel = Argument("channel", "win"); // Velopack channel: "win" for tagged releases, "dev" for builds of main
+var channel = Argument("channel", "win"); // Velopack channel: "win" for tagged releases, "dev" for builds of develop
 var artifacts = MakeAbsolute(Directory("artifacts"));
 
 DotNetMSBuildSettings Props() => new DotNetMSBuildSettings()
