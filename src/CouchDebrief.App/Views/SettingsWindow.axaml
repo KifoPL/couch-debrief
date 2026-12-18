@@ -132,7 +132,7 @@
                                Text="{Binding NoReplaysLine}" />
 
                     <!-- The list opens in place of the row; picking a row closes it. -->
-                    <StackPanel Classes="reveal">
+                    <StackPanel Classes="reveal" IsVisible="{Binding PickerOpen}">
                         <StackPanel Spacing="8" IsVisible="{Binding PickerOpen}">
                             <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
                             <TextBlock Classes="display" FontSize="17" Text="Which one is you?" />
@@ -234,7 +234,8 @@
                     <!-- GitHub Copilot: sign in, then a cushion with the big code, Copy and Open GitHub; signed in, a row like "You". -->
                     <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsCopilotProvider}">
                         <StackPanel Spacing="8" IsVisible="{Binding ShowSignIn}">
-                            <StackPanel Classes="fade-slow">
+                            <!-- Each animation wrapper hides with its child, or the empty wrapper still takes the panel's 8 px spacing. -->
+                            <StackPanel Classes="fade-slow" IsVisible="{Binding HasCopilotError}">
                                 <StackPanel IsVisible="{Binding HasCopilotError}">
                                     <WrapPanel ItemSpacing="12">
                                         <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding CopilotError}" />
@@ -243,7 +244,7 @@
                                     </WrapPanel>
                                 </StackPanel>
                             </StackPanel>
-                            <StackPanel Classes="fade-slow">
+                            <StackPanel Classes="fade-slow" IsVisible="{Binding HasPendingSignOut}">
                                 <StackPanel IsVisible="{Binding HasPendingSignOut}">
                                     <WrapPanel ItemSpacing="12">
                                         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignOutLine}" />
@@ -254,7 +255,7 @@
                             <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding CopilotHint}" IsVisible="{Binding ShowCopilotHint}" />
                         </StackPanel>
-                        <StackPanel Classes="reveal">
+                        <StackPanel Classes="reveal" IsVisible="{Binding IsBusy}">
                             <StackPanel IsVisible="{Binding IsBusy}">
                                 <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
                                 <Border Classes="who">
@@ -278,7 +279,7 @@
                                 </Border>
                             </StackPanel>
                         </StackPanel>
-                        <StackPanel Classes="fade">
+                        <StackPanel Classes="fade" IsVisible="{Binding IsSignedIn}">
                             <StackPanel IsVisible="{Binding IsSignedIn}">
                                 <Border Classes="who">
                                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">

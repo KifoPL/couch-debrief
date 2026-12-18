@@ -82,6 +82,19 @@ public class CopilotSigninScreenshotTests
         finally { SettingsWindow.Motion = true; }
     }, CancellationToken.None);
 
+    [Fact]
+    public Task Closing_settings_mid_sign_in_stops_it() => ScreenshotTests.Session.Dispatch(() =>
+    {
+        var gh = new CopilotSigninTests.FakeGitHub();
+        var vm = gh.Wire(new SettingsViewModel(Fresh) { PendingLabelDelay = TimeSpan.Zero });
+        var w = new SettingsWindow { DataContext = vm };
+        w.Show();
+        Start(vm); Code(gh);
+        Assert.True(vm.IsWaiting);
+        w.Close();
+        Assert.True(gh.Waiting.IsCancellationRequested, "GitHub is still polled for a closed window");
+    }, CancellationToken.None);
+
     static void Check(Window w, SettingsViewModel vm, string stage)
     {
         var pills = w.GetVisualDescendants().OfType<RadioButton>().Where(r => r.GroupName == "provider").ToList();
@@ -105,5 +118,8 @@ public class CopilotSigninScreenshotTests
         if (vm.IsBusy) Assert.Contains("Cancel", labels);
         if (vm.IsNoPlan) Assert.Contains("See Copilot plans", labels);
         if (vm.HasPendingSignOut) Assert.Contains("Undo", labels);
+        // An empty panel left visible still takes its parent's spacing: the gaps then grow past the approved screens.
+        Assert.All(w.GetVisualDescendants().OfType<Panel>().Where(p => p.IsEffectivelyVisible && p.GetVisualParent() is StackPanel { Spacing: > 0 }),
+            p => Assert.True(p.Bounds.Height > 0, $"{stage}: an empty {p.GetType().Name} ({string.Join(' ', p.Classes)}) adds a gap"));
     }
 }

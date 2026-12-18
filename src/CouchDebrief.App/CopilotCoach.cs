@@ -19,30 +19,59 @@ public static class CopilotCoach
     /// Asks Copilot with the system and user prompt and returns the reply. <paramref name="token"/> gives the token to use,
     /// already refreshed when it was running low (each take is one short session, well inside the token's life). Throws
     /// <see cref="CoachTakeException"/>: a sign-in GitHub turned down is BadKey, a used-up allowance UsedUp, a rate limit RateLimited.
+    /// This holds for every step, starting the runtime and opening the session as much as the call itself.
     /// </summary>
-    public static async Task<string> AskAsync(CopilotToken token, string system, string user, CancellationToken ct)
+    public static async Task<string> AskAsync(CopilotToken token, string system, string user, CancellationToken ct, CopilotConnect? connect = null)
     {
-        await using var client = await StartAsync(token.Access, ct);
-        await using var session = await OpenAsync(client, system, ct);
-        return CoachPrompt.Clean(await SendAsync(session, user, ct) ?? "") is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed);
+        try
+        {
+            await using var chat = await (connect ?? ConnectAsync)(token.Access, ct);
+            return CoachPrompt.Clean(await chat.AskAsync(system, user, ct) ?? "") is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed);
+        }
+        catch (Exception e) when (Unclassified(e)) { throw Classify(null, null, null, e.Message); }
     }
 
     /// <summary>Signs the token in and makes one tiny call, so a missing plan shows in Settings rather than on the first game.
-    /// Throws <see cref="CopilotSignInException"/> (NoPlan) when the account can't use Copilot.</summary>
-    public static async Task<CopilotAccount> CheckPlanAsync(CopilotToken token, CancellationToken ct)
+    /// Throws <see cref="CopilotSignInException"/> (NoPlan) when the account can't use Copilot, at whichever step GitHub says so.</summary>
+    public static async Task<CopilotAccount> CheckPlanAsync(CopilotToken token, CancellationToken ct, CopilotConnect? connect = null)
     {
-        await using var client = await StartAsync(token.Access, ct);
-        var auth = await client.GetAuthStatusAsync(ct);
-        if (!auth.IsAuthenticated || auth.Login is not { Length: > 0 } login) throw new CopilotSignInException(CopilotState.Failed);
+        string? login = null;
         try
         {
-            await using var session = await OpenAsync(client, "Reply with the single word OK.", ct);
-            await SendAsync(session, "OK?", ct);
+            await using var chat = await (connect ?? ConnectAsync)(token.Access, ct);
+            login = await chat.LoginAsync(ct);
+            if (login is not { Length: > 0 }) throw new CopilotSignInException(CopilotState.Failed);
+            try { await chat.AskAsync("Reply with the single word OK.", "OK?", ct); }
+            catch (Exception e) when (AsTake(e)?.Kind == TakeState.UsedUp) { } // a spent allowance still is a plan
+            return new CopilotAccount(login);
         }
-        // No plan, or an organization policy that blocks Copilot: both read as "no plan". A spent allowance still is a plan.
-        catch (CoachTakeException e) when (e.Kind == TakeState.BadKey) { throw new CopilotSignInException(CopilotState.NoPlan, login); }
-        catch (CoachTakeException e) when (e.Kind == TakeState.UsedUp) { }
-        return new CopilotAccount(login);
+        // No plan, or an organization policy that blocks Copilot: both read as "no plan".
+        catch (Exception e) when (AsTake(e)?.Kind == TakeState.BadKey)
+        {
+            throw new CopilotSignInException(CopilotState.NoPlan, login);
+        }
+    }
+
+    /// <summary>An error the SDK threw that still needs reading as a take state.</summary>
+    static bool Unclassified(Exception e) => e is not (OperationCanceledException or CoachTakeException or CopilotSignInException);
+
+    static CoachTakeException? AsTake(Exception e) => e as CoachTakeException ?? (Unclassified(e) ? Classify(null, null, null, e.Message) : null);
+
+    /// <summary>The real runtime: starts it in-process with the token.</summary>
+    static async Task<ICopilotChat> ConnectAsync(string accessToken, CancellationToken ct) => new SdkChat(await StartAsync(accessToken, ct));
+
+    sealed class SdkChat(CopilotClient client) : ICopilotChat
+    {
+        public async Task<string?> LoginAsync(CancellationToken ct) =>
+            await client.GetAuthStatusAsync(ct) is { IsAuthenticated: true, Login: { Length: > 0 } login } ? login : null;
+
+        public async Task<string?> AskAsync(string system, string prompt, CancellationToken ct)
+        {
+            await using var session = await OpenAsync(client, system, ct);
+            return await SendAsync(session, prompt, ct);
+        }
+
+        public ValueTask DisposeAsync() => client.DisposeAsync();
     }
 
     static async Task<CopilotClient> StartAsync(string accessToken, CancellationToken ct)
@@ -97,7 +126,8 @@ public static class CopilotCoach
     {
         var m = message ?? "";
         if (type is "authentication" or "authorization" or "policy" || code is "no_account" || m.Contains("401") || m.Contains("403")
-            || m.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+            || m.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase) || m.Contains("authenticat", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("Forbidden", StringComparison.OrdinalIgnoreCase))
             return new CoachTakeException(TakeState.BadKey);
         if (type is "quota" or "session_limits" || code is "ai_credit_soft_cap_exhausted" || m.Contains("402"))
             return new CoachTakeException(TakeState.UsedUp);
@@ -105,4 +135,17 @@ public static class CopilotCoach
             return new CoachTakeException(TakeState.RateLimited, retryAfterSeconds is > 0 and var s ? TimeSpan.FromSeconds(s) : null);
         return new CoachTakeException(TakeState.Failed);
     }
+}
+
+/// <summary>Starts Copilot with a token; the seam tests use to fail any step.</summary>
+public delegate Task<ICopilotChat> CopilotConnect(string accessToken, CancellationToken ct);
+
+/// <summary>A started Copilot runtime, as the coach uses it.</summary>
+public interface ICopilotChat : IAsyncDisposable
+{
+    /// <summary>The signed-in GitHub login, or null when the token isn't signed in.</summary>
+    Task<string?> LoginAsync(CancellationToken ct);
+
+    /// <summary>Opens a session with the system prompt and sends one prompt; returns the reply.</summary>
+    Task<string?> AskAsync(string system, string prompt, CancellationToken ct);
 }
