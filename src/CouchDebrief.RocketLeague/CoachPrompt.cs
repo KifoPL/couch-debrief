@@ -15,10 +15,13 @@ public static class CoachPrompt
         "pct_last_man", "pct_zero_boost", "whiffs",
     ];
 
-    public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest)
+    /// <summary>
+    /// The take on one game. With <paramref name="usual"/>, the user JSON also carries the player's usual game with the same
+    /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss".
+    /// </summary>
+    public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
+        GameVsUsual? usual = null)
     {
-        var persona = $"You are {coachFirst} Debrief, a gamepad thumbstick on a couch who coaches Rocket League players. "
-                      + "No swearing, no slurs, nothing about the player's looks, family or life outside the game.";
         const string rules = "Reply with one or two sentences, under 220 characters. Quote at least one number from the stats. "
                              + "End with exactly one concrete thing to do next game. No greetings, no emojis. "
                              + "Use your own words for this game; no catchphrases, memes or stock lines.";
@@ -32,9 +35,49 @@ public static class CoachPrompt
             foreach (var k in Metrics)
                 if (me.TryGetValue(k, out var v)) stats[k] = Math.Round(v, 1);
         stats["teammate_left_early"] = Dashboard.MateLeft(game);
+        if (usual is not null)
+        {
+            stats["usual_games"] = usual.UsualCount;
+            foreach (var s in usual.Stats)
+                if (s.Usual is { } u) stats[$"usual_{s.Key}"] = Math.Round(u, 1);
+        }
 
-        return ($"{persona}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
     }
+
+    /// <summary>
+    /// The coach's sum-up of a whole session: the record, time played, tonight's wins against the usual win and tonight's
+    /// losses against the usual loss. Same persona and tone as the per-game take.
+    /// </summary>
+    public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest)
+    {
+        const string rules = "The player just closed Rocket League. Sum up the session in one or two sentences, under 220 characters, "
+                             + "comparing tonight with their usual games (every stat is a per-game average). Quote at least one number from the stats. "
+                             + "End with exactly one concrete thing to work on next session. No greetings, no emojis. "
+                             + "Use your own words for this session; no catchphrases, memes or stock lines.";
+        var stats = new Dictionary<string, object>
+        {
+            ["wins"] = session.Wins,
+            ["losses"] = session.Losses,
+            ["minutes_played"] = (int)Math.Round(session.Played.TotalMinutes),
+        };
+        foreach (var (name, group) in new[] { ("tonights_wins", session.InWins), ("tonights_losses", session.InLosses) })
+        {
+            if (group is null) continue;
+            var g = new Dictionary<string, object> { ["usual_games"] = group.UsualCount };
+            foreach (var s in group.Stats)
+            {
+                g[s.Key] = Math.Round(s.This, 1);
+                if (s.Usual is { } u) g[$"usual_{s.Key}"] = Math.Round(u, 1);
+            }
+            stats[name] = g;
+        }
+        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+    }
+
+    static string Persona(string coachFirst) =>
+        $"You are {coachFirst} Debrief, a gamepad thumbstick on a couch who coaches Rocket League players. "
+        + "No swearing, no slurs, nothing about the player's looks, family or life outside the game.";
 
     /// <summary>The last block of the system prompt; the only part that depends on the tone.</summary>
     public static string ToneBlock(CoachTone tone) => tone switch

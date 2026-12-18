@@ -78,4 +78,70 @@ public class CoachPromptTests
         Assert.True(take.Length <= CoachPrompt.MaxTake, take);
         Assert.Matches(@" (double|commit)…$", take); // a whole word, no dangling comma
     }
+
+    static GameVsUsual Usual(RocketLeagueMetrics game) =>
+        Baseline.Compare(game, [.. DashboardFixture.History(At.AddDays(-1)).Games(), game]);
+
+    /// <summary>B11: with the usual game the take's numbers gain the usual ones; without, the prompt is #2's exactly.</summary>
+    [Fact]
+    public void The_take_prompt_carries_your_usual_numbers_when_given()
+    {
+        var game = DashboardFixture.Game(At, win: false, dc: 4);
+        var usual = Usual(game);
+        var plain = CoachPrompt.Build(game, "John", CoachTone.Savage);
+        var with = CoachPrompt.Build(game, "John", CoachTone.Savage, usual);
+
+        Assert.Equal(plain.System, with.System);
+        Assert.Equal(plain, CoachPrompt.Build(game, "John", CoachTone.Savage, null));
+        using var json = JsonDocument.Parse(with.User);
+        Assert.Equal(usual.UsualCount, json.RootElement.GetProperty("usual_games").GetInt32());
+        Assert.Equal(Math.Round(usual.Stats.Single(s => s.Key == "double_commits").Usual!.Value, 1),
+            json.RootElement.GetProperty("usual_double_commits").GetDouble());
+        Assert.True(json.RootElement.TryGetProperty("usual_missed_shots", out _));
+        Assert.True(json.RootElement.TryGetProperty("usual_dc_behind", out _));
+        Assert.True(json.RootElement.TryGetProperty("usual_pct_zero_boost", out _));
+        using var bare = JsonDocument.Parse(plain.User);
+        Assert.False(bare.RootElement.TryGetProperty("usual_games", out _));
+    }
+
+    [Fact]
+    public void The_first_of_its_kind_has_no_usual_numbers_to_send()
+    {
+        var game = DashboardFixture.Game(At, win: true);
+        using var json = JsonDocument.Parse(CoachPrompt.Build(game, "John", usual: Baseline.Compare(game, [game])).User);
+        Assert.Equal(0, json.RootElement.GetProperty("usual_games").GetInt32());
+        Assert.False(json.RootElement.TryGetProperty("usual_double_commits", out _));
+    }
+
+    /// <summary>B10: the session request ends with the saved tone's block and carries tonight against the usual win and loss.</summary>
+    [Theory]
+    [InlineData(CoachTone.Gentle)]
+    [InlineData(CoachTone.Honest)]
+    [InlineData(CoachTone.Savage)]
+    public void The_session_prompt_uses_the_tone_and_tonights_numbers(CoachTone tone)
+    {
+        RocketLeagueMetrics[] tonight = [DashboardFixture.Game(At.AddMinutes(-20), win: false, dc: 4), DashboardFixture.Game(At, win: true, dc: 6)];
+        var session = Baseline.Session(tonight, DashboardFixture.History(At.AddDays(-1)).Games(), TimeSpan.FromMinutes(41));
+        var (system, user) = CoachPrompt.BuildSession(session, "Agnes", tone);
+
+        Assert.Contains("You are Agnes Debrief", system);
+        Assert.Contains("No swearing", system);
+        Assert.Contains("under 220 characters", system);
+        Assert.EndsWith(CoachPrompt.ToneBlock(tone), system);
+        using var json = JsonDocument.Parse(user);
+        var root = json.RootElement;
+        Assert.Equal((1, 1, 41), (root.GetProperty("wins").GetInt32(), root.GetProperty("losses").GetInt32(), root.GetProperty("minutes_played").GetInt32()));
+        Assert.Equal(6, root.GetProperty("tonights_wins").GetProperty("double_commits").GetDouble());
+        Assert.Equal(session.InWins!.UsualCount, root.GetProperty("tonights_wins").GetProperty("usual_games").GetInt32());
+        Assert.True(root.GetProperty("tonights_losses").TryGetProperty("usual_double_commits", out _));
+    }
+
+    [Fact]
+    public void A_session_without_wins_sends_no_wins_group()
+    {
+        var session = Baseline.Session([DashboardFixture.Game(At, win: false)], [], TimeSpan.FromMinutes(6));
+        using var json = JsonDocument.Parse(CoachPrompt.BuildSession(session, "John").User);
+        Assert.False(json.RootElement.TryGetProperty("tonights_wins", out _));
+        Assert.False(json.RootElement.GetProperty("tonights_losses").TryGetProperty("usual_double_commits", out _));
+    }
 }

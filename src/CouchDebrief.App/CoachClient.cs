@@ -9,17 +9,31 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
-/// <summary>Asks any OpenAI-compatible chat completions endpoint for the coach's take on one game.</summary>
+/// <summary>Asks any OpenAI-compatible chat completions endpoint for the coach's take on one game, or his sum-up of a session.</summary>
 public static class CoachClient
 {
     /// <summary>
     /// Returns the cleaned take, or throws <see cref="CoachTakeException"/>: 401/403 is a bad key, 429 is rate limited,
     /// a bad status or an empty reply is <see cref="TakeState.Failed"/>. Cancellation (the caller's timeout) passes through.
+    /// With <paramref name="usual"/> the prompt also carries the player's usual game with the same result.
     /// </summary>
-    public static async Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct)
+    public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
+        GameVsUsual? usual = null)
+    {
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual);
+        return SendAsync(http, settings, key, system, user, ct);
+    }
+
+    /// <summary>The coach's sum-up of a session against the player's usual games; same errors as <see cref="AskAsync"/>.</summary>
+    public static Task<string> AskSessionAsync(HttpClient http, Settings settings, string? key, SessionVsUsual session, CancellationToken ct)
+    {
+        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone);
+        return SendAsync(http, settings, key, system, user, ct);
+    }
+
+    static async Task<string> SendAsync(HttpClient http, Settings settings, string? key, string system, string user, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone);
         using var request = new HttpRequestMessage(HttpMethod.Post, settings.AiBaseUrl.TrimEnd('/') + "/chat/completions")
         {
             Content = JsonContent.Create(new
