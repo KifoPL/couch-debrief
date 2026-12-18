@@ -3,6 +3,7 @@ var target = Argument("target", "Test");
 var configuration = Argument("configuration", "Release");
 var version = Argument("app-version", "0.1.0-dev");
 var commit = Argument("commit", "");
+var channel = Argument("channel", "win"); // Velopack channel: "win" for tagged releases, "dev" for builds of main
 var artifacts = MakeAbsolute(Directory("artifacts"));
 
 DotNetMSBuildSettings Props() => new DotNetMSBuildSettings()
@@ -21,7 +22,8 @@ Task("Build").IsDependentOn("Clean").Does(() =>
 Task("Test").IsDependentOn("Build").Does(() =>
     DotNetTest("CouchDebrief.slnx", new DotNetTestSettings { Configuration = configuration, NoBuild = true }));
 
-// A self-contained single-file exe for Windows x64, next to tools\rrrocket.exe, zipped.
+// A self-contained single-file exe for Windows x64, next to tools\rrrocket.exe, packed by Velopack into
+// artifacts\releases: CouchDebrief-<channel>-Setup.exe, CouchDebrief-<channel>-Portable.zip and the release files.
 Task("Package").IsDependentOn("Test").Does(() =>
 {
     var output = artifacts.Combine("CouchDebrief");
@@ -41,7 +43,15 @@ Task("Package").IsDependentOn("Test").Does(() =>
     var rrrocket = File($"src/CouchDebrief.RocketLeague/bin/{configuration}/net10.0/tools/rrrocket.exe");
     if (!FileExists(rrrocket)) throw new Exception($"{rrrocket} is missing; the Build task should have downloaded it");
     CopyFileToDirectory(rrrocket, output.Combine("tools"));
-    Zip(output, artifacts.CombineWithFilePath($"CouchDebrief-{version}-win-x64.zip"));
+    var exit = StartProcess("dotnet", new ProcessSettings
+    {
+        Arguments = new ProcessArgumentBuilder().Append("vpk pack --packId CouchDebrief --packTitle").AppendQuoted("Couch Debrief")
+            .Append($"--packVersion {version} --channel {channel} --runtime win-x64 --mainExe CouchDebrief.exe")
+            .Append("--packDir").AppendQuoted(output.FullPath)
+            .Append("--icon").AppendQuoted(MakeAbsolute(File("src/CouchDebrief.App/Assets/couch-debrief.ico")).FullPath)
+            .Append("--outputDir").AppendQuoted(artifacts.Combine("releases").FullPath),
+    });
+    if (exit != 0) throw new Exception($"vpk pack failed with exit code {exit}");
 });
 
 RunTarget(target);
