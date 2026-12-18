@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- John Debrief, coach tone portrait: Savage (furious). Parts and frame follow docs/john-expressions.md; ids are prefixed "savage-". -->
+  <defs>
+    <clipPath id="savage-clip"><rect width="512" height="512" rx="116"/></clipPath>
+  </defs>
+  <g clip-path="url(#savage-clip)">
+  <rect id="savage-bg" width="512" height="512" fill="#4A0F1B"/>
+  <g id="savage-john" transform="translate(256,256) scale(1.25) translate(-256,-243)">
+    <path id="savage-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#A31612" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="savage-brow-left" transform="translate(186,113) rotate(14)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#A31612"/>
+    <path id="savage-brow-right" transform="translate(326,113) rotate(-14)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#A31612"/>
+    <g id="savage-body">
+      <path id="savage-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#EA2A1F"/>
+      <path id="savage-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#A31612" stroke="#A31612" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="savage-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="savage-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="savage-stick-left" transform="translate(186,206)">
+      <circle id="savage-well-left" r="54" fill="#FFF9F2"/>
+      <g id="savage-cap-left" transform="translate(8,8) scale(0.82)">
+        <circle r="27" fill="#1D1B38"/>
+        <circle r="16" fill="#3B3866"/>
+        <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+      </g>
+      <path id="savage-lid-left" d="M-60,-60 L60,-60 L60,4 L53.9,4 C21.5,4 -14.5,-40 -36.3,-40 L-60,-40 Z" fill="#EA2A1F"/>
+      <path id="savage-lowlid-left" d="M-60,60 L60,60 L60,44 L31.3,44 C12.5,38 -12.5,38 -31.3,44 L-60,44 Z" fill="#EA2A1F"/>
+      <path id="savage-lidline-left" d="M53.9,4 C21.5,4 -14.5,-40 -36.3,-40" fill="none" stroke="#1D1B38" stroke-width="12" stroke-linecap="round"/>
+      <circle id="savage-rim-left" r="57" fill="none" stroke="#A31612" stroke-width="9"/>
+    </g>
+    <g id="savage-stick-right" transform="translate(326,206)">
+      <circle id="savage-well-right" r="54" fill="#FFF9F2"/>
+      <g id="savage-cap-right" transform="translate(-8,8) scale(0.82)">
+        <circle r="27" fill="#1D1B38"/>
+        <circle r="16" fill="#3B3866"/>
+        <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+      </g>
+      <path id="savage-lid-right" d="M-60,-60 L60,-60 L60,-40 L36.3,-40 C14.5,-40 -21.5,4 -53.9,4 L-60,4 Z" fill="#EA2A1F"/>
+      <path id="savage-lowlid-right" d="M-60,60 L60,60 L60,44 L31.3,44 C12.5,38 -12.5,38 -31.3,44 L-60,44 Z" fill="#EA2A1F"/>
+      <path id="savage-lidline-right" d="M36.3,-40 C14.5,-40 -21.5,4 -53.9,4" fill="none" stroke="#1D1B38" stroke-width="12" stroke-linecap="round"/>
+      <circle id="savage-rim-right" r="57" fill="none" stroke="#A31612" stroke-width="9"/>
+    </g>
+    <g id="savage-mouth" transform="translate(256,300)">
+      <path id="savage-mouth-shadow" transform="translate(0,9)" d="M-40,6 C-28,-8 -14,-12 0,-12 C14,-12 28,-8 40,6 C28,2 14,0 0,0 C-14,0 -28,2 -40,6 Z" fill="#A31612" stroke="#A31612" stroke-width="8" stroke-linejoin="round"/>
+      <path id="savage-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="savage-mouth-shape" d="M-40,6 C-28,-8 -14,-12 0,-12 C14,-12 28,-8 40,6 C28,2 14,0 0,0 C-14,0 -28,2 -40,6 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="savage-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+    <g id="savage-censor" transform="translate(256,308) rotate(-4)">
+      <rect id="savage-censor-shadow" x="-116" y="-21" width="232" height="60" rx="9" fill="#A31612"/>
+      <rect id="savage-censor-bar" x="-116" y="-30" width="232" height="60" rx="9" fill="#1D1B38"/>
+      <g id="savage-censor-symbols">
+        <g id="savage-symbol-hash" transform="translate(-84,0) scale(1.45)"><path d="M-4,-13 L-7,13 M7,-13 L4,13 M-12,-5 L13,-5 M-13,5 L12,5" fill="none" stroke="#FFF9F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g id="savage-symbol-dollar" transform="translate(-28,0) scale(1.45)"><path d="M9,-6 C6,-12 -9,-12 -9,-4 C-9,3 9,-2 9,6 C9,13 -6,13 -10,7 M0,-16 L0,16" fill="none" stroke="#FFF9F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g id="savage-symbol-percent" transform="translate(28,0) scale(1.45)"><path d="M9,-13 L-9,13" fill="none" stroke="#FFF9F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="-8" cy="-8" r="4.6" fill="#FFF9F2"/><circle cx="8" cy="8" r="4.6" fill="#FFF9F2"/></g>
+        <g id="savage-symbol-bang" transform="translate(82,0) scale(1.45)"><path d="M0,-13 L0,3" fill="none" stroke="#FFF9F2" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="0" cy="12" r="3.6" fill="#FFF9F2"/></g>
+      </g>
+    </g>
+  </g>
+  <g id="savage-anger" transform="translate(98,100) rotate(-12)" fill="none" stroke="#FF5B3A" stroke-width="15" stroke-linecap="round">
+    <path d="M-34,-12 C-20,-12 -12,-20 -12,-34"/><path d="M34,-12 C20,-12 12,-20 12,-34"/><path d="M-34,12 C-20,12 -12,20 -12,34"/><path d="M34,12 C20,12 12,20 12,34"/>
+  </g>
+  </g>
+</svg>
