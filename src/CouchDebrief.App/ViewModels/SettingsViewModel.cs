@@ -7,10 +7,14 @@ namespace CouchDebrief.App.ViewModels;
 public partial class SettingsViewModel : ViewModelBase
 {
     readonly Settings _original;
+    /// <summary>The app's settings right now. Detection can save a player while this window is open; Save builds on those, not on the copy it opened with.</summary>
+    readonly Func<Settings>? _current;
 
-    public SettingsViewModel(Settings settings)
+    public SettingsViewModel(Settings settings, Func<Settings>? current = null)
     {
         _original = settings;
+        _current = current;
+        InitPlayer(settings);
         CoachFirstName = settings.CoachFirst;
         StartWithWindows = settings.StartWithWindows;
         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
@@ -84,8 +88,13 @@ public partial class SettingsViewModel : ViewModelBase
             return;
         }
         var folder = ReplayFolder.Trim();
-        Saved?.Invoke(_original with
+        var now = _current?.Invoke() ?? _original;
+        var (playerId, playerName, picked) = PlayerToSave(now);
+        Saved?.Invoke(now with
         {
+            PlayerId = playerId,
+            PlayerName = playerName,
+            PlayerPicked = picked,
             CoachFirstName = CoachFirstName.Trim(),
             StartWithWindows = StartWithWindows,
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,

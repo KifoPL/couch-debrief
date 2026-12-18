@@ -70,7 +70,7 @@ public static class ReplayAnalyzer
         return Analyze(doc.RootElement, Path.GetFileName(replayPath), me);
     }
 
-    /// <summary>Returns null when <paramref name="me"/> (an online id, e.g. a SteamID64) did not play in this replay.</summary>
+    /// <summary>Returns null when <paramref name="me"/> (a <see cref="PlayerIdentity.Key"/>, e.g. a SteamID64) did not play in this replay.</summary>
     public static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me)
     {
         var props = replay.GetProperty("properties");
@@ -78,8 +78,8 @@ public static class ReplayAnalyzer
         var header = new OrderedDictionary<string, JsonElement>();
         if (props.TryGetProperty("PlayerStats", out var playerStats))
             foreach (var p in playerStats.EnumerateArray()) header[p.GetProperty("Name").GetString()!] = p;
-        var myName = header.FirstOrDefault(h => h.Value.TryGetProperty("OnlineID", out var id)
-            && (id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText()) == me).Key;
+        var epicIds = me.StartsWith("epic:", StringComparison.Ordinal) ? PlayerIdentity.EpicIds(replay) : null;
+        var myName = header.FirstOrDefault(h => PlayerIdentity.Key(h.Value, epicIds) == me).Key;
         if (myName is null) return null;
         var goalFrames = new Dictionary<int, int?>();
         if (props.TryGetProperty("Goals", out var goals))

@@ -11,6 +11,7 @@ sealed class FakeReplay
         "Archetypes.Teams.Team0", "Archetypes.Teams.Team1", "Archetypes.Ball.Ball_Default", "Archetypes.Car.Car_Default",
         "TAGame.Default__PRI_TA", "TAGame.RBActor_TA:ReplicatedRBState", "Engine.Pawn:PlayerReplicationInfo",
         "Engine.PlayerReplicationInfo:PlayerName", "Engine.PlayerReplicationInfo:Team", "TAGame.PRI_TA:BallTouches",
+        "Engine.PlayerReplicationInfo:UniqueId",
     ];
     const int BallId = 3;
 
@@ -30,10 +31,10 @@ sealed class FakeReplay
         Update(id, "TAGame.RBActor_TA:ReplicatedRBState",
             new { RigidBody = new { location = new { x, y, z }, linear_velocity = new { x = vx, y = vy, z = vz } } });
 
-    /// <summary>The first player added is the coached one.</summary>
-    public FakeReplay Player(int n, string name, int team)
+    /// <summary>The first player added is the coached one. <paramref name="onlineId"/> "0" makes an Epic or console player.</summary>
+    public FakeReplay Player(int n, string name, int team, string? onlineId = null)
     {
-        _stats.Add(new { Name = name, OnlineID = _stats.Count == 0 ? Me : "other" + n, Team = team, Shots = 0 });
+        _stats.Add(new { Name = name, OnlineID = onlineId ?? (_stats.Count == 0 ? Me : "other" + n), Team = team, Shots = 0 });
         _new.Add(NewActor(10 + n, 3));
         _new.Add(NewActor(20 + n, 4));
         return Update(20 + n, "Engine.PlayerReplicationInfo:PlayerName", new { String = name })
@@ -43,6 +44,10 @@ sealed class FakeReplay
 
     public FakeReplay Ball(double x, double y, double z = 93, double vx = 0, double vy = 0, double vz = 0) => Body(BallId, x, y, z, vx, vy, vz);
     public FakeReplay Car(int n, double x, double y, double z = 17, double vx = 0, double vy = 0, double vz = 0) => Body(10 + n, x, y, z, vx, vy, vz);
+    /// <summary>Player n's Epic account id, as the network data's UniqueId carries it.</summary>
+    public FakeReplay Epic(int n, string epicId) =>
+        Update(20 + n, "Engine.PlayerReplicationInfo:UniqueId", new { UniqueId = new { system_id = 11, remote_id = new { Epic = epicId }, local_id = 0 } });
+
     public FakeReplay Touches(int n, int count) => Update(20 + n, "TAGame.PRI_TA:BallTouches", new { Int = count });
 
     /// <summary>Ends the frame that the calls since the previous Frame() described.</summary>

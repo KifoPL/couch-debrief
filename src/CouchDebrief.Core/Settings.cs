@@ -9,8 +9,12 @@ public sealed record Settings
     public string CoachFirstName { get; init; } = "John";
     public string? ReplayFolderOverride { get; init; }
     public bool StartWithWindows { get; init; } = true;
-    /// <summary>The coached player's online id (e.g. SteamID64), found from the replays on first use.</summary>
+    /// <summary>The coached player's key (<c>PlayerIdentity.Key</c>: an online id such as a SteamID64, or "epic:…" for OnlineID-0 players), found from the replays on first use.</summary>
     public string? PlayerId { get; init; }
+    /// <summary>The coached player's in-game name, so Settings can show it before any replay is read.</summary>
+    public string? PlayerName { get; init; }
+    /// <summary>True once the player picked themselves under "That's not me"; detection never overrides that.</summary>
+    public bool PlayerPicked { get; init; }
 
     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
     public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";

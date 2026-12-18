@@ -1,0 +1,280 @@
+using System.Text.Json;
+using CouchDebrief.App.ViewModels;
+using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
+
+namespace CouchDebrief.Tests;
+
+/// <summary>Who John coaches (issue #6): OnlineID-0 players, the "That's not me" list, and Save keeping a detected player.</summary>
+public class PlayerPickerTests
+{
+    const string Steam = "76561198000000002";
+    const string EpicId = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
+    const string Kestrel = "epic:" + EpicId;
+
+    static readonly PlayerIdentity.Candidate KestrelC = new(Kestrel, "Kestrel", "Epic", 14, 15);
+    static readonly PlayerIdentity.Candidate Nightowl = new(Steam, "nightowl_rl", "Steam", 15, 15);
+    static readonly PlayerIdentity.Candidate Marrow = new("76561198000000003", "Marrow", "Steam", 3, 15);
+    static readonly PlayerIdentity.Candidate[] Wrong = [Nightowl, KestrelC, Marrow];
+
+    static JsonElement Stat(string name, string onlineId) => JsonSerializer.SerializeToElement(new { Name = name, OnlineID = onlineId });
+
+    // ---- bug 1: OnlineID 0 players were never candidates ----
+
+    /// <summary>Regression: an Epic player (OnlineID 0) next to a Steam duo partner; the only candidate used to be the partner.</summary>
+    [Fact]
+    public void An_epic_player_is_a_detection_candidate()
+    {
+        var replay = new FakeReplay().Player(1, "Kestrel", 0, onlineId: "0").Player(2, "nightowl_rl", 0, onlineId: Steam)
+            .Epic(1, EpicId).Frame(0).Build();
+
+        var players = PlayerIdentity.Players(replay).ToList();
+
+        Assert.Contains((Kestrel, "Kestrel", ""), players);
+        Assert.Contains((Steam, "nightowl_rl", ""), players);
+    }
+
+    [Fact]
+    public void Key_is_the_online_id_then_the_epic_id_then_the_name()
+    {
+        Assert.Equal(Steam, PlayerIdentity.Key(Stat("nightowl_rl", Steam)));
+        Assert.Equal(Kestrel, PlayerIdentity.Key(Stat("Kestrel", "0"), new Dictionary<string, string> { ["Kestrel"] = EpicId }));
+        Assert.Equal("name:Kestrel", PlayerIdentity.Key(Stat("Kestrel", "0")));
+        Assert.Null(PlayerIdentity.Key(Stat("", "0")));
+    }
+
+    [Fact]
+    public void Bots_are_not_candidates_and_the_platform_is_named()
+    {
+        var replay = JsonSerializer.SerializeToElement(new
+        {
+            properties = new
+            {
+                PlayerStats = new object[]
+                {
+                    new { Name = "Kestrel", OnlineID = "0", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Epic" } },
+                    new { Name = "SoftThunder27", OnlineID = "2535400000000001", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Dingo" } },
+                    new { Name = "Sundown", OnlineID = "0", bBot = true },
+                },
+            },
+            objects = Array.Empty<string>(),
+        });
+
+        Assert.Equal([("name:Kestrel", "Kestrel", "Epic"), ("2535400000000001", "SoftThunder27", "Xbox")], PlayerIdentity.Players(replay));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_epic_player_gets_analysed(bool epicIdInReplay)
+    {
+        var fake = new FakeReplay().Player(1, "Kestrel", 0, onlineId: "0").Player(2, "nightowl_rl", 0, onlineId: Steam);
+        if (epicIdInReplay) fake.Epic(1, EpicId);
+        var replay = fake.Ball(0, 0).Car(1, 0, -1000).Car(2, 0, -2000).Frame(0, delta: 0).Frame(0.1).Build();
+
+        var metrics = ReplayAnalyzer.Analyze(replay, "fake.replay", epicIdInReplay ? Kestrel : "name:Kestrel");
+
+        Assert.NotNull(metrics);
+        Assert.Equal("Kestrel", metrics.Me);
+        Assert.Null(ReplayAnalyzer.Analyze(replay, "fake.replay", "epic:someone-else"));
+    }
+
+    [Fact]
+    public void The_list_is_regulars_most_often_first_at_most_six()
+    {
+        var regulars = Enumerable.Range(1, 8).Select(i => new PlayerIdentity.Candidate($"id{i}", $"p{i}", "Steam", i + 1, 15)).ToList();
+        var ranked = PlayerIdentity.Rank([new("once", "one-off", "Epic", 1, 15), .. regulars]);
+        Assert.Equal(["p8", "p7", "p6", "p5", "p4", "p3"], ranked.Select(c => c.Name));
+
+        // nobody seen twice (a first replay): everyone counts
+        Assert.Equal(["one-off"], PlayerIdentity.Rank([new("once", "one-off", "Epic", 1, 1)]).Select(c => c.Name));
+    }
+
+    // ---- bug 2: Save wrote back the PlayerId of the moment Settings opened ----
+
+    /// <summary>Regression: Settings opens before detection, detection lands, Save after an unrelated change; PlayerId came back null.</summary>
+    [Fact]
+    public void Settings_opened_before_detection_keep_the_detected_player()
+    {
+        var main = new Settings();                              // first start: nobody detected yet
+        var settings = new SettingsViewModel(main, () => main); // App.ShowSettings: the user opens Settings right away
+        main = main with { PlayerId = Steam, PlayerName = "nightowl_rl" }; // detection lands, saved to disk
+        settings.IsSavage = true;                               // the user changes something unrelated
+        settings.Saved += s => main = s;                        // App: _vm.Settings = saved
+        settings.SaveCommand.Execute(null);
+
+        Assert.Equal((Steam, "nightowl_rl", false), (main.PlayerId, main.PlayerName, main.PlayerPicked));
+        Assert.Equal(CoachTone.Savage, main.CoachTone);
+    }
+
+    // ---- the "You" section ----
+
+    static SettingsViewModel Open(Settings s, out Func<Settings?> save)
+    {
+        var vm = new SettingsViewModel(s, () => s);
+        Settings? last = null;
+        vm.Saved += x => last = x;
+        save = () => { vm.SaveCommand.Execute(null); return last; };
+        return vm;
+    }
+
+    [Fact]
+    public void Detection_landing_while_open_updates_the_row_in_place()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        vm.SetPlayers([], null, stillLooking: true);
+        Assert.True(vm.IsLooking);
+        Assert.False(vm.ShowPlayerRow);
+
+        vm.SetPlayers([KestrelC, Nightowl], Kestrel);
+
+        Assert.Equal(PlayerLookup.Found, vm.Lookup);
+        Assert.True(vm.ShowPlayerRow);
+        Assert.Equal("Kestrel", vm.PlayerName);
+        Assert.Equal("Epic · in 14 of 15 recent replays", vm.PlayerLine);
+        Assert.True(vm.Players.Single(p => p.Name == "Kestrel").IsDetected);
+    }
+
+    [Fact]
+    public void Detection_landing_closes_the_list_it_opened_itself()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        vm.SetPlayers([KestrelC, Nightowl], null); // not sure yet: the list asks
+        Assert.True(vm.PickerOpen);
+
+        vm.SetPlayers([KestrelC, Nightowl], Kestrel);
+
+        Assert.False(vm.PickerOpen);
+        Assert.True(vm.ShowPlayerRow);
+    }
+
+    [Fact]
+    public void Not_me_then_a_pick_saves_it_and_detection_never_overrides_it()
+    {
+        var vm = Open(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" }, out var save);
+        vm.SetPlayers(Wrong, Steam);
+        Assert.Equal("nightowl_rl", vm.PlayerName);
+
+        vm.NotMeCommand.Execute(null);
+        Assert.True(vm.PickerOpen);
+        Assert.False(vm.ShowPlayerRow);
+        vm.SetPlayers(Wrong, Steam); // the list refreshes while open: it stays open
+        Assert.True(vm.PickerOpen);
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+
+        Assert.False(vm.PickerOpen);
+        Assert.True(vm.PickedByHand);
+        Assert.Equal("Picked by you · Epic · in 14 of 15 recent replays", vm.PlayerLine);
+        var saved = save()!;
+        Assert.Equal((Kestrel, "Kestrel", true), (saved.PlayerId, saved.PlayerName, saved.PlayerPicked));
+
+        var again = new SettingsViewModel(saved);
+        Assert.Equal("Kestrel", again.PlayerName); // before any replay is read
+        again.SetPlayers(Wrong, Steam);            // detection still thinks it is the partner
+        Assert.Equal("Kestrel", again.PlayerName);
+        Assert.True(again.PickedByHand);
+    }
+
+    [Fact]
+    public void A_pick_in_the_window_survives_detection_landing()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        vm.SetPlayers([KestrelC, Nightowl], null); // no clear winner yet
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+
+        vm.SetPlayers([KestrelC, Nightowl], Steam);
+
+        Assert.Equal("Kestrel", vm.PlayerName);
+    }
+
+    [Fact]
+    public void Picking_the_found_one_goes_back_to_automatic()
+    {
+        var vm = Open(new Settings { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true }, out var save);
+        vm.SetPlayers(Wrong, Steam);
+        vm.NotMeCommand.Execute(null);
+
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.IsDetected));
+
+        Assert.False(vm.PickedByHand);
+        var saved = save()!;
+        Assert.Equal((Steam, false), (saved.PlayerId, saved.PlayerPicked));
+    }
+
+    [Fact]
+    public void No_clear_winner_asks_with_the_list_open_and_esc_cannot_close_it()
+    {
+        var vm = new SettingsViewModel(new Settings());
+        vm.SetPlayers([new(Kestrel, "Kestrel", "Epic", 12, 12), new(Steam, "nightowl_rl", "Steam", 12, 12)], null);
+
+        Assert.Equal(PlayerLookup.Unsure, vm.Lookup);
+        Assert.True(vm.PickerOpen);
+        vm.ClosePickerCommand.Execute(null);
+        Assert.True(vm.PickerOpen); // nobody to fall back to: the list is the question
+        Assert.Equal("Epic · in all 12 recent replays", vm.Players[0].Line);
+    }
+
+    [Fact]
+    public void Esc_closes_the_list_without_a_change()
+    {
+        var vm = Open(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" }, out var save);
+        vm.SetPlayers(Wrong, Steam);
+        vm.NotMeCommand.Execute(null);
+
+        vm.ClosePickerCommand.Execute(null);
+
+        Assert.False(vm.PickerOpen);
+        Assert.True(vm.ShowPlayerRow);
+        var saved = save()!;
+        Assert.Equal((Steam, false), (saved.PlayerId, saved.PlayerPicked));
+    }
+
+    [Fact]
+    public void No_replays_says_so_with_the_coach_name()
+    {
+        var vm = new SettingsViewModel(new Settings { CoachFirstName = "Agnes" });
+        vm.SetPlayers([], null);
+
+        Assert.True(vm.IsNoReplays);
+        Assert.False(vm.PickerOpen);
+        Assert.Equal("Save a replay in Rocket League and Agnes finds you in it.", vm.NoReplaysLine);
+        Assert.Equal("Agnes is looking for you in your replays…", vm.LookingLine);
+    }
+
+    [Fact]
+    public void A_known_player_stays_shown_when_no_replays_are_left()
+    {
+        var vm = new SettingsViewModel(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" });
+        vm.SetPlayers([], null);
+
+        Assert.True(vm.ShowPlayerRow);
+        Assert.Equal("nightowl_rl", vm.PlayerName);
+    }
+
+    [Fact]
+    public void Cancel_changes_nothing()
+    {
+        var vm = new SettingsViewModel(new Settings { PlayerId = Steam });
+        vm.SetPlayers(Wrong, Steam);
+        var saved = false;
+        vm.Saved += _ => saved = true;
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+
+        vm.CancelCommand.Execute(null);
+
+        Assert.False(saved);
+    }
+
+    [Fact]
+    public void Player_fields_round_trip_in_settings_json()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"couch-debrief-player-{Guid.NewGuid():N}.json");
+        try
+        {
+            new Settings { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true }.Save(path);
+            var s = Settings.Load(path);
+            Assert.Equal((Kestrel, "Kestrel", true), (s.PlayerId, s.PlayerName, s.PlayerPicked));
+        }
+        finally { File.Delete(path); }
+    }
+}

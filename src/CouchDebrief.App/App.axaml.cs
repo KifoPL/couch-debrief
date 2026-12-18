@@ -17,6 +17,12 @@ public partial class App : Application
     MainViewModel? _vm;
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
+    SettingsViewModel? _settingsVm;
+    // The scan of older replays: the folder it reads, cancelled by a folder swap or a new player pick.
+    (GameDefinition Game, CancellationToken FolderToken)? _watched;
+    CancellationTokenSource? _scan;
+    Task _backfill = Task.CompletedTask;
+    volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -58,18 +64,8 @@ public partial class App : Application
                 return true;
             }, TimeSpan.FromMinutes(1));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
-            // Each folder gets the startup scan of its older replays; a swap cancels the previous scan and waits
-            // for it, so two scans never write the history at once. History dedupes replays it already knows.
-            var backfill = Task.CompletedTask;
-            watcher.Started += (g, ct) =>
-            {
-                var previous = backfill;
-                backfill = Task.Run(async () =>
-                {
-                    await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                    await BackfillAsync(g, history, ct);
-                });
-            };
+            // Each folder gets the startup scan of its older replays (see Scan).
+            watcher.Started += (g, ct) => { _watched = (g, ct); Scan(); };
             watcher.Watch(game);
             // A replay folder changed in Settings swaps the watcher; same folder keeps it.
             _vm.PropertyChanged += (_, e) =>
@@ -91,14 +87,37 @@ public partial class App : Application
             id = await RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
             if (id is null) return null;
             var found = id;
-            _vm.History.SetPlayer(found);
-            await Dispatcher.UIThread.InvokeAsync(() =>
+            var picked = await Dispatcher.UIThread.InvokeAsync(() =>
             {
+                if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
+                _vm.History.SetPlayer(found);
                 _vm.Settings = _vm.Settings with { PlayerId = found };
                 _vm.Settings.Save();
+                _ = LoadPlayersAsync(); // an open Settings window shows who was found
+                return found;
             });
+            id = picked;
         }
         return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
+    }
+
+    /// <summary>
+    /// Starts the scan of the watched folder's older replays for the current player. A new scan cancels the previous
+    /// one and waits for it, so two scans never write the history at once. History dedupes replays it already knows.
+    /// </summary>
+    void Scan()
+    {
+        if (_watched is not var (game, folderToken) || _vm is null) return;
+        _scan?.Cancel(); // not disposed: the scan still finishing may hold its token
+        _scan = CancellationTokenSource.CreateLinkedTokenSource(folderToken);
+        var ct = _scan.Token;
+        var previous = _backfill;
+        var history = _vm.History;
+        _backfill = Task.Run(async () =>
+        {
+            await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            await BackfillAsync(game, history, ct);
+        });
     }
 
     /// <summary>
@@ -117,15 +136,29 @@ public partial class App : Application
                 .ToList();
             if (files.Count == 0) return;
 
-            var id = _vm!.Settings.PlayerId ?? await RocketLeague.PlayerIdentity.FindAsync(files[0].FullName, ct: ct);
-            if (id is null) return;
-            history.SetPlayer(id);
-            if (_vm.Settings.PlayerId is null)
-                await Dispatcher.UIThread.InvokeAsync(() =>
+            var id = _vm!.Settings.PlayerId;
+            if (id is null)
+            {
+                _detecting = true;
+                try { id = await RocketLeague.PlayerIdentity.FindAsync(files[0].FullName, ct: ct); }
+                finally
                 {
-                    _vm.Settings = _vm.Settings with { PlayerId = id };
-                    _vm.Settings.Save();
-                });
+                    _detecting = false;
+                    var found = id;
+                    // Nobody clear (a fixed duo): the open Settings window asks "Which one is you?".
+                    await Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        if (found is not null && _vm.Settings.PlayerId is null) // a pick made meanwhile wins
+                        {
+                            _vm.Settings = _vm.Settings with { PlayerId = found };
+                            _vm.Settings.Save();
+                        }
+                        _ = LoadPlayersAsync();
+                    });
+                }
+                if (id is null || id != _vm.Settings.PlayerId) return;
+            }
+            history.SetPlayer(id);
 
             var added = 0;
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
@@ -133,7 +166,9 @@ public partial class App : Application
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    if (await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct) is { } played) history.Add(played, f.LastWriteTimeUtc);
+                    var played = await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct);
+                    ct.ThrowIfCancellationRequested(); // a new pick cleared the history for someone else
+                    if (played is not null) history.Add(played, f.LastWriteTimeUtc);
                     else history.Skip(f.Name);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name); }
@@ -157,18 +192,52 @@ public partial class App : Application
     {
         if (_vm is null) return;
         if (_settingsWindow is { } open) { open.Activate(); return; }
-        var vm = new SettingsViewModel(_vm.Settings);
+        // Save builds on the app's settings of that moment: detection may have found the player since this opened.
+        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings);
+        _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
         vm.Saved += saved =>
         {
             saved.Save();
             StartupRegistration.Apply(saved.StartWithWindows);
-            _vm.Settings = saved;
+            var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
+            if (newPlayer)
+            {
+                _scan?.Cancel(); // the old player's scan stops before the history is cleared
+                _vm.History.SetPlayer(saved.PlayerId!);
+            }
+            _vm.Settings = saved; // a new folder swaps the watcher, which scans it
+            if (newPlayer)
+            {
+                Scan(); // re-read the replays for the new player
+                _vm.Refresh();
+            }
             _settingsWindow?.Close();
         };
         vm.Cancelled += () => _settingsWindow?.Close();
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
+        _ = LoadPlayersAsync();
         _settingsWindow.Show();
+    }
+
+    /// <summary>Fills the open Settings window's "You" section from the recent replays; again when detection lands.</summary>
+    async Task LoadPlayersAsync()
+    {
+        if (_settingsVm is not { } vm || _vm is null) return;
+        var folder = RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride).ReplayFolder;
+        try
+        {
+            var found = await Task.Run(() => RocketLeague.PlayerIdentity.CandidatesAsync(folder, ct: _cts.Token));
+            var s = _vm.Settings;
+            // Detection keeps only the key; remember the name so Settings can show it before any replay is read.
+            if (found.FirstOrDefault(c => c.Id == s.PlayerId) is { } me && me.Name != s.PlayerName)
+            {
+                _vm.Settings = s = s with { PlayerName = me.Name };
+                s.Save();
+            }
+            if (_settingsVm == vm) vm.SetPlayers(found, s.PlayerPicked ? null : s.PlayerId, stillLooking: s.PlayerId is null && _detecting);
+        }
+        catch (OperationCanceledException) { }
     }
 
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
