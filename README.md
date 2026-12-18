@@ -33,7 +33,7 @@ Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases
 
 - `CouchDebrief-win-Setup.exe` installs it for your Windows account (no admin), with a Start menu entry and an
   uninstaller in Apps & features. It checks for a newer release on start and offers "Update and restart".
-- `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `CouchDebrief.exe`.
+- `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `Couch Debrief.exe`.
 
 Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
 so SmartScreen warns on first run.
@@ -54,7 +54,7 @@ dotnet test
 dotnet run --project src/CouchDebrief.App
 ```
 
-Or the whole pipeline (build, test, Windows zip in `artifacts/`), the same one CI runs:
+Or the whole pipeline (build, test, Windows installer and zip in `artifacts/releases`), the same one CI runs:
 
 ```
 dotnet tool restore
