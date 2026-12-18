@@ -18,6 +18,7 @@ public sealed record RocketLeagueMetrics : ReplayMetrics
 /// Per-player boost, positioning, double-commit, whiff and shot metrics from rrrocket's JSON.
 /// A line-for-line port of rl-coach's rl_analyze.py: same thresholds, same accumulation order,
 /// same rounding, so both produce the same numbers. Metric names are the script's JSON keys.
+/// Whiffs are the exception: they have been tuned since the port (see the Whiff constants).
 /// </summary>
 public static class ReplayAnalyzer
 {
@@ -28,11 +29,24 @@ public static class ReplayAnalyzer
     const double DcDistance = 600;
     // strict double commit: also both closing on the ball at more than this, uu/s
     const double DcStrictClosing = 300;
-    // whiff: you drive/jump at the ball and pass close without anyone touching it
+    // whiff: you go for the ball (drive at it, facing it or jumping/flipping) and pass close without anyone touching it
     const double WhiffStart = 300;     // uu, car-ball distance where an approach starts being watched
-    const double WhiffClose = 220;     // uu, closest approach must get under this (contact is ~110-160)
+    const double WhiffClose = 220;     // uu, closest approach must get under this (contact is ~110-180)
     const double WhiffClosing = 400;   // uu/s, minimum closing speed toward the ball
     const double WhiffSettle = 0.5;    // s after closest approach with no touch -> whiff
+    // The touch counter (PRI BallTouches) is missing from older replays and in most others arrives up to ~1 s
+    // late, after WhiffSettle. So a touch is also read off the ball: its velocity jumps while the car is next to it.
+    const double WhiffBallJump = 500;          // uu/s, velocity change between two ball updates that no bounce explains
+    const double WhiffJumpBefore = 0.25;       // s, ball jumps from this long before the closest approach count...
+    const double WhiffJumpAfter = 0.35;        // s, ...to this long after it
+    const double WhiffJumpNear = 260;          // uu, the car must be this close to the ball around the jump
+    const double WhiffApproachCos = 0.6;       // cos of the angle between the car-ball relative velocity and the ball direction
+    const double WhiffFacingCos = 0.6;         // cos of the angle between the car's nose and the ball, if it did not jump or flip
+    const double WhiffDodgeBefore = 0.4;       // s, a flip started this long before the approach counts as going for it
+    const double WhiffJumpPressBefore = 0.6;   // s, same for a jump
+    const double WhiffIntentAfter = 0.2;       // s, a jump or flip up to this long after the closest approach still counts
+    const double WhiffOpponentNear = 200;      // uu, an opponent this close at the closest approach makes it a challenge or bump
+    const double WhiffDemoWindow = 0.6;        // s, no whiff when a demolition happened this close to the closest approach
     const double DribbleRel = 300;     // uu/s, car and ball moving together this closely = dribble, ignore
     // shot attempt: a touch in the attacking half that sends the ball at the goal mouth
     const double ShotEval = 0.15;      // s after the touch to read ball velocity
@@ -51,8 +65,13 @@ public static class ReplayAnalyzer
     }
 
     sealed class Pri { public string? Name; public int? TeamActor; public int Touches; }
-    sealed class Whiff { public double T0, DMin, TMin, Y; }
-    readonly record struct Player(string Name, int Team, Vec Pos, Vec Vel, double Boost, int Sgn);
+    sealed class Whiff
+    {
+        public double T0, DMin, TMin, Y, NearOpp = double.MaxValue;
+        public bool Approach, Facing;                               // at the start: moving at the ball, nose toward it
+        public readonly List<(double T, double D)> Dist = [];       // car-ball distance per frame while watched
+    }
+    readonly record struct Player(string Name, int Team, Vec Pos, Vec Vel, double Boost, int Sgn, Vec Nose);
 
     sealed class Acc
     {
@@ -108,6 +127,28 @@ public static class ReplayAnalyzer
         var whiffCool = new Dictionary<string, double>();         // name -> time before which no new approach is watched
         var shotPending = new List<(double EvalTime, string Name, int Sgn)>();
         var players = new List<Player>();
+        var carNose = new Dictionary<int, Vec>();                 // car -> unit forward vector, raw world coordinates
+        var lastDodge = new Dictionary<string, double>();         // name -> time a flip last started
+        var lastJump = new Dictionary<string, double>();          // name -> time a jump or double jump last started
+        var demos = new List<double>();                           // times of demolitions
+        var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
+        (double T, Vec Pos, Vec Vel)? prevBall = null;
+
+        // An approach that ended without a counted touch is a whiff only if the player went for the ball, nothing hit it
+        // while they were next to it, and it was not a challenge, bump or demo.
+        bool IsWhiff(Whiff w, string name)
+        {
+            bool Recent(Dictionary<string, double> last, double before) =>
+                last.TryGetValue(name, out var t) && t >= w.T0 - before && t <= w.TMin + WhiffIntentAfter;
+            if (!w.Approach || !(w.Facing || Recent(lastDodge, WhiffDodgeBefore) || Recent(lastJump, WhiffJumpPressBefore))) return false;
+            if (w.NearOpp <= WhiffOpponentNear || demos.Any(t => Math.Abs(t - w.TMin) < WhiffDemoWindow)) return false;
+            foreach (var (from, to) in ballJumps)
+            {
+                if (to < w.TMin - WhiffJumpBefore || to > w.TMin + WhiffJumpAfter) continue;
+                if (w.Dist.Any(x => x.T >= from - 0.04 && x.T <= to + 0.04 && x.D < WhiffJumpNear)) return false;
+            }
+            return true;
+        }
 
         Pri PriOf(int id) { if (!pri.TryGetValue(id, out var d)) pri[id] = d = new Pri(); return d; }
         Acc AccOf(string name) { if (!acc.TryGetValue(name, out var a)) acc[name] = a = new Acc(); return a; }
@@ -128,12 +169,16 @@ public static class ReplayAnalyzer
                 var n = kind[id] = objs[a.GetProperty("object_id").GetInt32()];
                 if (n == "Archetypes.Teams.Team0") teamOfTeamActor[id] = 0;
                 if (n == "Archetypes.Teams.Team1") teamOfTeamActor[id] = 1;
-                if (n == Ball) ball = (ReadVec(a.GetProperty("initial_trajectory").GetProperty("location")) ?? new Vec(0, 0, 93), default);
+                if (n == Ball)
+                {
+                    ball = (ReadVec(a.GetProperty("initial_trajectory").GetProperty("location")) ?? new Vec(0, 0, 93), default);
+                    prevBall = null;
+                }
             }
             foreach (var d in f.GetProperty("deleted_actors").EnumerateArray())
             {
                 var id = d.GetInt32();
-                carState.Remove(id); carPri.Remove(id); compCar.Remove(id);
+                carState.Remove(id); carPri.Remove(id); compCar.Remove(id); carNose.Remove(id);
             }
             foreach (var u in f.GetProperty("updated_actors").EnumerateArray())
             {
@@ -145,8 +190,31 @@ public static class ReplayAnalyzer
                         var rb = attr.GetProperty("RigidBody");
                         var st = (ReadVec(rb.GetProperty("location")), ReadVec(rb.GetProperty("linear_velocity")) ?? default);
                         var k = kind.GetValueOrDefault(id);
-                        if (k == Ball) ball = st;
-                        else if (k == Car) carState[id] = st;
+                        if (k == Ball)
+                        {
+                            ball = st;
+                            if (st.Item1 is Vec bp)
+                            {
+                                if (prevBall is { } pb && BallJump(pb.Pos, pb.Vel, bp, st.Item2, now - pb.T) > WhiffBallJump)
+                                    ballJumps.Add((pb.T, now));
+                                prevBall = (now, bp, st.Item2);
+                            }
+                        }
+                        else if (k == Car)
+                        {
+                            carState[id] = st;
+                            carNose[id] = Nose(rb.GetProperty("rotation"));
+                        }
+                        break;
+                    case "TAGame.CarComponent_TA:ReplicatedActive":
+                        // odd values mean the component (jump, double jump, flip) just became active
+                        if (attr.TryGetProperty("Byte", out var active) && active.GetInt32() % 2 == 1
+                            && compCar.TryGetValue(id, out var jc) && PriOfCar(jc)?.Name is string jn)
+                        {
+                            var ck = kind.GetValueOrDefault(id) ?? "";
+                            if (ck.Contains("Dodge")) lastDodge[jn] = now;
+                            else if (ck.Contains("Jump")) lastJump[jn] = now;
+                        }
                         break;
                     case "Engine.Pawn:PlayerReplicationInfo": carPri[id] = Actor(attr); break;
                     case "TAGame.CarComponent_TA:Vehicle": compCar[id] = Actor(attr); break;
@@ -165,6 +233,7 @@ public static class ReplayAnalyzer
                         }
                         d.Touches = touches;
                         break;
+                    case var o when o.Contains("Demolish"): demos.Add(now); break;
                 }
             }
 
@@ -200,7 +269,7 @@ public static class ReplayAnalyzer
                 var d = PriOfCar(car);
                 if (d?.Name is null || TeamOf(d) is not int tm || pos is not Vec at) continue;
                 var sgn = tm == 0 ? 1 : -1;      // team 0 defends -y; make "forward" positive for everyone
-                players.Add(new(d.Name, tm, at.MirrorY(sgn), vel, BoostOfCar(car), sgn));
+                players.Add(new(d.Name, tm, at.MirrorY(sgn), vel, BoostOfCar(car), sgn, carNose.GetValueOrDefault(car)));
             }
             var bpos = ball?.Pos ?? new Vec(0, 0, 93);
             var bvel = ball?.Vel ?? default;
@@ -219,7 +288,8 @@ public static class ReplayAnalyzer
                 }
             }
 
-            foreach (var (nm, tm, pos, vel, bst, sgn) in players)
+            ballJumps.RemoveAll(j => j.To < now - 2);
+            foreach (var (nm, tm, pos, vel, bst, sgn, nose) in players)
             {
                 var a = AccOf(nm);
                 a.Team = tm;
@@ -281,16 +351,31 @@ public static class ReplayAnalyzer
                 if (dball == 0) dball = 1.0;
                 var rv = vel - bvel;
                 var closing = rv.Dot(rel) / dball;
+                double NearestOpponent()
+                {
+                    var raw = pos.MirrorY(sgn);
+                    return players.Where(q => q.Team != tm).Select(q => (q.Pos.MirrorY(q.Sgn) - raw).Length).DefaultIfEmpty(double.MaxValue).Min();
+                }
                 if (!whiffState.TryGetValue(nm, out var ws))
                 {
                     if (dball < WhiffStart && closing > WhiffClosing && rv.Length > DribbleRel
                         && now - lastTouch.GetValueOrDefault(nm, -1e9) > 1.0 && now >= whiffCool.GetValueOrDefault(nm)
                         && now - liveStart > 3)
-                        whiffState[nm] = new Whiff { T0 = now, DMin = dball, TMin = now, Y = pos.Y };
+                    {
+                        var approach = closing / Math.Max(rv.Length, 1);
+                        var facing = nose.Length == 0 ? 0 : nose.Dot(rel) / (nose.Length * dball);
+                        whiffState[nm] = ws = new Whiff
+                        {
+                            T0 = now, DMin = dball, TMin = now, Y = pos.Y, NearOpp = NearestOpponent(),
+                            Approach = approach >= WhiffApproachCos, Facing = facing >= WhiffFacingCos,
+                        };
+                        ws.Dist.Add((now, dball));
+                    }
                 }
                 else
                 {
-                    if (dball < ws.DMin) { ws.DMin = dball; ws.TMin = now; ws.Y = pos.Y; }
+                    ws.Dist.Add((now, dball));
+                    if (dball < ws.DMin) { ws.DMin = dball; ws.TMin = now; ws.Y = pos.Y; ws.NearOpp = NearestOpponent(); }
                     if (lastTouchAny >= ws.T0 - 0.05)
                     {
                         whiffState.Remove(nm); whiffCool[nm] = now + 0.5;
@@ -298,7 +383,7 @@ public static class ReplayAnalyzer
                     else if (now - ws.TMin > WhiffSettle)
                     {
                         whiffState.Remove(nm); whiffCool[nm] = now + 1.5;
-                        if (ws.DMin < WhiffClose)
+                        if (ws.DMin < WhiffClose && IsWhiff(ws, nm))
                         {
                             a.Whiffs++;
                             if (ws.Y < -Third) a.WhiffDef++;
@@ -384,6 +469,28 @@ public static class ReplayAnalyzer
     static Vec? ReadVec(JsonElement e) => e.ValueKind == JsonValueKind.Object
         ? new Vec(e.GetProperty("x").GetDouble(), e.GetProperty("y").GetDouble(), e.GetProperty("z").GetDouble())
         : null;
+
+    /// <summary>The car's nose direction from its rotation quaternion; zero when the replay has none.</summary>
+    static Vec Nose(JsonElement q)
+    {
+        if (q.ValueKind != JsonValueKind.Object) return default;
+        double x = q.GetProperty("x").GetDouble(), y = q.GetProperty("y").GetDouble(), z = q.GetProperty("z").GetDouble(), w = q.GetProperty("w").GetDouble();
+        return new Vec(1 - 2 * (y * y + z * z), 2 * (x * y + w * z), 2 * (x * z - w * y));
+    }
+
+    /// <summary>
+    /// How much the ball's velocity changed between two updates beyond gravity. Near the floor, ceiling or a wall the
+    /// component normal to that surface is left out, since a bounce flips it.
+    /// </summary>
+    static double BallJump(Vec p0, Vec v0, Vec p1, Vec v1, double dt)
+    {
+        var d = v1 - v0 - new Vec(0, 0, -650 * dt);
+        bool Any(Func<Vec, bool> near) => near(p0) || near(p1);
+        return new Vec(
+            Any(p => Math.Abs(p.X) > 3800) ? 0 : d.X,
+            Any(p => Math.Abs(p.Y) > 4800) ? 0 : d.Y,
+            Any(p => p.Z < 160 || p.Z > 1850) ? 0 : d.Z).Length;
+    }
 
     static int Actor(JsonElement attr) => attr.GetProperty("ActiveActor").GetProperty("actor").GetInt32();
 

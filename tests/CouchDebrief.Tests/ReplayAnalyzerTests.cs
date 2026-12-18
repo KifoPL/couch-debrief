@@ -58,6 +58,54 @@ public class ReplayAnalyzerTests
         Assert.Equal(shotAttempts, me["missed_shots"]);       // the game counted no shot
     }
 
+    /// <summary>
+    /// I drive at the ball along +x at 1000 uu/s and pass it 150 uu away at 4.1 s. Options: the ball is hit then
+    /// (its velocity jumps), my touch counter arrives at <paramref name="counterAt"/>, my nose points along
+    /// <paramref name="yaw"/> instead of where I drive, I jump on the way, an opponent is right next to me.
+    /// </summary>
+    static double DrivePastWhiffs(bool hit = false, double? counterAt = null, double? yaw = null, bool jump = false, bool opponentClose = false)
+    {
+        var r = new FakeReplay().Player(1, "me", 0);
+        if (opponentClose) r.Player(2, "them", 1).Car(2, 0, -4000);
+        r.Ball(0, 1000).Car(1, -4000, 1000, z: 93).Frame(0, delta: 0);
+        r.Car(1, -250, 1000, z: 93, vx: 1000, yaw: yaw).Frame(4.0);
+        if (jump) r.Jump(1);
+        if (opponentClose) r.Car(2, -150, 1120, z: 93, vy: -500);
+        r.Car(1, -150, 1000, z: 93, vx: 1000, yaw: yaw).Frame(4.1);
+        if (hit) r.Ball(0, 1000, vy: 2000);
+        for (var i = 2; i <= 15; i++)
+        {
+            var t = Math.Round(4 + i / 10.0, 1);
+            if (counterAt == t) r.Touches(1, 1);
+            r.Car(1, -150 + 100 * (i - 1) + 200, 1000, z: 93, vx: 1000, yaw: yaw).Frame(t);
+        }
+        return ReplayAnalyzer.Analyze(r.Build(), "fake.replay", FakeReplay.Me)!.Players["me"]["whiffs"];
+    }
+
+    [Fact]
+    public void A_touch_whose_counter_arrives_late_is_not_a_whiff()
+    {
+        Assert.Equal(1, DrivePastWhiffs(counterAt: 4.9));            // the counter alone comes after the 0.5 s wait
+        Assert.Equal(0, DrivePastWhiffs(hit: true, counterAt: 4.9)); // but the ball's velocity jumped while I was at it
+    }
+
+    [Fact]
+    public void A_touch_in_a_replay_without_touch_counters_is_not_a_whiff() =>
+        Assert.Equal(0, DrivePastWhiffs(hit: true));
+
+    [Fact]
+    public void Passing_the_ball_without_going_for_it_is_not_a_whiff()
+    {
+        Assert.Equal(0, DrivePastWhiffs(yaw: Math.PI / 2));           // nose sideways, no jump: just driving by
+        Assert.Equal(1, DrivePastWhiffs(yaw: Math.PI / 2, jump: true)); // a jump at it shows intent
+    }
+
+    [Fact]
+    public void A_close_pass_next_to_an_opponent_is_a_challenge_not_a_whiff()
+    {
+        Assert.Equal(0, DrivePastWhiffs(opponentClose: true));
+    }
+
     [Fact]
     public void Replay_without_me_is_not_analysed() =>
         Assert.Null(ReplayAnalyzer.Analyze(new FakeReplay().Player(1, "me", 0).Frame(0).Build(), "fake.replay", "someone else"));
