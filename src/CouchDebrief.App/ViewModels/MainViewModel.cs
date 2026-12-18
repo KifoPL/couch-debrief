@@ -205,10 +205,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Mood = says.Mood;
         NextGame = CoachLine.NextGame(stats);
 
-        static string F(double v) => v.ToString("0.0", CultureInfo.CurrentCulture);
-        static string Pct(double v) => v.ToString("0", CultureInfo.CurrentCulture) + "%";
-        static string Hours(TimeSpan t) => t.TotalHours >= 10 ? $"{t.TotalHours:0} h"
-            : t.TotalHours >= 1 ? $"{t.TotalHours:0.0} h" : $"{Math.Max(1, (int)t.TotalMinutes)} min";
+        static string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        static string Pct(double v) => v.ToString("0", CultureInfo.InvariantCulture) + "%";
+        static string Hours(TimeSpan t) => t.TotalHours >= 10 ? $"{t.TotalHours.ToString("0", CultureInfo.InvariantCulture)} h"
+            : t.TotalHours >= 1 ? $"{t.TotalHours.ToString("0.0", CultureInfo.InvariantCulture)} h" : $"{Math.Max(1, (int)t.TotalMinutes)} min";
 
         var span = Period switch { DashboardPeriod.Week => "the last 7 days", DashboardPeriod.Month => "the last 30 days", _ => "all time" };
         var before = Period == DashboardPeriod.Week ? "the 7 days before" : "the 30 days before";
@@ -278,7 +278,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         var d = now - b;
         return Math.Abs(d) < 0.05
             ? new("± 0", false, false)
-            : new($"{(d > 0 ? "↑" : "↓")} {Math.Abs(d).ToString("0.0", CultureInfo.CurrentCulture)}", d > 0, d < 0);
+            : new($"{(d > 0 ? "↑" : "↓")} {Math.Abs(d).ToString("0.0", CultureInfo.InvariantCulture)}", d > 0, d < 0);
     }
 
     public string KeyHint => $"Add an AI key and {Settings.CoachFirst} talks about each game, not just the numbers.";
