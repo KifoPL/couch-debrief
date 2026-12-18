@@ -131,6 +131,18 @@ public partial class ScreenshotTests
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
+    /// <summary>Regression: with no game yet (empty or dashboard-only), no empty verdict chip sits under John's note.</summary>
+    [Fact]
+    public Task No_verdict_chip_before_a_game_is_compared() => Session.Dispatch(() =>
+    {
+        var vm = new MainViewModel(new Settings()) { History = DashboardFixture.History(Now), Clock = () => Now };
+        vm.Refresh();
+        Assert.Null(vm.Latest);
+        var w = Open(() => new MainWindow { DataContext = vm }, 960, 680, false, "no verdict");
+        Assert.DoesNotContain(w.GetVisualDescendants().OfType<Avalonia.Controls.Border>(), b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible);
+        w.Close();
+    }, CancellationToken.None);
+
     /// <summary>B10: John's summary face (unimpressed after 1 W 2 L) wears the saved tone's colours.</summary>
     [Theory]
     [InlineData(CoachTone.Gentle)]

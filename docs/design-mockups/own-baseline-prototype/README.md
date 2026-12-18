@@ -47,6 +47,13 @@ Michał chose **variant C** ("let's go with C") at 09:34 UTC, with no tweaks, an
 - Ordering: Michał said to wait for #2 (roast slider) to merge first. Implement only after #2 is on `origin/main`; then rebase and re-check overlap (step 4), building on #2's CoachPrompt/tone and John tint.
 - The game store stays in memory behind `IDebriefStore`, ready for #4 to swap in a file-backed version.
 
+Fixed along the way (implementation, 2026-12-18):
+
+- An empty verdict chip showed under John's note before any game was compared (`Latest` null): the chip now binds to `HeroVerdict`.
+- A replay still being read when Rocket League closed was left out of the summary and its W/L. Now the summary shows the numbers so far, waits for the last replay being read, then rebuilds with every game and asks John once. A replay read after the next session started does not bring the old summary back.
+- John's idle line with a wins-vs-losses gap said "your losses all look the same", contradicting the Next game card below it (shown whenever the AI summary failed). It is a pre-existing stat template in `CoachLine`, not an AI line, and now says one stat sets your losses apart from your wins, matching the card.
+- A rate-limited summary said "Trying again in N s." with no retry behind it; it now says "The AI says too many requests." with "Try now".
+
 ## Open questions (answered in Decision above)
 
 1. Which variant: A (detail per game, below the fold), B (a card at the top, more numbers) or C (one line per game, one strip per session)?

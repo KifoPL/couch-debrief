@@ -110,13 +110,7 @@
                         <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" TextWrapping="Wrap"
                                    Text="{Binding HeroNote}" />
                         <!-- The newest game against your usual win or loss, in one line; the summary takes over once the game closes. -->
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
-                            <Grid.IsVisible>
-                                <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                    <Binding Path="!HeroSession" />
-                                    <Binding Path="Latest.HasVs" FallbackValue="False" />
-                                </MultiBinding>
-                            </Grid.IsVisible>
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HeroVerdict}">
                             <Border Classes="verdict" Classes.better="{Binding Latest.VerdictBetter, FallbackValue=False}">
                                 <TextBlock Text="{Binding Latest.VerdictMark, FallbackValue=''}" />
                             </Border>

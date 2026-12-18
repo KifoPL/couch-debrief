@@ -102,7 +102,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         NotifyHero();
         // A key was just added or fixed in Settings: the newest game gets its take now.
         if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
-        if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey) _ = AskSummary();
+        if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey && !_summaryWaits) _ = AskSummary();
     }
 
     [ObservableProperty]
@@ -135,7 +135,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         // Rocket League starting begins a new session; closing it ends this one and brings up its summary.
         if (value) StartSession();
-        else _ = EndSession();
+        else { _sessionEnd = Clock(); _ = EndSession(); }
         Refresh();
     }
 
@@ -290,7 +290,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     void NotifyHero()
     {
-        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction)])
             OnPropertyChanged(n);
     }
@@ -299,6 +299,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public bool HeroTakes => !HeroSession && Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
     /// <summary>After the game closes, John's bubble belongs to the session summary until it starts again.</summary>
     public bool HeroSession => HasSummary;
+    /// <summary>The newest game's verdict chip shows under John's note until the summary takes over.</summary>
+    public bool HeroVerdict => !HeroSession && Latest is { HasVs: true };
     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
@@ -415,6 +417,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct)
     {
+        _analysing++;
+        var analysed = false;
         try
         {
             var game = await Task.Run(() => analyze(path, ct), ct);
@@ -427,12 +431,18 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             await Task.Run(History.Save, ct);
             entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();
-            await AskTake(entry, ct);
+            analysed = true;
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             entry.Details = "Couldn't read this replay. It may still be saving, or be from an older game version.";
         }
+        finally
+        {
+            // The game closed while replays were still being read: once the last one is in, sum up the whole session.
+            if (--_analysing == 0 && _summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
+        }
+        if (analysed) await AskTake(entry, ct);
     }
 
     // ---- The session: games saved since Rocket League started, summed up when it closes ----
@@ -460,6 +470,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     partial void OnSummaryNoteChanged(string value) => NotifyHero();
     int _summaryAsks;
     DateTime _sessionEnd;
+    /// <summary>Replays still being read, and whether the closed session's summary waits for them.</summary>
+    int _analysing;
+    bool _summaryWaits;
 
     public bool HasSummary => Summary is not null && !GameRunning;
     public string SummaryTitle => Summary is { Games: 1 } ? "Tonight's game" : "Tonight";
@@ -496,24 +509,33 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Summary = null;
         SummaryTake = "";
         SetSummary(TakeState.None);
+        _summaryWaits = false;
         Replays.Clear();
         Latest = null;
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
     }
 
-    /// <summary>Builds the summary of this session's games against everything before them, then asks the coach to sum it up.</summary>
+    /// <summary>
+    /// Builds the summary of this session's games against everything before them, then asks the coach to sum it up. While
+    /// replays are still being read it shows the numbers so far and waits; the last one to finish calls this again, so the
+    /// coach is asked once, about every game.
+    /// </summary>
     public async Task EndSession(CancellationToken ct = default)
     {
         var games = SessionGames();
-        if (games.Count == 0) return;
-        // The play log's session, if it just ended; otherwise the games' own lengths.
-        var played = PlaySessions.Count > 0 && PlaySessions[^1].End >= Clock().AddMinutes(-5)
-            ? PlaySessions[^1].Length
-            : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
-        _sessionEnd = Clock();
-        Summary = Baseline.Session(games, History.Games(), played);
-        SaveSession(null);
+        _summaryWaits = _analysing > 0;
+        if (games.Count > 0)
+        {
+            // The play log's session, if it just ended; otherwise the games' own lengths.
+            var played = PlaySessions.Count > 0 && PlaySessions[^1].End >= _sessionEnd.AddMinutes(-5)
+                ? PlaySessions[^1].Length
+                : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
+            Summary = Baseline.Session(games, History.Games(), played);
+            SaveSession(null);
+        }
+        if (Summary is null) return;
+        if (_summaryWaits) { SetSummary(NeedsKey ? TakeState.NoKey : TakeState.Pending); return; }
         await AskSummary(ct);
     }
 
