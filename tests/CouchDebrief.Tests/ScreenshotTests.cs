@@ -24,6 +24,19 @@ public partial class ScreenshotTests
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
+    /// <summary>
+    /// Regression: the Svg control finishes loading a source on a pool thread and then calls Dispatcher.UIThread, sometimes
+    /// after its test has ended. Between tests that call must reach the session's dispatcher; with a fresh app per test
+    /// it made the pool thread the UI thread, and the next test's setup failed with "a different thread owns it".
+    /// </summary>
+    [Fact]
+    public async Task A_late_background_ui_call_between_tests_lands_on_the_session_dispatcher()
+    {
+        var session = await Session.Dispatch(() => Avalonia.Threading.Dispatcher.UIThread.Thread, CancellationToken.None);
+        var late = await Task.Run(() => Avalonia.Threading.Dispatcher.UIThread.Thread);
+        Assert.Same(session, late);
+    }
+
     static void Shot(Avalonia.Controls.Window w, string name, double width, double height)
     {
         w.Width = width; w.Height = height;
