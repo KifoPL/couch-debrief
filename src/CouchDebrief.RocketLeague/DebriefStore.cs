@@ -55,6 +55,7 @@ public sealed class InMemoryDebriefStore : IDebriefStore
 /// <summary>
 /// The coach's words on disk (debriefs.json next to history.json), so the last session, its summary and each game's take
 /// come back after a restart. Same JSON + temp-file write as <see cref="GameHistory"/>; a file for another player starts fresh.
+/// A file that cannot be read (locked) is never overwritten in that run; a corrupt one is kept as debriefs.json.bad first.
 /// A failed write only costs the words of this run.
 /// </summary>
 public sealed class FileDebriefStore : IDebriefStore
@@ -63,68 +64,92 @@ public sealed class FileDebriefStore : IDebriefStore
     {
         public int Version { get; set; } = 1;
         public string? PlayerId { get; set; }
-        public Dictionary<string, GameDebrief> Games { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-        public List<SessionDebrief> Sessions { get; set; } = [];
+        public Dictionary<string, GameDebrief?>? Games { get; set; }
+        public List<SessionDebrief?>? Sessions { get; set; }
     }
 
     readonly string _path;
-    readonly Store _store;
+    readonly bool _readOnly;
     readonly Lock _lock = new();
+    string? _player;
+    readonly Dictionary<string, GameDebrief> _games = new(StringComparer.OrdinalIgnoreCase);
+    readonly List<SessionDebrief> _sessions = [];
 
-    FileDebriefStore(string path, Store store) { _path = path; _store = store; }
+    FileDebriefStore(string path, string? player, bool readOnly = false) { _path = path; _player = player; _readOnly = readOnly; }
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(GameHistory.DefaultPath)!, "debriefs.json");
 
     public static FileDebriefStore Load(string? playerId, string? path = null)
     {
         path ??= DefaultPath;
+        string text;
         try
         {
-            if (File.Exists(path) && System.Text.Json.JsonSerializer.Deserialize<Store>(File.ReadAllText(path)) is { Version: 1 } s
-                && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
-            {
-                s.Games = new(s.Games ?? [], StringComparer.OrdinalIgnoreCase); // a hand-edited "Games": null loads empty
-                s.Sessions ??= [];
-                return new(path, s);
-            }
+            if (!File.Exists(path)) return new(path, playerId);
+            text = File.ReadAllText(path);
         }
-        // Unreadable or corrupt: start empty; history.json is a separate file and is never touched here.
-        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException) { }
-        return new(path, new Store { PlayerId = playerId });
+        // Locked or not ours to read: start empty and leave the file alone this run, so its words are not overwritten.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true); }
+
+        Store? s;
+        try { s = System.Text.Json.JsonSerializer.Deserialize<Store>(text); }
+        catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or ArgumentException) { s = null; }
+        if (s is not { Version: 1 })
+        {
+            // Corrupt or from a newer version: keep a copy before the next write replaces it.
+            try { File.Copy(path, path + ".bad", overwrite: true); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true); }
+            return new(path, playerId);
+        }
+        if (s.PlayerId != playerId && s.PlayerId is not null && playerId is not null) return new(path, playerId);
+
+        // Hand-edited or half-written entries are dropped one by one; keys differing only in case keep the last.
+        var store = new FileDebriefStore(path, s.PlayerId ?? playerId);
+        foreach (var (file, game) in s.Games ?? [])
+            if (game is not null) store._games[file] = game;
+        foreach (var session in s.Sessions ?? [])
+            if (session is not null) store._sessions.Add(session with { Files = [.. (session.Files ?? []).OfType<string>()] });
+        return store;
     }
 
-    public void Save(GameDebrief game) { lock (_lock) _store.Games[game.File] = game; Write(); }
+    public void Save(GameDebrief game)
+    {
+        lock (_lock) { _games[game.File] = game; Write(); }
+    }
 
     public void Save(SessionDebrief session)
     {
         lock (_lock)
         {
-            _store.Sessions.RemoveAll(s => s.Start == session.Start);
-            _store.Sessions.Add(session);
+            _sessions.RemoveAll(s => s.Start == session.Start);
+            _sessions.Add(session);
+            Write();
         }
-        Write();
     }
 
-    public GameDebrief? Game(string file) { lock (_lock) return _store.Games.GetValueOrDefault(file); }
+    public GameDebrief? Game(string file) { lock (_lock) return _games.GetValueOrDefault(file); }
 
-    public IReadOnlyList<SessionDebrief> Sessions() { lock (_lock) return [.. _store.Sessions.OrderBy(s => s.Start)]; }
+    public IReadOnlyList<SessionDebrief> Sessions() { lock (_lock) return [.. _sessions.OrderBy(s => s.Start)]; }
 
     public void SetPlayer(string playerId)
     {
-        bool changed;
         lock (_lock)
         {
-            changed = _store.PlayerId != playerId;
-            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Sessions.Clear(); }
-            _store.PlayerId = playerId;
+            if (_player == playerId) return;
+            if (_player is not null) { _games.Clear(); _sessions.Clear(); }
+            _player = playerId;
+            Write();
         }
-        if (changed) Write();
     }
 
+    /// <summary>Called under the lock, so two threads never share the temp file or move it at once.</summary>
     void Write()
     {
-        string text;
-        lock (_lock) text = System.Text.Json.JsonSerializer.Serialize(_store);
+        if (_readOnly) return;
+        var text = System.Text.Json.JsonSerializer.Serialize(new Store
+        {
+            PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions],
+        });
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);

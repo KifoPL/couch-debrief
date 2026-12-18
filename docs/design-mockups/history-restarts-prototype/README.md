@@ -51,6 +51,20 @@ Michał chose **variant B, "Back on the couch"** ("B", 10:46 UTC, then "accepted
 - New file `debriefs.json` next to `history.json`; nothing existing is rewritten or migrated.
 - Changing the coached player (player-picker, #6) must clear the debrief store too, if that lands first.
 
+### Fixed along the way
+
+Found by the test round after implementation; each has a regression test.
+
+1. A `debriefs.json` that cannot be read at launch (locked) loads empty and is never written that run, so its words are not overwritten. A corrupt or newer-version file is copied to `debriefs.json.bad` before the first write replaces it. (`DebriefStoreTests.A_locked_file_is_not_overwritten`, `A_corrupt_file_is_backed_up_before_it_is_replaced`)
+2. A restart mid-session now also brings back games played while the app was closed: when the startup scan lands, `CatchUp()` adds this session's games that are not on the list yet. (`HistoryRestartsTests.Restart_mid_session_picks_up_games_played_while_the_app_was_closed`)
+3. A hand-edited or half-written `debriefs.json` no longer crashes the launch: keys that differ only by case keep the last, `null` games and sessions are dropped, `"Files": null` becomes empty. (`DebriefStoreTests.Hand_edited_entries_are_cleaned_up_on_load`)
+4. Card times and the "Saved twice" line always use `20:07` and an English weekday, whatever the machine's culture (fi-FI gave "20.07", pl-PL "czw."). (`HistoryRestartsTests.Times_and_weekdays_do_not_follow_the_machine_culture`)
+5. `debriefs.json` is serialized, written to the temp file and moved under one lock, so the scan thread's `SetPlayer` and the UI thread's saves cannot interleave. (`DebriefStoreTests.Concurrent_writes_keep_every_save`)
+6. Launching with Rocket League already running starts its session at once instead of showing the old one until the first poll. (`HistoryRestartsTests.Launch_with_the_game_running_skips_the_old_session`)
+7. Games put back on a resumed session keep their replay path, so a player pick re-reads them for the new player instead of dropping them. A restored (closed) session is still dropped on a pick, as approved. (`HistoryRestartsTests.Player_pick_during_a_resumed_session_reads_its_games_again`)
+8. **Deliberate change from rl_analyze.py:** `ReplaySet.SameMatch` (shared by the dashboard and the live list) also requires both replays to be played within 3 minutes of each other when both carry a date (or exactly the local UTC offset apart, for a copy dated in UTC), so a rematch with the same score against the same friends counts. (`ReplayAnalyzerTests.Same_match_needs_the_same_time_when_both_are_dated`)
+9. The `Process` objects read for Rocket League's start time are disposed (App code, no unit test).
+
 ## Open questions (answered in Decision above)
 
 1. A or B?
