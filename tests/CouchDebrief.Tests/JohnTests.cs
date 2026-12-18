@@ -493,4 +493,38 @@ public class JohnTests
             Assert.Equal((16, 32), (ico[6], ico[22]));
         }
     }, CancellationToken.None);
+    [Fact]
+    public Task The_tray_swaps_johns_face_on_state_changes_and_its_tooltip_is_the_hero_note() => ScreenshotTests.Session.Dispatch(async () =>
+    {
+        var (vm, read, answer) = Vm();
+        vm.GameRunning = true;
+        var icon = new TrayIcon();
+        var tray = new TrayJohn(icon, vm);
+        Assert.Equal(vm.HeroPose, tray.Pose);
+        Assert.Equal($"Couch Debrief\n{vm.HeroNote}", icon.ToolTipText);
+        Assert.Same(TrayJohn.Icon(vm.HeroPose), icon.Icon);
+
+        var saving = vm.OnReplaySaved("a.replay");
+        Assert.Equal("notes", tray.Pose); // at once, as the header
+        Assert.Same(TrayJohn.Icon("notes"), icon.Icon);
+        read.SetResult(DashboardFixture.Game(Now.AddMinutes(-6), false, dc: 4));
+        await Until(() => vm.Latest!.TakeState == TakeState.Pending);
+        answer.SetResult("Four double commits.");
+        await saving;
+        Assert.Equal("roast", tray.Pose);
+        Assert.Same(TrayJohn.Icon("roast"), icon.Icon);
+        Assert.Equal($"Couch Debrief\n{vm.HeroNote}", icon.ToolTipText);
+    }, CancellationToken.None);
+
+    [Theory]
+    [InlineData(960)]
+    [InlineData(720)]
+    public Task The_header_john_is_168_by_126_at_any_width(double width) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        var w = new MainWindow { DataContext = Watching(), Width = width, Height = 680 };
+        w.Show();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(new Size(168, 126), ScreenshotTests.HeaderJohn(w).Bounds.Size);
+        w.Close();
+    }, CancellationToken.None);
 }
