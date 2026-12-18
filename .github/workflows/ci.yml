@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -11,7 +12,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write # to replace the dev release on pushes to main
+  contents: write # to publish releases and replace the dev release on pushes to main
 
 jobs:
   build:
@@ -20,6 +21,8 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # dev versions count on from the last tag
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 10.0.x
@@ -37,15 +40,27 @@ jobs:
         if: github.event_name == 'pull_request'
         run: dotnet cake --target=Test --commit=${{ github.sha }}
 
+      # A tag vX.Y.Z builds X.Y.Z on the stable "win" channel. Anything else builds the next patch after the last tag
+      # as X.Y.Z-dev.<date>.<run> on the "dev" channel, so dev builds always increase and never reach stable installs.
       - name: Build, test and package
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
-          version="0.1.0-dev.$(date -u +%Y%m%d).${{ github.run_number }}"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            channel=win
+          else
+            last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+            if [[ -z "$last" ]]; then next=0.1.0
+            else IFS=. read -r major minor patch <<< "${last#v}"; next="$major.$minor.$((patch + 1))"
+            fi
+            version="$next-dev.$(date -u +%Y%m%d).${{ github.run_number }}"
+            channel=dev
+          fi
           echo "VERSION=$version" >> "$GITHUB_ENV"
-          dotnet cake --target=Package --app-version="$version" --commit=${{ github.sha }}
+          dotnet cake --target=Package --app-version="$version" --channel="$channel" --commit=${{ github.sha }}
 
-      # One rolling "dev" pre-release that always holds the newest build of main.
+      # One rolling "dev" pre-release that always holds the newest build of main, on its own Velopack channel.
       - name: Replace the dev release
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: bash
@@ -53,6 +68,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete dev --cleanup-tag --yes || true
-          gh release create dev artifacts/*.zip --prerelease --target "$GITHUB_SHA" \
+          gh release create dev artifacts/releases/* --prerelease --target "$GITHUB_SHA" \
             --title "Dev build $VERSION" \
-            --notes "Latest build of main (${GITHUB_SHA::7}). Unzip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
+            --notes "Latest build of main (${GITHUB_SHA::7}). Run CouchDebrief-dev-Setup.exe to install (it updates itself to newer dev builds), or unzip CouchDebrief-dev-Portable.zip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/releases/* --verify-tag \
+            --title "Couch Debrief $VERSION" \
+            --notes "Run CouchDebrief-win-Setup.exe to install for your Windows account (no admin needed); it checks for updates on start. Or unzip CouchDebrief-win-Portable.zip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
