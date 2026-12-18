@@ -371,6 +371,7 @@ public static class ReplayAnalyzer
             Map = Str(props, "MapName"),
             TeamSize = props.TryGetProperty("TeamSize", out var ts) ? ts.GetInt32() : null,
             Me = myName,
+            PlayerId = me,
             MyTeam = myTeam,
             Result = myScore > opScore ? "W" : "L",
             Score = $"{myScore}-{opScore}",

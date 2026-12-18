@@ -170,7 +170,7 @@ public partial class App : Application
                     var played = await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct);
                     ct.ThrowIfCancellationRequested();
                     // a new pick may have moved the history to someone else meanwhile: then these writes are dropped
-                    if (played is not null) history.Add(played, f.LastWriteTimeUtc, id);
+                    if (played is not null) history.Add(played, f.LastWriteTimeUtc);
                     else history.Skip(f.Name, id);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
