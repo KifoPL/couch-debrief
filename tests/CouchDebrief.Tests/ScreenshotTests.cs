@@ -11,7 +11,7 @@ namespace CouchDebrief.Tests;
 /// <summary>Renders the real windows headlessly. Set SCREENSHOT_DIR to keep the PNGs for a look.</summary>
 public partial class ScreenshotTests
 {
-    static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    internal static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
 
     class TestApp : CouchDebrief.App.App
     {
@@ -54,7 +54,7 @@ public partial class ScreenshotTests
     /// <summary>The screenshot clock: README images must not change with the day or machine they were rendered on.</summary>
     static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
     /// <summary>A made-up replay folder, so no real user path ends up in a screenshot.</summary>
-    const string FakeReplayFolder = @"D:\Games\Rocket League\Demos";
+    internal const string FakeReplayFolder = @"D:\Games\Rocket League\Demos";
 
     /// <summary>
     /// Replays saved one after another, six minutes apart and each dated by when its game started (parallel saves would
@@ -227,11 +227,14 @@ public partial class ScreenshotTests
     [Fact]
     public Task Settings_window_renders() => Session.Dispatch(() =>
     {
-        Shot(new SettingsWindow { DataContext = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder }) }, "settings", 600, 720);
+        // The README shot: a player found, as most people will see it.
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" });
+        vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198041325977", "nightowl_rl", "Steam", 11, 15)], "epic:k");
+        Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
     }, CancellationToken.None);
 
     /// <summary>Saves the frame when SCREENSHOT_DIR is set.</summary>
-    static void Keep(Avalonia.Controls.Window w, string name)
+    internal static void Keep(Avalonia.Controls.Window w, string name)
     {
         var frame = w.CaptureRenderedFrame();
         Assert.NotNull(frame);
@@ -244,7 +247,7 @@ public partial class ScreenshotTests
     }
 
     /// <summary>Opens a window at a size, or at the full height of its content, and checks nothing in it is cut off on the right.</summary>
-    static Avalonia.Controls.Window Open(Func<Avalonia.Controls.Window> make, double width, double height, bool full, string what)
+    internal static Avalonia.Controls.Window Open(Func<Avalonia.Controls.Window> make, double width, double height, bool full, string what)
     {
         var w = make(); w.Width = width; w.Height = height;
         w.Show();
@@ -280,7 +283,7 @@ public partial class ScreenshotTests
         foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
         {
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"settings {tone} {size}");
-            var rows = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.Classes.Contains("persona")).ToList();
+            var rows = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.Classes.Contains("persona") && !r.Classes.Contains("player")).ToList();
             Assert.Equal(["Gentle", "Honest", "Savage"], rows.Select(Avalonia.Automation.AutomationProperties.GetName));
             Assert.Single(rows.Select(r => r.GroupName).Distinct());
             Assert.Equal(tone.ToString(), Avalonia.Automation.AutomationProperties.GetName(Assert.Single(rows, r => r.IsChecked == true)));
