@@ -20,7 +20,7 @@ sealed class FakeReplay
     ];
     const int BallId = 3;
 
-    readonly List<object> _frames = [], _stats = [];
+    readonly List<object> _frames = [], _stats = [], _goals = [];
     List<object> _new = [NewActor(0, 0), NewActor(1, 1), NewActor(BallId, 2)], _updated = [];
 
     static object NewActor(int id, int obj) =>
@@ -71,6 +71,13 @@ sealed class FakeReplay
     public FakeReplay Jump(int n) => Update(30 + n, "TAGame.CarComponent_TA:ReplicatedActive", new { Byte = 1 });
     public FakeReplay Touches(int n, int count) => Update(20 + n, "TAGame.PRI_TA:BallTouches", new { Int = count });
 
+    /// <summary>The frame that the next Frame() ends is the one where <paramref name="team"/> scores.</summary>
+    public FakeReplay Goal(int team)
+    {
+        _goals.Add(new { frame = _frames.Count, PlayerTeam = team });
+        return this;
+    }
+
     /// <summary>Ends the frame that the calls since the previous Frame() described.</summary>
     public FakeReplay Frame(double time, double delta = 0.1)
     {
@@ -81,7 +88,7 @@ sealed class FakeReplay
 
     public JsonElement Build() => JsonSerializer.SerializeToElement(new
     {
-        properties = new { TeamSize = 2, PlayerStats = _stats },
+        properties = new { TeamSize = 2, PlayerStats = _stats, Goals = _goals },
         objects = Objects,
         network_frames = new { frames = _frames },
     });

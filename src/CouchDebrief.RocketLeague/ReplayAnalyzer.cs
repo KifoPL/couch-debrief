@@ -37,6 +37,7 @@ public static class ReplayAnalyzer
     // The touch counter (PRI BallTouches) is missing from older replays and in most others arrives up to ~1 s
     // late, after WhiffSettle. So a touch is also read off the ball: its velocity jumps while the car is next to it.
     const double WhiffBallJump = 500;          // uu/s, velocity change between two ball updates that no bounce explains
+    const double WhiffBallJumpBounce = 800;    // uu/s, the same next to the floor, ceiling or a wall: a bounce with spin can change it ~500
     const double WhiffJumpBefore = 0.25;       // s, ball jumps from this long before the closest approach count...
     const double WhiffJumpAfter = 0.35;        // s, ...to this long after it
     const double WhiffJumpNear = 260;          // uu, the car must be this close to the ball around the jump
@@ -47,6 +48,10 @@ public static class ReplayAnalyzer
     const double WhiffIntentAfter = 0.2;       // s, a jump or flip up to this long after the closest approach still counts
     const double WhiffOpponentNear = 200;      // uu, an opponent this close at the closest approach makes it a challenge or bump
     const double WhiffDemoWindow = 0.6;        // s, no whiff when a demolition happened this close to the closest approach
+    // missed save: the ball flies at your own goal and you jump or flip at it. Then a pass a little wider counts and the
+    // approach angle does not matter (a shot crosses in front of you).
+    const double WhiffSaveBallSpeed = 1000;    // uu/s, ball speed toward your own goal at the start of the approach
+    const double WhiffSaveClose = 320;         // uu, closest approach for a missed save
     const double DribbleRel = 300;     // uu/s, car and ball moving together this closely = dribble, ignore
     // shot attempt: a touch in the attacking half that sends the ball at the goal mouth
     const double ShotEval = 0.15;      // s after the touch to read ball velocity
@@ -68,7 +73,7 @@ public static class ReplayAnalyzer
     sealed class Whiff
     {
         public double T0, DMin, TMin, Y, NearOpp = double.MaxValue;
-        public bool Approach, Facing;                               // at the start: moving at the ball, nose toward it
+        public bool Approach, Facing, AtGoal;                       // at the start: moving at the ball, nose toward it, ball heading at own goal
         public readonly List<(double T, double D)> Dist = [];       // car-ball distance per frame while watched
     }
     readonly record struct Player(string Name, int Team, Vec Pos, Vec Vel, double Boost, int Sgn, Vec Nose);
@@ -131,6 +136,7 @@ public static class ReplayAnalyzer
         var lastDodge = new Dictionary<string, double>();         // name -> time a flip last started
         var lastJump = new Dictionary<string, double>();          // name -> time a jump or double jump last started
         var demos = new List<double>();                           // times of demolitions
+        var demolished = new HashSet<int>();                      // cars already demolished (keyframes repeat the attribute)
         var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
         (double T, Vec Pos, Vec Vel)? prevBall = null;
 
@@ -140,7 +146,9 @@ public static class ReplayAnalyzer
         {
             bool Recent(Dictionary<string, double> last, double before) =>
                 last.TryGetValue(name, out var t) && t >= w.T0 - before && t <= w.TMin + WhiffIntentAfter;
-            if (!w.Approach || !(w.Facing || Recent(lastDodge, WhiffDodgeBefore) || Recent(lastJump, WhiffJumpPressBefore))) return false;
+            var jumped = Recent(lastDodge, WhiffDodgeBefore) || Recent(lastJump, WhiffJumpPressBefore);
+            if (w.AtGoal && jumped) { if (w.DMin >= WhiffSaveClose) return false; }
+            else if (w.DMin >= WhiffClose || !w.Approach || !(w.Facing || jumped)) return false;
             if (w.NearOpp <= WhiffOpponentNear || demos.Any(t => Math.Abs(t - w.TMin) < WhiffDemoWindow)) return false;
             foreach (var (from, to) in ballJumps)
             {
@@ -148,6 +156,15 @@ public static class ReplayAnalyzer
                 if (w.Dist.Any(x => x.T >= from - 0.04 && x.T <= to + 0.04 && x.D < WhiffJumpNear)) return false;
             }
             return true;
+        }
+
+        void EndApproach(string name, Whiff w)
+        {
+            if (!IsWhiff(w, name)) return;
+            var a = AccOf(name);
+            a.Whiffs++;
+            if (w.Y < -Third) a.WhiffDef++;
+            if (w.Y > Third) a.WhiffOff++;
         }
 
         Pri PriOf(int id) { if (!pri.TryGetValue(id, out var d)) pri[id] = d = new Pri(); return d; }
@@ -195,7 +212,8 @@ public static class ReplayAnalyzer
                             ball = st;
                             if (st.Item1 is Vec bp)
                             {
-                                if (prevBall is { } pb && BallJump(pb.Pos, pb.Vel, bp, st.Item2, now - pb.T) > WhiffBallJump)
+                                if (prevBall is { } pb && BallJump(pb.Pos, pb.Vel, bp, st.Item2, now - pb.T) is var (jump, bounce)
+                                    && jump > (bounce ? WhiffBallJumpBounce : WhiffBallJump))
                                     ballJumps.Add((pb.T, now));
                                 prevBall = (now, bp, st.Item2);
                             }
@@ -233,7 +251,9 @@ public static class ReplayAnalyzer
                         }
                         d.Touches = touches;
                         break;
-                    case var o when o.Contains("Demolish"): demos.Add(now); break;
+                    case var o when o.StartsWith("TAGame.Car_TA:ReplicatedDemolish"):
+                        if (demolished.Add(id)) demos.Add(now);
+                        break;
                 }
             }
 
@@ -249,6 +269,8 @@ public static class ReplayAnalyzer
             if (goalFrames.TryGetValue(fi, out var scoringTeam))
             {
                 live = false;
+                // an approach still open when the goal goes in (a missed save) is judged now
+                foreach (var (wn, w) in whiffState) EndApproach(wn, w);
                 whiffState.Clear(); shotPending.Clear();
                 if (scoringTeam is 0 or 1) teamScore[scoringTeam.Value]++;
                 var snap = new OrderedDictionary<string, (int? Team, Vec Pos, double Boost)>();
@@ -368,6 +390,7 @@ public static class ReplayAnalyzer
                         {
                             T0 = now, DMin = dball, TMin = now, Y = pos.Y, NearOpp = NearestOpponent(),
                             Approach = approach >= WhiffApproachCos, Facing = facing >= WhiffFacingCos,
+                            AtGoal = bvel.MirrorY(sgn).Y < -WhiffSaveBallSpeed,
                         };
                         ws.Dist.Add((now, dball));
                     }
@@ -383,12 +406,7 @@ public static class ReplayAnalyzer
                     else if (now - ws.TMin > WhiffSettle)
                     {
                         whiffState.Remove(nm); whiffCool[nm] = now + 1.5;
-                        if (ws.DMin < WhiffClose && IsWhiff(ws, nm))
-                        {
-                            a.Whiffs++;
-                            if (ws.Y < -Third) a.WhiffDef++;
-                            if (ws.Y > Third) a.WhiffOff++;
-                        }
+                        EndApproach(nm, ws);
                     }
                 }
 
@@ -480,16 +498,14 @@ public static class ReplayAnalyzer
 
     /// <summary>
     /// How much the ball's velocity changed between two updates beyond gravity. Near the floor, ceiling or a wall the
-    /// component normal to that surface is left out, since a bounce flips it.
+    /// component normal to that surface is left out, since a bounce flips it; Bounce says that happened.
     /// </summary>
-    static double BallJump(Vec p0, Vec v0, Vec p1, Vec v1, double dt)
+    static (double Jump, bool Bounce) BallJump(Vec p0, Vec v0, Vec p1, Vec v1, double dt)
     {
         var d = v1 - v0 - new Vec(0, 0, -650 * dt);
         bool Any(Func<Vec, bool> near) => near(p0) || near(p1);
-        return new Vec(
-            Any(p => Math.Abs(p.X) > 3800) ? 0 : d.X,
-            Any(p => Math.Abs(p.Y) > 4800) ? 0 : d.Y,
-            Any(p => p.Z < 160 || p.Z > 1850) ? 0 : d.Z).Length;
+        bool nx = Any(p => Math.Abs(p.X) > 3800), ny = Any(p => Math.Abs(p.Y) > 4800), nz = Any(p => p.Z < 160 || p.Z > 1850);
+        return (new Vec(nx ? 0 : d.X, ny ? 0 : d.Y, nz ? 0 : d.Z).Length, nx || ny || nz);
     }
 
     static int Actor(JsonElement attr) => attr.GetProperty("ActiveActor").GetProperty("actor").GetInt32();
