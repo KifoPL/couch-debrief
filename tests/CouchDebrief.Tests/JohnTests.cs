@@ -146,15 +146,27 @@ public class JohnTests
     }
 
     [Fact]
-    public void Notes_then_a_roast_goes_out_of_the_notes_and_into_the_roast()
+    public void A_new_reaction_cuts_straight_into_its_in_and_only_idle_gets_the_out()
     {
-        var d = new JohnDirector("notes", false);
+        var d = new JohnDirector("watching", false);
         Run(d, 3000);
-        d.Target = "roast-savage";
+        d.Target = "notes"; // a replay landed mid-game
         d.Advance(Dt);
-        Assert.Equal((JohnDirector.Act.Out, "notes"), (d.Now, d.Clip.Name)); // the pad goes away first
-        Run(d, 1700);
+        Assert.Equal((JohnDirector.Act.In, "notes"), (d.Now, d.Clip.Name)); // no watching out first: the pad comes up at once
+        Assert.True(d.T < 20);
+        Assert.True(JohnClips.Get("notes").Eval(900)["pad"][3] > 1); // the pad is up 0.9 s in
+
+        Run(d, 3000);
+        d.Target = "roast-savage"; // the take is in
+        d.Advance(Dt);
         Assert.Equal((JohnDirector.Act.In, "roast-savage"), (d.Now, d.Clip.Name));
+
+        d.Target = null; // back to idle: now the out plays
+        Run(d, 500);
+        Assert.Equal((JohnDirector.Act.Out, "roast-savage"), (d.Now, d.Clip.Name));
+        d.Target = "notes"; // a reaction during the out cuts in too
+        d.Advance(Dt);
+        Assert.Equal((JohnDirector.Act.In, "notes"), (d.Now, d.Clip.Name));
     }
 
     [Fact]
