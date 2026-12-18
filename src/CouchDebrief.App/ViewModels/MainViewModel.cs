@@ -13,6 +13,30 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [ObservableProperty] public partial string Title { get; set; } = title;
     [ObservableProperty] public partial string Details { get; set; } = "Reading the replay…";
     [ObservableProperty] public partial bool IsWin { get; set; }
+
+    /// <summary>When the replay was saved; the take holds John's bubble for a while after this.</summary>
+    public DateTime Saved { get; init; }
+    public RocketLeagueMetrics? Game { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTake))]
+    public partial TakeState TakeState { get; set; }
+    /// <summary>The coach's one or two lines on this game.</summary>
+    [ObservableProperty] public partial string Take { get; set; } = "";
+    /// <summary>The pending or error line under John's bubble.</summary>
+    [ObservableProperty] public partial string TakeNote { get; set; } = "";
+    public bool HasTake => TakeState == TakeState.Ready;
+    /// <summary>Bumped on every ask, so a rate-limit countdown stops once something else asked again.</summary>
+    internal int Asks;
+}
+
+public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, Failed }
+
+/// <summary>Why the coach could not answer: a bad key, rate limited (with the server's wait, if it gave one), or failed.</summary>
+public sealed class CoachTakeException(TakeState kind, TimeSpan? retryAfter = null) : Exception(kind.ToString())
+{
+    public TakeState Kind { get; } = kind;
+    public TimeSpan? RetryAfter { get; } = retryAfter;
 }
 
 /// <summary>A wins-vs-losses pair; the bar widths share one scale per row, so the gap is what you see.</summary>
@@ -43,10 +67,25 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>Turns a saved replay into metrics; null when the player could not be found in it.</summary>
     public Func<string, CancellationToken, Task<RocketLeagueMetrics?>>? Analyze { get; init; }
 
+    /// <summary>Asks the coach for his take on one game; throws <see cref="CoachTakeException"/> when the endpoint says no.</summary>
+    public Func<RocketLeagueMetrics, CancellationToken, Task<string>>? AskCoach { get; init; }
+    public TimeSpan TakeTimeout { get; init; } = TimeSpan.FromSeconds(20);
+    /// <summary>The rate-limit countdown's one-second tick.</summary>
+    public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
+    /// <summary>How long a take holds John's bubble before his usual line comes back.</summary>
+    public static readonly TimeSpan TakeHold = TimeSpan.FromMinutes(45);
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachName), nameof(Status), nameof(NeedsKey), nameof(EmptyHint), nameof(KeyHint))]
     [NotifyPropertyChangedFor(nameof(Coach))]
     public partial Settings Settings { get; set; } = settings;
+
+    partial void OnSettingsChanged(Settings value)
+    {
+        NotifyHero();
+        // A key was just added or fixed in Settings: the newest game gets its take now.
+        if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint))]
@@ -92,7 +131,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>John on the couch, wearing the face that goes with his line.</summary>
     public string MoodArt => $"/Assets/john/couch-{Mood.ToString().ToLowerInvariant()}.svg";
     /// <summary>Only open eyes blink; asleep, proud and shocked faces hold still.</summary>
-    public bool CanBlink => Mood is CoachMood.Smug or CoachMood.Watching or CoachMood.Unimpressed;
+    public bool CanBlink => HeroTakes ? !Latest!.IsWin : Mood is CoachMood.Smug or CoachMood.Watching or CoachMood.Unimpressed;
     [ObservableProperty] public partial string? NextGame { get; private set; }
 
     [ObservableProperty]
@@ -187,6 +226,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         HasMateLeft = stats.Losses > 0;
         MateLeftCount = $"{stats.LossesMateLeft} of {stats.Losses}";
         MateLeftDots = [.. Enumerable.Range(0, stats.Losses).Select(i => new LeftDot(i < stats.LossesMateLeft))];
+        NotifyHero(); // also where a take's 45 minutes run out: the app refreshes every minute
     }
 
     static Change Points(double d) => Math.Abs(d) < 0.5
@@ -211,17 +251,127 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [RelayCommand]
     void ShowSettings() => OpenSettings?.Invoke();
 
+    // ---- The coach's take on the newest game: it speaks from John's bubble ----
+
+    [ObservableProperty] public partial ReplayEntry? Latest { get; private set; }
+
+    partial void OnLatestChanged(ReplayEntry? oldValue, ReplayEntry? newValue)
+    {
+        if (oldValue is not null) oldValue.PropertyChanged -= LatestChanged;
+        if (newValue is not null) newValue.PropertyChanged += LatestChanged;
+        NotifyHero();
+    }
+
+    void LatestChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => NotifyHero();
+
+    void NotifyHero()
+    {
+        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+                     nameof(HeroAction), nameof(HeroHasAction)])
+            OnPropertyChanged(n);
+    }
+
+    /// <summary>John says his take on the newest game, for 45 minutes after it was saved.</summary>
+    public bool HeroTakes => Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
+    public string HeroLine => HeroTakes ? Latest!.Take : Coach;
+    /// <summary>With a take his face follows the result, not the model: proud after a win, unimpressed after a loss.</summary>
+    public string HeroArt => HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
+    public string HeroNote => Latest is { } l
+        ? l.TakeState switch
+        {
+            TakeState.Ready when HeroTakes => $"On your {l.Time} {(l.IsWin ? "win" : "loss")}, {l.Game?.Score.Replace('-', '–')}.",
+            TakeState.None or TakeState.Ready => Status,
+            _ => l.TakeNote,
+        }
+        : Status;
+    public bool HeroPending => Latest is { TakeState: TakeState.Pending };
+    public string HeroAction => Latest?.TakeState switch
+    {
+        TakeState.NoKey => "Add an AI key",
+        TakeState.BadKey => "Check it in Settings",
+        TakeState.Timeout or TakeState.Failed => "Try again",
+        TakeState.RateLimited => "Try now",
+        _ => "",
+    };
+    public bool HeroHasAction => HeroAction.Length > 0;
+
+    [RelayCommand]
+    void RunHeroAction()
+    {
+        if (Latest is not { } l) return;
+        if (l.TakeState is TakeState.NoKey or TakeState.BadKey) ShowSettings();
+        else _ = AskTake(l);
+    }
+
+    /// <summary>Asks the coach about this one game and tracks the answer on the entry. Never throws but for cancellation.</summary>
+    public async Task AskTake(ReplayEntry entry, CancellationToken ct = default, bool autoRetry = true)
+    {
+        if (entry.Game is not { } game) return;
+        var ask = ++entry.Asks;
+        if (NeedsKey)
+        {
+            // Only the newest game asks for a key; older ones stay quiet.
+            foreach (var r in Replays.Where(r => r != entry && r.TakeState == TakeState.NoKey)) SetTake(r, TakeState.None);
+            SetTake(entry, TakeState.NoKey);
+            return;
+        }
+        if (AskCoach is null) return;
+        SetTake(entry, TakeState.Pending);
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TakeTimeout);
+            var take = await AskCoach(game, timeout.Token);
+            if (ask != entry.Asks) return;
+            entry.Take = take;
+            SetTake(entry, TakeState.Ready);
+        }
+        catch (CoachTakeException e) when (e.Kind == TakeState.RateLimited && autoRetry)
+        {
+            if (ask != entry.Asks) return;
+            for (var left = (int)Math.Ceiling((e.RetryAfter ?? TimeSpan.FromSeconds(20)).TotalSeconds); left > 0; left--)
+            {
+                SetTake(entry, TakeState.RateLimited, left);
+                await Wait(TimeSpan.FromSeconds(1), ct);
+                if (ask != entry.Asks) return; // "Try now" already asked again
+            }
+            await AskTake(entry, ct, autoRetry: false); // retries once by itself; after that it waits for "Try now"
+        }
+        catch (CoachTakeException e) when (ask == entry.Asks) { SetTake(entry, e.Kind); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested && ask == entry.Asks) { SetTake(entry, TakeState.Timeout); }
+        catch (Exception e) when (e is not OperationCanceledException && ask == entry.Asks) { SetTake(entry, TakeState.Failed); }
+    }
+
+    /// <summary>Sets a take state with its line, in the coach's name. <paramref name="retryIn"/> is the rate-limit countdown.</summary>
+    public void SetTake(ReplayEntry e, TakeState state, int? retryIn = null)
+    {
+        var john = Settings.CoachFirst;
+        e.TakeNote = state switch
+        {
+            TakeState.NoKey => $"Add an AI key and {john} has a take on every game.",
+            TakeState.Pending => $"{john} is watching the replay…",
+            TakeState.BadKey => "The AI endpoint turned your key down.",
+            TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
+            TakeState.RateLimited => retryIn is { } n ? $"The AI says too many requests. Trying again in {n} s." : "The AI says too many requests.",
+            TakeState.Failed => "Couldn't reach the AI.",
+            _ => "",
+        };
+        e.TakeState = state;
+    }
+
     public Task OnReplaySaved(string path, CancellationToken ct = default)
     {
-        var entry = new ReplayEntry(DateTime.Now.ToString("HH:mm"), "New replay");
+        var now = Clock();
+        var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now };
         Replays.Insert(0, entry);
+        Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
         OnPropertyChanged(nameof(Status));
+        NotifyHero();
         return Analyze is null ? Task.CompletedTask : Fill(entry, path, Analyze, ct);
     }
 
-    // TODO(next): hand the metrics to the coach and show his take under the stats.
     async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct)
     {
         try
@@ -231,9 +381,11 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             entry.Title = GameNotes.Headline(game);
             entry.Details = GameNotes.Details(game);
             entry.IsWin = game.Result == "W";
-            History.Add(game, File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.UtcNow);
+            entry.Game = game;
+            History.Add(game, File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime());
             await Task.Run(History.Save, ct);
             Refresh();
+            await AskTake(entry, ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {

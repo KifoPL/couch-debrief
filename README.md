@@ -5,7 +5,7 @@ Your AI coach, roasting your replays from the couch.
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach, **John Debrief** (rename him to whatever you like, the surname stays).
 
-Status: early bootstrap. The watcher and tray work; replay analysis and the AI coach are next.
+Status: early. The watcher, tray, replay analysis and dashboard work; with an AI key, John has a take on each game you save.
 
 ## How it works
 
@@ -70,4 +70,5 @@ MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it).
 Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 
 ![Dashboard](docs/screenshots/dashboard.png)
+![John's take on the last game](docs/screenshots/coach-take.png)
 ![Settings](docs/screenshots/settings.png)

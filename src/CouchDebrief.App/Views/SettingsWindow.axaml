@@ -23,7 +23,7 @@
 
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="Your coach" />
-                    <TextBox Text="{Binding CoachFirstName}" Watermark="John" MaxLength="24" />
+                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="John" MaxLength="24" />
                     <TextBlock Classes="muted" TextWrapping="Wrap"
                                Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
                 </StackPanel>
@@ -46,13 +46,13 @@
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="AI coach" />
                     <TextBlock Text="Endpoint" />
-                    <TextBox Text="{Binding AiBaseUrl}" Watermark="https://openrouter.ai/api/v1" />
+                    <TextBox Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" />
                     <TextBlock Text="Model" Margin="0,8,0,0" />
-                    <TextBox Text="{Binding AiModel}" Watermark="anthropic/claude-sonnet-5.5" />
+                    <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" />
                     <TextBlock Text="API key" Margin="0,8,0,0" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                         <TextBox Text="{Binding NewApiKey}" PasswordChar="•"
-                                 Watermark="Paste your key" />
+                                 PlaceholderText="Paste your key" />
                         <Button Grid.Column="1" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
                     </Grid>
                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" />

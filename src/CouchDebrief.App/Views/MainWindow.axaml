@@ -8,25 +8,69 @@
         Width="960" Height="680" MinWidth="720" MinHeight="520"
         Title="Couch Debrief">
 
-    <ScrollViewer>
+    <Window.Styles>
+        <!-- The take settles into John's bubble: fade + rise 8 px, 200 ms. -->
+        <Style Selector="ScrollViewer.motion TextBlock.bubble.take">
+            <Style.Animations>
+                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="8" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <!-- An error line fades in over 240 ms, no shake. -->
+        <Style Selector="ScrollViewer.motion TextBlock.note.error">
+            <Style.Animations>
+                <Animation Duration="0:0:0.24" Easing="CubicEaseOut" FillMode="Forward">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+        <!-- The pending bar only shows after 180 ms, so a fast answer doesn't flicker. -->
+        <Style Selector="ScrollViewer.motion ProgressBar.pending">
+            <Style.Animations>
+                <Animation Duration="0:0:0.38" FillMode="Forward">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="47%"><Setter Property="Opacity" Value="0" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </Window.Styles>
+
+    <ScrollViewer Name="Scroll">
         <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
 
             <!-- Hero: John on the couch says his line. His face follows the line; the window title already says the name. -->
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
                 <Panel Width="168" Height="126" VerticalAlignment="Top">
-                    <svg:Svg Name="JohnArt" Path="{Binding MoodArt}" Stretch="Uniform" />
+                    <svg:Svg Name="JohnArt" Path="{Binding HeroArt}" Stretch="Uniform" />
                     <svg:Svg Name="JohnBlink" Path="/Assets/john/couch-blink.svg" Stretch="Uniform" IsVisible="False" />
                 </Panel>
 
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding Coach, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                    <!-- His usual line, or for 45 minutes after a saved game his take on it. -->
+                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HeroLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                         <!-- The tail points back at John. -->
                         <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
                         <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
-                            <TextBlock Classes="display" FontSize="22" LineHeight="28" TextWrapping="Wrap" Text="{Binding Coach}" />
+                            <TextBlock Classes="display bubble" Classes.take="{Binding HeroTakes}" FontSize="22" LineHeight="28"
+                                       TextWrapping="Wrap" Text="{Binding HeroLine}">
+                                <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                            </TextBlock>
                         </Border>
                     </Grid>
-                    <TextBlock Classes="muted" FontSize="13" Margin="16,0,0,0" TextWrapping="Wrap" Text="{Binding Status}" />
+                    <!-- Which game the take is about, or the pending/error line with its one action. -->
+                    <StackPanel Margin="16,0,0,0" Spacing="6">
+                        <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" TextWrapping="Wrap"
+                                   Text="{Binding HeroNote}" />
+                        <ProgressBar Classes="pending" IsIndeterminate="True" Background="{StaticResource SeamBrush}"
+                                     Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
+                                     HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
+                        <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding HeroHasAction}"
+                                Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <Button Grid.Column="2" Classes="quiet" VerticalAlignment="Top" Content="Settings"
@@ -261,12 +305,15 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReplayEntry">
                             <Border Classes="cushion" Padding="16,12">
-                                <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto">
+                                <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto">
                                     <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
                                     <TextBlock Grid.Column="1" FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Title}"
                                                Classes.win="{Binding IsWin}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
                                                Text="{Binding Details}" TextWrapping="Wrap" />
+                                    <!-- The take stays with its game as a quiet line; the newest one is up in John's bubble. -->
+                                    <TextBlock Grid.Column="1" Grid.Row="2" Classes="muted" Margin="0,6,0,0" TextWrapping="Wrap"
+                                               IsVisible="{Binding HasTake}" Text="{Binding Take, StringFormat='“{0}”'}" />
                                 </Grid>
                             </Border>
                         </DataTemplate>
