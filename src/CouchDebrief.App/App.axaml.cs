@@ -256,7 +256,7 @@ public partial class App : Application
         if (_vm is null) return;
         if (_settingsWindow is { } open) { open.Activate(); return; }
         // Settings from before PlayerName: take the name from a game already read for this player.
-        if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.Games().MaxBy(g => g.Date)?.Me is { } name)
+        if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.AllGames().MaxBy(g => g.Date)?.Me is { } name)
         {
             _vm.Settings = _vm.Settings with { PlayerName = name };
             _vm.Settings.Save();
