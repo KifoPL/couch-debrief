@@ -67,9 +67,13 @@ public class PlayerPickerScreenshotTests
             Shoot(vm, "notme-02-picker-open");
             vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
             Shoot(vm, "notme-03-picked");
-            vm = new SettingsViewModel(Base with { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true });
-            vm.SetPlayers(Wrong, null);
+            var picked = Base with { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true, DetectedPlayerId = Nightowl };
+            vm = new SettingsViewModel(picked);
+            vm.SetPlayers(Wrong, picked.Detected);
             Shoot(vm, "notme-04-reopened");
+            vm.NotMeCommand.Execute(null);
+            Assert.Equal("nightowl_rl", vm.Players.Single(p => p.IsDetected).Name);
+            Shoot(vm, "notme-05-reopened-list");
 
             // unsure: a fixed duo; the list opens by itself.
             vm = new SettingsViewModel(Base);

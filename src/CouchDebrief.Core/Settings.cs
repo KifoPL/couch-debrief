@@ -15,6 +15,10 @@ public sealed record Settings
     public string? PlayerName { get; init; }
     /// <summary>True once the player picked themselves under "That's not me"; detection never overrides that.</summary>
     public bool PlayerPicked { get; init; }
+    /// <summary>Who detection found, kept apart from a pick so Settings can still tag them "Found automatically".</summary>
+    public string? DetectedPlayerId { get; init; }
+    /// <summary>The detected player: the saved one, or the coached one when nobody picked by hand.</summary>
+    [JsonIgnore] public string? Detected => DetectedPlayerId ?? (PlayerPicked ? null : PlayerId);
 
     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
     public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";

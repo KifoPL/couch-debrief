@@ -91,7 +91,7 @@ public partial class App : Application
             {
                 if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
                 _vm.History.SetPlayer(found);
-                _vm.Settings = _vm.Settings with { PlayerId = found };
+                _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
                 _vm.Settings.Save();
                 _ = LoadPlayersAsync(); // an open Settings window shows who was found
                 return found;
@@ -150,7 +150,7 @@ public partial class App : Application
                     {
                         if (found is not null && _vm.Settings.PlayerId is null) // a pick made meanwhile wins
                         {
-                            _vm.Settings = _vm.Settings with { PlayerId = found };
+                            _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
                             _vm.Settings.Save();
                         }
                         _ = LoadPlayersAsync();
@@ -235,7 +235,7 @@ public partial class App : Application
                 _vm.Settings = s = s with { PlayerName = me.Name };
                 s.Save();
             }
-            if (_settingsVm == vm) vm.SetPlayers(found, s.PlayerPicked ? null : s.PlayerId, stillLooking: s.PlayerId is null && _detecting);
+            if (_settingsVm == vm) vm.SetPlayers(found, s.Detected, stillLooking: s.PlayerId is null && _detecting);
         }
         catch (OperationCanceledException) { }
     }
