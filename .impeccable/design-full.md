@@ -8,7 +8,7 @@ A player at a gaming PC in a dim room, game fullscreen on the main monitor, Couc
 
 ## Character: John Debrief
 
-A whole gamepad seen from the front. The two thumbsticks are his eyes, a floating ink mouth sits below them, the shoulder buttons are his brows, the cable is his tail (and the floor line in banners). No limbs. Source art: `src/CouchDebrief.App/Assets/john/` (hand-authored SVG, plain shapes only, no filters, masks or clip paths so Svg.Skia renders it). Expression data for animation: `docs/john-expressions.md` (smug default, unimpressed, watching, blink, proud, asleep, shocked; node counts constant so poses morph by lerping numbers).
+A whole gamepad seen from the front. The two thumbsticks are his eyes, a floating ink mouth sits below them, the shoulder buttons are his brows, the cable is his tail (and the floor line in banners). No limbs. Source art: `src/CouchDebrief.App/Assets/john/` (hand-authored SVG, plain shapes only, no filters, masks or clip paths so Svg.Skia renders it; the one exception is the tone portraits' rounded-tile `clipPath`, a single rect clip on the whole tile). Expression data for animation: `docs/john-expressions.md` (smug default, unimpressed, watching, blink, proud, asleep, shocked; node counts constant so poses morph by lerping numbers).
 
 - The coach's first name is user-chosen; the art does not change with it.
 - 16 and 32 px icons are hand-pixelled; never rasterise the 256 art down to them.
@@ -57,6 +57,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Focus: 2 px Paper ring on every custom control.
 - Speech bubble: Cushion fill, no border, radius 18, a 14 px tail pointing at John, Fredoka 22.
 - Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix.
+- Tone rows (Settings, under "Your coach"): one radio group of three Cushion rows, radius 14, Seam border; 64 px tone portrait, Fredoka 17 name, 13 px muted attitude, a 16 px dot on the right. Picked: Shell border and filled Shell dot, switched at once; hover: muted border.
 - Fluent2 theme with the accent palette set to Shell (dark) / Shell shade (light).
 
 ## Layout

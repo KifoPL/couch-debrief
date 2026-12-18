@@ -121,3 +121,42 @@ cap = (dx, dy, scale). upper/lower = (yl, yr, sag). brow = (dx, dy, rotation deg
 ## Icons
 
 `john-icon-256.svg` is the vector art. `john-icon-32.svg` and `john-icon-16.svg` are hand-placed 1px rect grids (a few 50%-opacity corner pixels); render them at exactly 32 and 16 px, never scaled. The shell colour holds on both light and dark taskbars, so there are no `-dark` variants.
+
+## Coach tone tints
+
+The coach tone (Settings) recolours John wherever he appears in the app windows: dashboard John in every mood, the blink frame and the Settings header engineer. `JohnTint` swaps the two shell hexes in the SVG markup before it renders, so every element that uses them (shell, lids, lowlids, brows, rims, d-pad, cable, mouth shadow) follows. Every other colour stays. The tone portraits below keep their own drawn colours; the tray and window icons are not tinted.
+
+| tone | shell `#FF5B3A` becomes | shade `#D43D22` becomes | effect |
+|---|---|---|---|
+| Gentle | `#FF8468` | `#E25C48` | lighter, a touch pinker |
+| Honest | `#FF5B3A` | `#D43D22` | unchanged (the drawn look) |
+| Savage | `#EE3D2A` | `#BC2618` | redder, darker |
+
+## Coach tone portraits
+
+`john-tone-gentle.svg`, `john-tone-honest.svg`, `john-tone-savage.svg`: bust portraits for the three tone rows in Settings (64 px), no couch. Same 512 viewBox, everything clipped to a rounded tile (`<tone>-clip`, rx 116) filled by `<tone>-bg`; `<tone>-john` is the `john.svg` geometry with `translate(256,256) scale(1.25) translate(-256,-243)`. Ids follow the parts above, prefixed with the tone.
+
+| tone | face | extra parts |
+|---|---|---|
+| Gentle (adoring) | eyes closed in happy arcs, soft smile; shell `#FF8468` / `#E25C48` on a `#FFD6DE` tile | `gentle-blush-left/right` (`#FFB3C6`), `gentle-hearts` > `gentle-heart-1/2/3` (`#E3122F`, cream outline) |
+| Honest (scrutinising) | right cap enlarged behind a gold monocle, left brow raised, flat mouth; `#2E9CA3` tile | `honest-monocle` > `-cord`, `-glass`, `-glint`, `-frame`, `-frame-detail`, `-loop` |
+| Savage (furious) | slanted angry lids and brows, snarl; hotter shell `#EA2A1F` / `#A31612` on a `#4A0F1B` tile | `savage-censor` > `-shadow`, `-bar`, `-symbols` (stroked `# $ % !`), `savage-anger` |
+
+| tone | eye | cap | upper lid | lower lid | lidline width | brow |
+|---|---|---|---|---|---|---|
+| gentle | both | (0, 4, 1) | (10, 10, -34) | (10, 10, -34) | 13 | (0, -8, +5 left / -5 right) |
+| honest | left | (10, 0, 1) | (-46, -40, 0) | (60, 60, 0) | 7 | (0, -16, 8) |
+| honest | right | (-4, 3, 1.16) | (-26, -34, 0) | (47, 47, -6) | 9 | (0, 6, -3) |
+| savage | left | (8, 8, 0.82) | (-40, 4, 0) | (44, 44, -6) | 12 | (0, -4, 14) |
+| savage | right | (-8, 8, 0.82) | (4, -40, 0) | (44, 44, -6) | 12 | (0, -4, -14) |
+
+The Savage portrait is hotter than the Savage tint on purpose: the portrait is the caricature, the tint is the everyday version.
+
+## Settings header: engineer John
+
+`john-settings-engineer.svg` replaces `john.svg` in the Settings header (72 x 72), because Settings is the tinkering screen. Same frame as `john.svg`, ids prefixed `engineer-`, tinted by the tone being picked. Content mood: caps (0, 3, 1), upper lids (-32, -32, -4), lower lids open, brows at rest, small smile.
+
+| extra part | ids | where |
+|---|---|---|
+| hard hat | `engineer-helmet` > `-dome`, `-ridge`, `-shine`, `-brim` | after `mouth`, origin (256, 96); `#FFC531` with `#E59F12` ridge and brim |
+| wrench | `engineer-wrench` > `-handle`, `-handle-shade`, `-hole`, `-head` | last, origin = handle foot (86, 444), rotated -10; steel `#B4BACE`, shade `#7F86A3` |

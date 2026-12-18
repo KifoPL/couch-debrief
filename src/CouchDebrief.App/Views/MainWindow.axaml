@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CouchDebrief.App.ViewModels"
         xmlns:svg="using:Avalonia.Svg.Skia"
+        xmlns:app="using:CouchDebrief.App"
         x:Class="CouchDebrief.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/couch-debrief.ico"
@@ -45,8 +46,23 @@
             <!-- Hero: John on the couch says his line. His face follows the line; the window title already says the name. -->
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
                 <Panel Width="168" Height="126" VerticalAlignment="Top">
-                    <svg:Svg Name="JohnArt" Path="{Binding HeroArt}" Stretch="Uniform" />
-                    <svg:Svg Name="JohnBlink" Path="/Assets/john/couch-blink.svg" Stretch="Uniform" IsVisible="False" />
+                    <!-- His colours follow the coach tone (JohnTint), live when the tone is saved. -->
+                    <svg:Svg Name="JohnArt" Stretch="Uniform">
+                        <svg:Svg.Source>
+                            <MultiBinding Converter="{x:Static app:JohnTint.Converter}">
+                                <Binding Path="HeroArt" />
+                                <Binding Path="Settings.CoachTone" />
+                            </MultiBinding>
+                        </svg:Svg.Source>
+                    </svg:Svg>
+                    <svg:Svg Name="JohnBlink" Stretch="Uniform" IsVisible="False">
+                        <svg:Svg.Source>
+                            <MultiBinding Converter="{x:Static app:JohnTint.Converter}">
+                                <Binding Source="/Assets/john/couch-blink.svg" />
+                                <Binding Path="Settings.CoachTone" />
+                            </MultiBinding>
+                        </svg:Svg.Source>
+                    </svg:Svg>
                 </Panel>
 
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
