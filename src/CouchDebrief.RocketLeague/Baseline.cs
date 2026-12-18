@@ -80,9 +80,10 @@ public static class Baseline
             new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent))]);
     }
 
+    /// <summary>Numbers in English sentences: "2.4" on every machine, as CoachLine writes them.</summary>
     public static string Format(StatVsUsual s, double v) => s.Percent
-        ? v.ToString("0", CultureInfo.CurrentCulture) + "%"
-        : Math.Abs(v - Math.Round(v)) < 0.05 ? Math.Round(v).ToString("0", CultureInfo.CurrentCulture) : v.ToString("0.0", CultureInfo.CurrentCulture);
+        ? v.ToString("0", CultureInfo.InvariantCulture) + "%"
+        : Math.Abs(v - Math.Round(v)) < 0.05 ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
     /// <summary>The one-line verdict for a game: which stat stood out against your usual win or loss, with both numbers.</summary>
     public static string Verdict(GameVsUsual vs)
