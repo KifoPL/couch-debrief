@@ -18,6 +18,22 @@ public sealed record ReplaySummary(int Games, int Wins, int Losses, IReadOnlyLis
 /// <summary>Several replays at once: which ones count, and their averages. Port of main() in rl_analyze.py.</summary>
 public static class ReplaySet
 {
+    /// <summary>Stats that need a teammate. They are 0 in 1v1, which reads as "perfect", so 1v1 never shows or sends them.</summary>
+    public static readonly IReadOnlySet<string> TeammateKeys = new HashSet<string>
+    {
+        "double_commits", "dc_strict", "dcs_def", "dcs_behind", "dc_def", "dc_mid", "dc_off", "dc_ahead", "dc_tied", "dc_behind",
+        "dc_kickoff", "pct_last_man", "avg_mate_dist", "pct_both_ahead",
+    };
+
+    /// <summary>"1v1", "2v2", "3v3"; a replay without a team size counts as 2v2, as before.</summary>
+    public static string ModeName(int? teamSize) => $"{teamSize ?? 2}v{teamSize ?? 2}";
+
+    public static bool HasTeammates(int? teamSize) => teamSize != 1;
+
+    /// <summary>The modes in these games, most played first (ties: 2v2, 3v3, 1v1).</summary>
+    public static IReadOnlyList<int> Modes(IEnumerable<RocketLeagueMetrics> games) =>
+        [.. games.GroupBy(g => g.TeamSize ?? 2).OrderByDescending(m => m.Count()).ThenBy(m => m.Key switch { 2 => 0, 3 => 1, _ => 2 }).Select(m => m.Key)];
+
     public static readonly IReadOnlyList<(string Key, string Label)> Keys =
     [
         ("avg_boost", "avg boost"), ("pct_zero_boost", "% on 0 boost"), ("boost_per_min", "boost collected/min"),
@@ -58,7 +74,7 @@ public static class ReplaySet
     /// <paramref name="since"/> (a date prefix like "2026-12-14") and <paramref name="last"/> (newest N).
     /// </summary>
     public static IReadOnlyList<RocketLeagueMetrics> Select(IEnumerable<(RocketLeagueMetrics Game, DateTime Written)> games,
-        bool allModes = false, string? since = null, int? last = null)
+        bool allModes = false, string? since = null, int? last = null, int? mode = null)
     {
         // The same match saved twice (e.g. again later from match history) has a different file name:
         // keep the copy written first. See SameMatch for what counts as the same match.
@@ -69,7 +85,7 @@ public static class ReplaySet
 
         var kept = unique.OrderBy(g => g.Date, StringComparer.Ordinal)
             .Where(g => g.Players.ContainsKey(g.Me))            // no tracked frames for me
-            .Where(g => allModes || g.TeamSize == 2)
+            .Where(g => mode is { } m ? g.TeamSize == m : allModes || g.TeamSize == 2)
             .Where(g => since is null || string.CompareOrdinal(g.Date, since) >= 0)
             .ToList();
         return last > 0 && last < kept.Count ? kept.GetRange(kept.Count - last.Value, last.Value) : kept;
@@ -96,6 +112,10 @@ public static class ReplaySet
         return gap <= Slack || (gap - utcShift).Duration() <= Slack;
     }
 
+    /// <summary>A stat's label in that mode: with two teammates "both ahead" is the whole team.</summary>
+    public static string Label(string key, string label, int? teamSize) =>
+        key == "pct_both_ahead" && teamSize == 3 ? "% whole team ahead" : label;
+
     public static ReplaySummary Summarize(IReadOnlyList<RocketLeagueMetrics> games)
     {
         var wins = games.Where(g => g.Result == "W").ToList();
@@ -114,10 +134,12 @@ public static class ReplaySet
             return new((int)rows.Sum(r => r["shot_attempts"]), (int)rows.Sum(r => r["shots"]), (int)rows.Sum(r => r["goals"]));
         }
 
+        var size = games.Count > 0 ? games[0].TeamSize : 2; // one mode's games (see Select's mode)
         var lobby = games.SelectMany(g => g.Players.Where(p => p.Key != g.Me).Select(p => p.Value)).ToList();
         var conceded = games.SelectMany(g => g.Conceded).ToList();
         return new(games.Count, wins.Count, losses.Count,
-            [.. Keys.Select(k => new MetricAverage(k.Key, k.Label, Mean(Mine(games), k.Key), Mean(Mine(wins), k.Key), Mean(Mine(losses), k.Key), Mean(lobby, k.Key)))],
+            [.. Keys.Where(k => HasTeammates(size) || !TeammateKeys.Contains(k.Key)).Select(k => new MetricAverage(k.Key, Label(k.Key, k.Label, size),
+                Mean(Mine(games), k.Key), Mean(Mine(wins), k.Key), Mean(Mine(losses), k.Key), Mean(lobby, k.Key)))],
             Shots(games), Shots(wins), Shots(losses),
             conceded.Count == 0 ? null : new(conceded.Count, conceded.Count(c => c.LastBack), conceded.Count(c => c.MyY > 0),
                 conceded.Count(c => c.MyBoost < 20), conceded.Average(c => (double)c.DistOwnGoal)));

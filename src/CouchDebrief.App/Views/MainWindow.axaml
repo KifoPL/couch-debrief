@@ -186,10 +186,26 @@
                         <TextBlock Classes="label" Text="Your numbers" />
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PeriodCaption}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Classes="segments" VerticalAlignment="Bottom">
-                        <RadioButton GroupName="period" Classes="segment" Content="7 days" IsChecked="{Binding IsWeek}" />
-                        <RadioButton GroupName="period" Classes="segment" Content="30 days" IsChecked="{Binding IsMonth}" />
-                        <RadioButton GroupName="period" Classes="segment" Content="All time" IsChecked="{Binding IsAll}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Bottom">
+                        <!-- Which mode, as pills before the period; only for players with more than one mode. -->
+                        <ItemsControl ItemsSource="{Binding ModeOptions}" IsVisible="{Binding ShowModePills}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Classes="segments" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ModeOption">
+                                    <RadioButton GroupName="mode" Classes="segment" Content="{Binding Name}" IsChecked="{Binding Current, Mode=OneWay}"
+                                                 AutomationProperties.Name="{Binding Name, StringFormat='Show {0} games'}"
+                                                 Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).PickModeCommand, FallbackValue={x:Null}}"
+                                                 CommandParameter="{Binding TeamSize}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Orientation="Horizontal" Classes="segments">
+                            <RadioButton GroupName="period" Classes="segment" Content="7 days" IsChecked="{Binding IsWeek}" />
+                            <RadioButton GroupName="period" Classes="segment" Content="30 days" IsChecked="{Binding IsMonth}" />
+                            <RadioButton GroupName="period" Classes="segment" Content="All time" IsChecked="{Binding IsAll}" />
+                        </StackPanel>
                     </StackPanel>
                 </Grid>
 

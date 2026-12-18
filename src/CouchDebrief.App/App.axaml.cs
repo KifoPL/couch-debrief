@@ -45,7 +45,7 @@ public partial class App : Application
             {
                 OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
-                    RocketLeague.Baseline.Compare(game, _vm.History.Games()), AskCopilot),
+                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
                     AskCopilot),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),

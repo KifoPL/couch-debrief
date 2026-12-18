@@ -331,16 +331,18 @@ public static class ReplayAnalyzer
                 var distBall = (pos - bm).Length;
                 a.DistBall += distBall * dt;
 
-                var mateIndex = players.FindIndex(q => q.Team == tm && q.Name != nm);
-                if (mateIndex >= 0)
+                // Every teammate counts (one in 2v2, two in 3v3, none in 1v1). With one teammate each rule reduces to the
+                // 2v2 original exactly: behind all = behind the one, nearest = the one, any close = the one close.
+                var mates = players.Where(q => q.Team == tm && q.Name != nm).ToList();
+                if (mates.Count > 0)
                 {
-                    var mate = players[mateIndex];
-                    if (pos.Y < mate.Pos.Y) a.LastMan += dt;
-                    a.MateDist += (pos - mate.Pos).Length * dt;
-                    if (pos.Y > bm.Y && mate.Pos.Y > bm.Y) a.BothAhead += dt;
+                    if (mates.All(m => pos.Y < m.Pos.Y)) a.LastMan += dt;
+                    a.MateDist += mates.Min(m => (pos - m.Pos).Length) * dt;
+                    if (pos.Y > bm.Y && mates.All(m => m.Pos.Y > bm.Y)) a.BothAhead += dt;
 
                     var diff = teamScore[tm] - teamScore[1 - tm];
-                    var close = distBall < DcDistance && (mate.Pos - bm).Length < DcDistance;
+                    var closeMates = distBall < DcDistance ? mates.Where(m => (m.Pos - bm).Length < DcDistance).ToList() : [];
+                    var close = closeMates.Count > 0;
                     if (close && !a.InDc)
                     {
                         a.DoubleCommits++;
@@ -357,7 +359,7 @@ public static class ReplayAnalyzer
                         return carVel.MirrorY(sgn).Dot(r) / (dist == 0 ? 1.0 : dist);
                     }
                     // at most one strict commit per loose (close) episode
-                    if (close && !a.InStrictDc && ClosingOn(pos, vel) > DcStrictClosing && ClosingOn(mate.Pos, mate.Vel) > DcStrictClosing)
+                    if (close && !a.InStrictDc && ClosingOn(pos, vel) > DcStrictClosing && closeMates.Any(m => ClosingOn(m.Pos, m.Vel) > DcStrictClosing))
                     {
                         a.DcStrict++;
                         if (bm.Y < -Third) a.DcsDef++;
@@ -426,14 +428,15 @@ public static class ReplayAnalyzer
             if (scoringTeam == myTeam || !snap.TryGetValue(myName, out var me0)) continue;
             var sgn = me0.Team == 0 ? 1 : -1;
             var mates = snap.Where(s => s.Value.Team == me0.Team && s.Key != myName).Select(s => s.Value.Pos.Y * sgn).ToList();
+            // last back = behind every teammate; MateY is the deepest teammate (the only one in 2v2)
             var y = me0.Pos.Y * sgn;
             conceded.Add(new(
                 TimeSeconds: RoundInt(time - firstTime),
                 MyY: RoundInt(y),
                 DistOwnGoal: RoundInt(new Vec(me0.Pos.X, y + 5120, 0).Length),
                 MyBoost: RoundInt(me0.Boost),
-                LastBack: mates.Count > 0 && y < mates[0],
-                MateY: mates.Count > 0 ? RoundInt(mates[0]) : null));
+                LastBack: mates.Count > 0 && mates.All(m => y < m),
+                MateY: mates.Count > 0 ? RoundInt(mates.Min()) : null));
         }
 
         var stats = new Dictionary<string, IReadOnlyDictionary<string, double>>();
