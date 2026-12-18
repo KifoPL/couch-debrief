@@ -1,0 +1,964 @@
+diff --git a/src/CouchDebrief.App/App.axaml.cs b/src/CouchDebrief.App/App.axaml.cs
+index 172f1bf..a0eb871 100644
+--- a/src/CouchDebrief.App/App.axaml.cs
++++ b/src/CouchDebrief.App/App.axaml.cs
+@@ -17,12 +17,26 @@ public partial class App : Application
+     MainViewModel? _vm;
+     PlayLog? _playLog;
+     SettingsWindow? _settingsWindow;
++    SettingsViewModel? _settingsVm;
++    bool _proto;
+ 
+     public override void Initialize() => AvaloniaXamlLoader.Load(this);
+ 
+     public override void OnFrameworkInitializationCompleted()
+     {
+-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
++        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime protoDesktop && Prototype.Proto.Enabled)
++        {
++            // PROTOTYPE (player-picker): in-memory settings and made-up replay players; nothing read from or written to disk.
++            _proto = true;
++            _vm = new MainViewModel(new Settings()) { OpenSettings = ShowSettings };
++            _vm.Refresh();
++            protoDesktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
++            protoDesktop.MainWindow = new MainWindow { DataContext = _vm };
++            protoDesktop.MainWindow.Closing += (_, e) => { if (!e.IsProgrammatic) protoDesktop.Shutdown(); };
++            protoDesktop.MainWindow.Show();
++            ShowSettings();
++        }
++        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+         {
+             var settings = Settings.Load();
+             StartupRegistration.Apply(settings.StartWithWindows);
+@@ -76,6 +90,7 @@ public partial class App : Application
+             {
+                 _vm.Settings = _vm.Settings with { PlayerId = found };
+                 _vm.Settings.Save();
++                _ = LoadPlayersAsync(); // an open Settings window shows who was found
+             });
+         }
+         return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
+@@ -105,6 +120,7 @@ public partial class App : Application
+                 {
+                     _vm.Settings = _vm.Settings with { PlayerId = id };
+                     _vm.Settings.Save();
++                    _ = LoadPlayersAsync();
+                 });
+ 
+             var added = 0;
+@@ -137,20 +153,53 @@ public partial class App : Application
+     {
+         if (_vm is null) return;
+         if (_settingsWindow is { } open) { open.Activate(); return; }
+-        var vm = new SettingsViewModel(_vm.Settings);
++        // Save builds on the settings of that moment (detection may have found the player since this opened).
++        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings) { ProtoMode = _proto };
++        _settingsVm = vm;
+         _settingsWindow = new SettingsWindow { DataContext = vm };
+         vm.Saved += saved =>
+         {
+-            saved.Save();
+-            StartupRegistration.Apply(saved.StartWithWindows);
++            if (!_proto)
++            {
++                saved.Save();
++                StartupRegistration.Apply(saved.StartWithWindows);
++                // shortcut: a new pick should also reset the history to that player and re-run the backfill (see brief)
++                if (saved.PlayerId is { } id && id != _vm.Settings.PlayerId) _vm.History.SetPlayer(id);
++            }
+             _vm.Settings = saved;
+             _settingsWindow?.Close();
+         };
++        _settingsWindow.Closed += (_, _) => _settingsVm = null;
++        _ = LoadPlayersAsync();
+         vm.Cancelled += () => _settingsWindow?.Close();
+         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+         _settingsWindow.Show();
+     }
+ 
++    /// <summary>Fills the open Settings window's player list from the recent replays (or, in the prototype, made-up ones).</summary>
++    async Task LoadPlayersAsync()
++    {
++        if (_settingsVm is not { } vm || _vm is null) return;
++        if (_proto)
++        {
++            var scenario = Prototype.Proto.Scenario;
++            var (candidates, detected) = Prototype.ProtoPlayers.For(scenario);
++            if (scenario == "looking")
++            {
++                vm.SetPlayers([], null, stillLooking: true);
++                await Task.Delay(3000);
++                if (_settingsVm != vm) return;
++                _vm.Settings = _vm.Settings with { PlayerId = detected, PlayerName = "Kestrel" }; // detection lands and is saved
++                Prototype.Proto.Scenario = "found";
++            }
++            vm.SetPlayers(candidates, detected);
++            return;
++        }
++        var folder = RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride).ReplayFolder;
++        var found = await Task.Run(() => RocketLeague.PlayerIdentity.CandidatesAsync(folder, ct: _cts.Token));
++        if (_settingsVm == vm) vm.SetPlayers(found, _vm.Settings.PlayerPicked ? null : _vm.Settings.PlayerId, stillLooking: _vm.Settings.PlayerId is null);
++    }
++
+     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
+     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
+     void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
+diff --git a/src/CouchDebrief.App/Prototype/Proto.cs b/src/CouchDebrief.App/Prototype/Proto.cs
+new file mode 100644
+index 0000000..c285d97
+--- /dev/null
++++ b/src/CouchDebrief.App/Prototype/Proto.cs
+@@ -0,0 +1,53 @@
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.App.Prototype;
++
++/// <summary>PROTOTYPE (player-picker): which variant shows. Set by PROTO_VARIANT and the floating switcher in Settings.</summary>
++public static class Proto
++{
++    public static string Variant { get; set; } =
++        Environment.GetEnvironmentVariable("PROTO_VARIANT") is { Length: > 0 } v ? v.Trim().ToUpperInvariant() : "A";
++    public static bool Enabled => Environment.GetEnvironmentVariable("PROTO_VARIANT") is { Length: > 0 };
++
++    /// <summary>PROTO_PLAYER: looking (default: detection lands 3 s after Settings opens), found, wrong, unsure, empty.</summary>
++    public static string Scenario { get; set; } =
++        Environment.GetEnvironmentVariable("PROTO_PLAYER") is { Length: > 0 } s ? s.Trim().ToLowerInvariant() : "looking";
++}
++
++/// <summary>PROTOTYPE (player-picker): the players in 15 made-up recent replays. No real replays are read.</summary>
++public static class ProtoPlayers
++{
++    public const string Kestrel = "name:Kestrel";           // Epic: OnlineID 0, keyed by name
++    public const string Nightowl = "76561198041325977";     // Steam duo partner
++    const string Marrow = "76561198112204431";
++    const string Goblin = "4471902381156627412";
++
++    /// <summary>Detection got it right: the Epic player is in every replay, the duo partner in most.</summary>
++    public static readonly IReadOnlyList<PlayerIdentity.Candidate> Found =
++    [
++        new(Kestrel, "Kestrel", "Epic", 15, 15), new(Nightowl, "nightowl_rl", "Steam", 11, 15),
++        new(Marrow, "Marrow", "Steam", 3, 15), new(Goblin, "boost.goblin", "PlayStation", 2, 15),
++    ];
++
++    /// <summary>Detection picked the duo partner: they saved the replays on a shared PC, so they are in all 15.</summary>
++    public static readonly IReadOnlyList<PlayerIdentity.Candidate> Wrong =
++    [
++        new(Nightowl, "nightowl_rl", "Steam", 15, 15), new(Kestrel, "Kestrel", "Epic", 14, 15),
++        new(Marrow, "Marrow", "Steam", 3, 15), new(Goblin, "boost.goblin", "PlayStation", 2, 15),
++    ];
++
++    /// <summary>A fixed duo: both in all 12 replays, so detection has no clear winner.</summary>
++    public static readonly IReadOnlyList<PlayerIdentity.Candidate> Unsure =
++    [
++        new(Kestrel, "Kestrel", "Epic", 12, 12), new(Nightowl, "nightowl_rl", "Steam", 12, 12),
++        new(Marrow, "Marrow", "Steam", 2, 12),
++    ];
++
++    public static (IReadOnlyList<PlayerIdentity.Candidate> Candidates, string? Detected) For(string scenario) => scenario switch
++    {
++        "wrong" => (Wrong, Nightowl),
++        "unsure" => (Unsure, null),
++        "empty" => ([], null),
++        _ => (Found, Kestrel),
++    };
++}
+diff --git a/src/CouchDebrief.App/ViewModels/SettingsViewModel.Player.cs b/src/CouchDebrief.App/ViewModels/SettingsViewModel.Player.cs
+new file mode 100644
+index 0000000..02fddb1
+--- /dev/null
++++ b/src/CouchDebrief.App/ViewModels/SettingsViewModel.Player.cs
+@@ -0,0 +1,159 @@
++using System.Collections.ObjectModel;
++using CommunityToolkit.Mvvm.ComponentModel;
++using CommunityToolkit.Mvvm.Input;
++using CouchDebrief.Core;
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.App.ViewModels;
++
++/// <summary>Where finding the player stands: still reading replays, found someone, no clear answer, or no replays yet.</summary>
++public enum PlayerLookup { Looking, Found, Unsure, NoReplays }
++
++/// <summary>One player from the recent replays in the "That's not me" picker.</summary>
++public sealed partial class PlayerChoice(PlayerIdentity.Candidate candidate) : ObservableObject
++{
++    public PlayerIdentity.Candidate Candidate { get; } = candidate;
++    public string Id => Candidate.Id;
++    public string Name => Candidate.Name;
++    public string Seen => Candidate.Of == 0 ? "" : Candidate.Games == Candidate.Of ? $"in all {Candidate.Of} recent replays" : $"in {Candidate.Games} of {Candidate.Of} recent replays";
++    /// <summary>"Epic · in 14 of 15 recent replays": enough to tell yourself from your duo partner.</summary>
++    public string Line => string.Join(" · ", new[] { Candidate.Platform, Seen }.Where(s => s.Length > 0));
++    public string Initial => Name.Length > 0 ? Name[..1].ToUpperInvariant() : "?";
++
++    /// <summary>The one detection found; the picker tags it so going back to automatic is just picking it again.</summary>
++    [ObservableProperty] public partial bool IsDetected { get; set; }
++    [ObservableProperty] public partial bool IsSelected { get; set; }
++}
++
++public partial class SettingsViewModel
++{
++    public ObservableCollection<PlayerChoice> Players { get; } = [];
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(IsLooking), nameof(IsUnsure), nameof(IsNoReplays), nameof(HasPlayer), nameof(CoachingLine), nameof(PlayerLine))]
++    public partial PlayerLookup Lookup { get; private set; }
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(HasPlayer), nameof(PlayerName), nameof(PlayerLine), nameof(CoachingLine), nameof(PlayerInitial))]
++    public partial PlayerChoice? Player { get; private set; }
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(PlayerLine))]
++    public partial bool PickedByHand { get; private set; }
++
++    /// <summary>The "That's not me" list is showing.</summary>
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(ShowSettingsBody), nameof(ShowPickerPage), nameof(ShowNotMe), nameof(ShowPlayerRow))]
++    public partial bool PickerOpen { get; private set; }
++
++    bool _chosen; // the user picked in this window; otherwise Save keeps whatever the app has now
++
++    public bool IsLooking => Lookup == PlayerLookup.Looking;
++    public bool IsUnsure => Lookup == PlayerLookup.Unsure;
++    public bool IsNoReplays => Lookup == PlayerLookup.NoReplays;
++    public bool HasPlayer => Player is not null && Lookup == PlayerLookup.Found;
++    public string PlayerName => Player?.Name ?? "";
++    public string PlayerInitial => Player?.Initial ?? "";
++    public string PlayerLine => Player is null ? "" : PickedByHand ? $"Picked by you · {Player.Line}" : Player.Line;
++    /// <summary>The "That's not me" button shows while the list is closed; unsure opens the list straight away.</summary>
++    public bool ShowNotMe => HasPlayer && !PickerOpen;
++    public bool ShowPlayerRow => HasPlayer && !PickerOpen; // A: the list takes the row's place; C: the page takes the window
++
++    /// <summary>Variant B's header line under "Settings": who John is coaching, in a few words.</summary>
++    public string CoachingLine
++    {
++        get
++        {
++            var coach = string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
++            return Lookup switch
++            {
++                PlayerLookup.Looking => $"{coach} is looking for you in your replays…",
++                PlayerLookup.Found when Player is not null => $"{coach} is coaching {Player.Name}.",
++                PlayerLookup.Unsure => $"{coach} can't tell which player is you.",
++                _ => $"{coach} is listening.",
++            };
++        }
++    }
++
++    public string NoReplaysLine => $"Save a replay in Rocket League and {(string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim())} finds you in it.";
++
++    partial void OnCoachFirstNameChanged(string value) { OnPropertyChanged(nameof(CoachingLine)); OnPropertyChanged(nameof(NoReplaysLine)); }
++
++    void InitPlayer(Settings s)
++    {
++        if (s.PlayerId is { } id)
++        {
++            var known = new PlayerChoice(new(id, s.PlayerName ?? "You", "", 0, 0)) { IsSelected = true, IsDetected = !s.PlayerPicked };
++            Player = known;
++            PickedByHand = s.PlayerPicked;
++            Lookup = PlayerLookup.Found;
++        }
++        else Lookup = PlayerLookup.Looking;
++    }
++
++    /// <summary>
++    /// The players in the recent replays (read when Settings opens) and, when known, who detection found. Called
++    /// again when detection lands while the window is open. A pick made by hand is never overridden.
++    /// </summary>
++    public void SetPlayers(IReadOnlyList<PlayerIdentity.Candidate> candidates, string? detectedId, bool stillLooking = false)
++    {
++        var keep = Player?.Id;
++        Players.Clear();
++        foreach (var c in candidates) Players.Add(new PlayerChoice(c) { IsDetected = c.Id == detectedId });
++        if (candidates.Count == 0 && !stillLooking) { Lookup = PlayerLookup.NoReplays; Player = null; return; }
++
++        var current = PickedByHand || _chosen ? keep : detectedId ?? keep;
++        Player = Players.FirstOrDefault(p => p.Id == current) ?? (current is null ? null : Player);
++        foreach (var p in Players) p.IsSelected = p == Player;
++        Lookup = Player is not null ? PlayerLookup.Found : stillLooking ? PlayerLookup.Looking : PlayerLookup.Unsure;
++        // No clear answer: the list is the question, so it opens by itself.
++        PickerOpen = Lookup == PlayerLookup.Unsure;
++        OnPropertyChanged(nameof(ShowNotMe));
++        OnPropertyChanged(nameof(ShowPlayerRow));
++    }
++
++    [RelayCommand]
++    void NotMe() => PickerOpen = true;
++
++    /// <summary>Closes the list without a change (Esc, or "Back" on the full-page picker). Unsure keeps it open.</summary>
++    [RelayCommand]
++    void ClosePicker() { if (Player is not null) PickerOpen = false; }
++
++    [RelayCommand]
++    void Choose(PlayerChoice choice)
++    {
++        _chosen = true;
++        Player = choice;
++        PickedByHand = !choice.IsDetected;
++        foreach (var p in Players) p.IsSelected = p == choice;
++        Lookup = PlayerLookup.Found;
++        PickerOpen = false;
++        OnPropertyChanged(nameof(ShowNotMe));
++        OnPropertyChanged(nameof(ShowPlayerRow));
++    }
++
++    /// <summary>What Save writes: the pick made here, or else the player the app has right now (detection may have saved one since this window opened).</summary>
++    (string? Id, string? Name, bool Picked) PlayerToSave(Settings now) =>
++        _chosen && Player is { } p ? (p.Id, p.Name, PickedByHand) : (now.PlayerId, now.PlayerName, now.PlayerPicked);
++
++    // ---- PROTOTYPE (player-picker): variant switch ----
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(IsA), nameof(IsB), nameof(IsC), nameof(ShowSettingsBody), nameof(ShowPickerPage), nameof(ShowPlayerRow))]
++    public partial string Variant { get; set; } = Prototype.Proto.Variant;
++    public bool IsA => Variant == "A";
++    public bool IsB => Variant == "B";
++    public bool IsC => Variant == "C";
++    public bool ShowSettingsBody => !(IsC && PickerOpen);
++    public bool ShowPickerPage => IsC && PickerOpen;
++    public bool ProtoMode { get; init; }
++
++    [RelayCommand]
++    public void StepVariant(string direction)
++    {
++        var step = int.Parse(direction, System.Globalization.CultureInfo.InvariantCulture);
++        string[] all = ["A", "B", "C"];
++        Variant = all[(Array.IndexOf(all, Variant) + step + all.Length) % all.Length];
++        Prototype.Proto.Variant = Variant;
++    }
++}
+diff --git a/src/CouchDebrief.App/ViewModels/SettingsViewModel.cs b/src/CouchDebrief.App/ViewModels/SettingsViewModel.cs
+index 1c1298b..c005a62 100644
+--- a/src/CouchDebrief.App/ViewModels/SettingsViewModel.cs
++++ b/src/CouchDebrief.App/ViewModels/SettingsViewModel.cs
+@@ -7,10 +7,14 @@ namespace CouchDebrief.App.ViewModels;
+ public partial class SettingsViewModel : ViewModelBase
+ {
+     readonly Settings _original;
++    /// <summary>The app's settings right now. Detection can save a player while this window is open; Save builds on those, not on the copy it opened with.</summary>
++    readonly Func<Settings>? _current;
+ 
+-    public SettingsViewModel(Settings settings)
++    public SettingsViewModel(Settings settings, Func<Settings>? current = null)
+     {
+         _original = settings;
++        _current = current;
++        InitPlayer(settings);
+         CoachFirstName = settings.CoachFirst;
+         StartWithWindows = settings.StartWithWindows;
+         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
+@@ -84,8 +88,13 @@ public partial class SettingsViewModel : ViewModelBase
+             return;
+         }
+         var folder = ReplayFolder.Trim();
+-        Saved?.Invoke(_original with
++        var now = _current?.Invoke() ?? _original;
++        var (playerId, playerName, picked) = PlayerToSave(now);
++        Saved?.Invoke(now with
+         {
++            PlayerId = playerId,
++            PlayerName = playerName,
++            PlayerPicked = picked,
+             CoachFirstName = CoachFirstName.Trim(),
+             StartWithWindows = StartWithWindows,
+             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
+diff --git a/src/CouchDebrief.App/Views/SettingsWindow.axaml b/src/CouchDebrief.App/Views/SettingsWindow.axaml
+index 18cf90d..5a42a0b 100644
+--- a/src/CouchDebrief.App/Views/SettingsWindow.axaml
++++ b/src/CouchDebrief.App/Views/SettingsWindow.axaml
+@@ -47,6 +47,37 @@
+         <Style Selector="RadioButton.persona TextBlock.desc">
+             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+         </Style>
++        <!-- PROTOTYPE (player-picker): the player rows reuse the tone rows' shape; a slimmer row without a portrait. -->
++        <Style Selector="RadioButton.persona.player /template/ Border#card">
++            <Setter Property="Padding" Value="16,10,14,10" />
++        </Style>
++        <Style Selector="RadioButton.persona.player:focus-visible /template/ Border#card">
++            <Setter Property="Padding" Value="15,9,13,9" />
++        </Style>
++        <!-- "Found automatically": a quiet tag, Paper on Seam; never Marigold (that is the fix) or coral (that is action). -->
++        <Style Selector="Border.found">
++            <Setter Property="Background" Value="{StaticResource SeamBrush}" />
++            <Setter Property="CornerRadius" Value="8" />
++            <Setter Property="Padding" Value="7,1" />
++            <Setter Property="VerticalAlignment" Value="Center" />
++        </Style>
++        <Style Selector="Border.found TextBlock">
++            <Setter Property="FontSize" Value="11" />
++            <Setter Property="FontWeight" Value="SemiBold" />
++        </Style>
++        <Style Selector="Border.who">
++            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
++            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
++            <Setter Property="BorderThickness" Value="1" />
++            <Setter Property="CornerRadius" Value="14" />
++            <Setter Property="Padding" Value="16,10,10,10" />
++        </Style>
++        <Style Selector="ProgressBar.looking">
++            <Setter Property="Foreground" Value="{StaticResource ShellBrush}" />
++            <Setter Property="Background" Value="{StaticResource SeamBrush}" />
++            <Setter Property="MinHeight" Value="3" />
++            <Setter Property="Height" Value="3" />
++        </Style>
+     </Window.Styles>
+ 
+     <Grid RowDefinitions="*,Auto">
+@@ -65,10 +96,130 @@
+                     </svg:Svg>
+                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                         <TextBlock Classes="display" FontSize="30" Text="Settings" />
+-                        <TextBlock Classes="muted" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
++                        <TextBlock Classes="muted" IsVisible="{Binding !IsB}" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
++                        <!-- PROTOTYPE B: who John coaches lives in the header line; "That's not me" sits right after the name. -->
++                        <WrapPanel IsVisible="{Binding IsB}" ItemSpacing="10">
++                            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding CoachingLine}" />
++                            <Button Classes="link" Content="That's not me" IsVisible="{Binding ShowNotMe}" Command="{Binding NotMeCommand}" />
++                        </WrapPanel>
+                     </StackPanel>
+                 </Grid>
+ 
++                <!-- PROTOTYPE B: the picker is a row of pills under the header, the tone/period pill shape. -->
++                <StackPanel Spacing="8" IsVisible="{Binding IsB}" Margin="0,-12,0,0">
++                    <ProgressBar Classes="looking" IsIndeterminate="True" IsVisible="{Binding IsLooking}" Margin="88,0,0,0"
++                                 AutomationProperties.Name="Looking for you in your replays" />
++                    <StackPanel Spacing="8" Margin="88,0,0,0" IsVisible="{Binding PickerOpen}">
++                        <TextBlock Classes="label" Text="Which one is you?" />
++                        <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
++                            <ItemsControl.ItemsPanel>
++                                <ItemsPanelTemplate><WrapPanel ItemSpacing="6" LineSpacing="6" /></ItemsPanelTemplate>
++                            </ItemsControl.ItemsPanel>
++                            <ItemsControl.ItemTemplate>
++                                <DataTemplate x:DataType="vm:PlayerChoice">
++                                    <RadioButton Classes="segment" GroupName="playerB" IsChecked="{Binding IsSelected, Mode=OneWay}"
++                                                 Content="{Binding Name}" ToolTip.Tip="{Binding Line}"
++                                                 AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
++                                                 Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
++                                                 CommandParameter="{Binding}" />
++                                </DataTemplate>
++                            </ItemsControl.ItemTemplate>
++                        </ItemsControl>
++                    </StackPanel>
++                    <TextBlock Classes="muted" TextWrapping="Wrap" Margin="88,0,0,0" IsVisible="{Binding IsNoReplays}"
++                               Text="{Binding NoReplaysLine}" />
++                </StackPanel>
++
++                <!-- PROTOTYPE C: "That's not me" opens a page of its own in place of the settings. -->
++                <StackPanel Spacing="14" IsVisible="{Binding ShowPickerPage}">
++                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
++                        <TextBlock Classes="display" FontSize="22" Text="Which one is you?" VerticalAlignment="Center" />
++                        <Button Grid.Column="1" Classes="quiet" Content="Back" VerticalAlignment="Top" IsVisible="{Binding HasPlayer}"
++                                Command="{Binding ClosePickerCommand}" />
++                    </Grid>
++                    <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
++                        <ItemsControl.ItemsPanel>
++                            <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
++                        </ItemsControl.ItemsPanel>
++                        <ItemsControl.ItemTemplate>
++                            <DataTemplate x:DataType="vm:PlayerChoice">
++                                <RadioButton Classes="persona" GroupName="playerC" IsChecked="{Binding IsSelected, Mode=OneWay}"
++                                             AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
++                                             Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
++                                             CommandParameter="{Binding}">
++                                    <Grid ColumnDefinitions="48,*" ColumnSpacing="14">
++                                        <Border Width="48" Height="48" CornerRadius="24" Background="{StaticResource SeamBrush}">
++                                            <TextBlock Classes="display" FontSize="20" Text="{Binding Initial}"
++                                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
++                                        </Border>
++                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
++                                            <WrapPanel ItemSpacing="8">
++                                                <TextBlock Classes="display" FontSize="17" Text="{Binding Name}" />
++                                                <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
++                                            </WrapPanel>
++                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
++                                        </StackPanel>
++                                    </Grid>
++                                </RadioButton>
++                            </DataTemplate>
++                        </ItemsControl.ItemTemplate>
++                    </ItemsControl>
++                </StackPanel>
++
++                <StackPanel Spacing="28" IsVisible="{Binding ShowSettingsBody}">
++
++                <!-- PROTOTYPE A and C: "You", the first section: who John coaches, and "That's not me". -->
++                <StackPanel Spacing="8" IsVisible="{Binding !IsB}">
++                    <TextBlock Classes="label" Text="You" />
++                    <Border Classes="who" IsVisible="{Binding IsLooking}">
++                        <StackPanel Spacing="10" Margin="0,2,6,4">
++                            <TextBlock Classes="muted" Text="{Binding CoachingLine}" TextWrapping="Wrap" />
++                            <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Looking for you in your replays" />
++                        </StackPanel>
++                    </Border>
++                    <Border Classes="who" IsVisible="{Binding ShowPlayerRow}">
++                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
++                            <StackPanel Spacing="1" VerticalAlignment="Center">
++                                <TextBlock Classes="display" FontSize="17" Text="{Binding PlayerName}" />
++                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PlayerLine}" />
++                            </StackPanel>
++                            <Button Grid.Column="1" Classes="quiet" Content="That's not me" VerticalAlignment="Center"
++                                    Command="{Binding NotMeCommand}" />
++                        </Grid>
++                    </Border>
++                    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsNoReplays}"
++                               Text="{Binding NoReplaysLine}" />
++
++                    <!-- PROTOTYPE A: the list opens in place of the row; picking a row closes it. -->
++                    <StackPanel Name="PickerA" Classes="reveal" Spacing="8" IsVisible="{Binding IsA}">
++                        <StackPanel Spacing="8" IsVisible="{Binding PickerOpen}">
++                            <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
++                            <TextBlock Classes="display" FontSize="17" Text="Which one is you?" />
++                            <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
++                                <ItemsControl.ItemsPanel>
++                                    <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
++                                </ItemsControl.ItemsPanel>
++                                <ItemsControl.ItemTemplate>
++                                    <DataTemplate x:DataType="vm:PlayerChoice">
++                                        <RadioButton Classes="persona player" GroupName="playerA" IsChecked="{Binding IsSelected, Mode=OneWay}"
++                                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
++                                                     Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
++                                                     CommandParameter="{Binding}">
++                                            <StackPanel Spacing="1">
++                                                <WrapPanel ItemSpacing="8">
++                                                    <TextBlock Classes="display" FontSize="16" Text="{Binding Name}" />
++                                                    <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
++                                                </WrapPanel>
++                                                <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
++                                            </StackPanel>
++                                        </RadioButton>
++                                    </DataTemplate>
++                                </ItemsControl.ItemTemplate>
++                            </ItemsControl>
++                        </StackPanel>
++                    </StackPanel>
++                </StackPanel>
++
+                 <StackPanel Spacing="8">
+                     <TextBlock Classes="label" Text="Your coach" />
+                     <TextBox Text="{Binding CoachFirstName}" PlaceholderText="John" MaxLength="24" />
+@@ -139,9 +290,20 @@
+                     </Grid>
+                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" />
+                 </StackPanel>
++                </StackPanel>
+             </StackPanel>
+         </ScrollViewer>
+ 
++        <!-- PROTOTYPE: variant switcher (←/→ too). Not part of any variant. -->
++        <Border IsVisible="{Binding ProtoMode}" Background="{StaticResource InkBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1"
++                CornerRadius="16" Padding="6" Margin="0,0,16,12" HorizontalAlignment="Right" VerticalAlignment="Bottom">
++            <StackPanel Orientation="Horizontal" Spacing="6">
++                <Button Classes="quiet" Content="Prev" Command="{Binding StepVariantCommand}" CommandParameter="-1" />
++                <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="{Binding Variant, StringFormat='Variant {0}'}" />
++                <Button Classes="quiet" Content="Next" Command="{Binding StepVariantCommand}" CommandParameter="1" />
++            </StackPanel>
++        </Border>
++
+         <Border Grid.Row="1" Background="{StaticResource CushionBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,1,0,0" Padding="32,14">
+             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                 <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+diff --git a/src/CouchDebrief.App/Views/SettingsWindow.axaml.cs b/src/CouchDebrief.App/Views/SettingsWindow.axaml.cs
+index 6cac25d..01f2868 100644
+--- a/src/CouchDebrief.App/Views/SettingsWindow.axaml.cs
++++ b/src/CouchDebrief.App/Views/SettingsWindow.axaml.cs
+@@ -1,8 +1,54 @@
++using Avalonia;
++using Avalonia.Animation;
++using Avalonia.Animation.Easings;
+ using Avalonia.Controls;
++using Avalonia.Input;
++using Avalonia.Media;
++using Avalonia.Styling;
++using CouchDebrief.App.ViewModels;
+ 
+ namespace CouchDebrief.App.Views;
+ 
+ public partial class SettingsWindow : Window
+ {
+-    public SettingsWindow() => InitializeComponent();
++    /// <summary>Off for headless screenshots, so a frame never catches the list mid-reveal.</summary>
++    public static bool Motion { get; set; } = true;
++
++    public SettingsWindow()
++    {
++        InitializeComponent();
++        // PROTOTYPE (player-picker): the picker list fades in and rises 8 px over 200 ms when it opens.
++        if (Motion)
++            Styles.Add(new Style(x => x.OfType<StackPanel>().Class("reveal").Child().OfType<StackPanel>().PropertyEquals(IsVisibleProperty, true))
++            {
++                Animations =
++                {
++                    new Animation
++                    {
++                        Duration = TimeSpan.FromMilliseconds(200), Easing = new CubicEaseOut(),
++                        Children =
++                        {
++                            new KeyFrame { Cue = new Cue(0), Setters = { new Setter(OpacityProperty, 0.0), new Setter(TranslateTransform.YProperty, 8.0) } },
++                            new KeyFrame { Cue = new Cue(1), Setters = { new Setter(OpacityProperty, 1.0), new Setter(TranslateTransform.YProperty, 0.0) } },
++                        },
++                    },
++                },
++            });
++    }
++
++    protected override void OnKeyDown(KeyEventArgs e)
++    {
++        if (DataContext is SettingsViewModel vm)
++        {
++            // Esc closes the picker without a change (unsure keeps it open: it is the question).
++            if (e.Key == Key.Escape && vm.PickerOpen) { vm.ClosePickerCommand.Execute(null); e.Handled = true; }
++            // PROTOTYPE: ←/→ switch variants, unless a control that uses arrows has focus.
++            else if (vm.ProtoMode && e.Key is Key.Left or Key.Right && FocusManager?.GetFocusedElement() is not (RadioButton or TextBox))
++            {
++                vm.StepVariant(e.Key == Key.Right ? "1" : "-1");
++                e.Handled = true;
++            }
++        }
++        base.OnKeyDown(e);
++    }
+ }
+diff --git a/src/CouchDebrief.Core/Settings.cs b/src/CouchDebrief.Core/Settings.cs
+index 9517214..9a90da7 100644
+--- a/src/CouchDebrief.Core/Settings.cs
++++ b/src/CouchDebrief.Core/Settings.cs
+@@ -11,6 +11,10 @@ public sealed record Settings
+     public bool StartWithWindows { get; init; } = true;
+     /// <summary>The coached player's online id (e.g. SteamID64), found from the replays on first use.</summary>
+     public string? PlayerId { get; init; }
++    /// <summary>PROTOTYPE (player-picker): the coached player's in-game name, so Settings can show it before any replay is read.</summary>
++    public string? PlayerName { get; init; }
++    /// <summary>PROTOTYPE (player-picker): true once the player picked themselves under "That's not me"; detection never overrides that.</summary>
++    public bool PlayerPicked { get; init; }
+ 
+     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
+     public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";
+diff --git a/src/CouchDebrief.RocketLeague/PlayerIdentity.cs b/src/CouchDebrief.RocketLeague/PlayerIdentity.cs
+index 92d75d6..af89656 100644
+--- a/src/CouchDebrief.RocketLeague/PlayerIdentity.cs
++++ b/src/CouchDebrief.RocketLeague/PlayerIdentity.cs
+@@ -2,31 +2,49 @@ using System.Text.Json;
+ 
+ namespace CouchDebrief.RocketLeague;
+ 
+-/// <summary>Works out which player in the replays is the person using the app, as an online id (e.g. a SteamID64).</summary>
++/// <summary>Works out which player in the replays is the person using the app.</summary>
+ public static class PlayerIdentity
+ {
++    /// <summary>A player seen in the recent replays: who they are, where they play from and in how many of them.</summary>
++    public sealed record Candidate(string Id, string Name, string Platform, int Games, int Of);
++
++    /// <summary>
++    /// The player's key: the platform's online id (e.g. a SteamID64) when the replay has one. Epic and some console
++    /// players have OnlineID 0, so they are keyed by their in-game name instead ("name:Kestrel").
++    /// PROTOTYPE (player-picker): the implementation should prefer the Epic account id from the network frames'
++    /// UniqueId (stable across renames) and fall back to the name only when that is missing too.
++    /// </summary>
++    public static string? Key(JsonElement playerStat)
++    {
++        var name = playerStat.TryGetProperty("Name", out var n) ? n.GetString() : null;
++        if (playerStat.TryGetProperty("OnlineID", out var id))
++        {
++            var s = id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText();
++            if (s is not (null or "0")) return s;
++        }
++        return string.IsNullOrEmpty(name) ? null : "name:" + name;
++    }
++
+     /// <summary>
+-    /// The replay header's PlayerName (who saved it) when present, otherwise the online id that shows up in most of
+-    /// the newest replays in the folder. Ids of "0" (no platform id) are ignored. Null when nothing is conclusive.
++    /// The replay header's PlayerName (who saved it) when present, otherwise the player who shows up in most of
++    /// the newest replays in the folder. Null when nothing is conclusive.
+     /// </summary>
+     public static async Task<string?> FindAsync(string replayPath, int sample = 15, CancellationToken ct = default)
+     {
+         using var doc = await Rrrocket.ParseAsync(replayPath, network: false, ct);
+         var props = doc.RootElement.GetProperty("properties");
+-        var players = Ids(props).ToList();
+-        if (props.TryGetProperty("PlayerName", out var saver) && players.FirstOrDefault(p => p.Name == saver.GetString()).Id is { } id)
+-            return id;
++        var players = Players(props).ToList();
++        if (props.TryGetProperty("PlayerName", out var saver) && players.FirstOrDefault(p => p.Name == saver.GetString()).Id is { } owner)
++            return owner;
+ 
+         var counts = players.ToDictionary(p => p.Id, _ => 0);
+-        var others = new DirectoryInfo(Path.GetDirectoryName(replayPath)!).EnumerateFiles("*.replay")
+-            .Where(f => f.FullName != Path.GetFullPath(replayPath)).OrderByDescending(f => f.LastWriteTimeUtc).Take(sample);
+-        foreach (var f in others)
++        foreach (var f in Recent(Path.GetDirectoryName(replayPath)!, sample, except: replayPath))
+         {
+             try
+             {
+                 using var o = await Rrrocket.ParseAsync(f.FullName, network: false, ct);
+-                foreach (var (_, oid) in Ids(o.RootElement.GetProperty("properties")))
+-                    if (counts.ContainsKey(oid)) counts[oid]++;
++                foreach (var p in Players(o.RootElement.GetProperty("properties")))
++                    if (counts.ContainsKey(p.Id)) counts[p.Id]++;
+             }
+             catch (Exception e) when (e is not OperationCanceledException) { } // skip unreadable replays
+         }
+@@ -35,15 +53,60 @@ public static class PlayerIdentity
+         return ranked.Count > 0 && ranked[0].Value > 0 && (ranked.Count == 1 || ranked[0].Value > ranked[1].Value) ? ranked[0].Key : null;
+     }
+ 
+-    static IEnumerable<(string Name, string Id)> Ids(JsonElement props)
++    /// <summary>Everyone in the newest replays who could be you, most often first (see <see cref="Rank"/>).</summary>
++    public static async Task<IReadOnlyList<Candidate>> CandidatesAsync(string folder, int sample = 15, CancellationToken ct = default)
++    {
++        var seen = new Dictionary<string, (string Name, string Platform, int Games)>();
++        var read = 0;
++        foreach (var f in Recent(folder, sample))
++        {
++            try
++            {
++                using var o = await Rrrocket.ParseAsync(f.FullName, network: false, ct);
++                read++;
++                foreach (var p in Players(o.RootElement.GetProperty("properties")))
++                    seen[p.Id] = seen.TryGetValue(p.Id, out var s) ? (p.Name, p.Platform, s.Games + 1) : (p.Name, p.Platform, 1);
++            }
++            catch (Exception e) when (e is not OperationCanceledException) { }
++        }
++        return Rank(seen.Select(s => new Candidate(s.Key, s.Value.Name, s.Value.Platform, s.Value.Games, read)));
++    }
++
++    /// <summary>Seen in at least two replays (one-off opponents only when there is nobody else), most often first, at most six.</summary>
++    public static IReadOnlyList<Candidate> Rank(IEnumerable<Candidate> all)
++    {
++        var list = all.OrderByDescending(c => c.Games).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
++        var regulars = list.Where(c => c.Games >= 2).ToList();
++        return (regulars.Count > 0 ? regulars : list).Take(6).ToList();
++    }
++
++    static IEnumerable<FileInfo> Recent(string folder, int sample, string? except = null) =>
++        !Directory.Exists(folder) ? [] : new DirectoryInfo(folder).EnumerateFiles("*.replay")
++            .Where(f => except is null || f.FullName != Path.GetFullPath(except))
++            .OrderByDescending(f => f.LastWriteTimeUtc).Take(sample);
++
++    static IEnumerable<(string Name, string Id, string Platform)> Players(JsonElement props)
+     {
+         if (!props.TryGetProperty("PlayerStats", out var stats)) yield break;
+         foreach (var p in stats.EnumerateArray())
+         {
+-            if (!p.TryGetProperty("OnlineID", out var id)) continue;
+-            var s = id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText();
+-            if (s is null or "0") continue;
+-            yield return (p.GetProperty("Name").GetString() ?? "", s);
++            if (p.TryGetProperty("bBot", out var bot) && bot.ValueKind == JsonValueKind.True) continue;
++            if (Key(p) is not { } id) continue;
++            yield return (p.GetProperty("Name").GetString() ?? "", id, Platform(p));
+         }
+     }
++
++    /// <summary>The candidates of one replay header; the bug reproduction test reads them through this name.</summary>
++    static IEnumerable<(string Name, string Id)> Ids(JsonElement props) => Players(props).Select(p => (p.Name, p.Id));
++
++    static string Platform(JsonElement p)
++    {
++        var raw = p.TryGetProperty("Platform", out var pl)
++            ? pl.ValueKind == JsonValueKind.Object && pl.TryGetProperty("value", out var v) ? v.GetString() : pl.ToString()
++            : null;
++        if (raw is null) return "";
++        bool Has(string s) => raw.Contains(s, StringComparison.OrdinalIgnoreCase);
++        return Has("Steam") ? "Steam" : Has("Epic") ? "Epic" : Has("PS4") || Has("PS5") ? "PlayStation"
++            : Has("Dingo") || Has("Xbox") ? "Xbox" : Has("Switch") ? "Switch" : "";
++    }
+ }
+diff --git a/src/CouchDebrief.RocketLeague/ReplayAnalyzer.cs b/src/CouchDebrief.RocketLeague/ReplayAnalyzer.cs
+index eb2543a..670cb2b 100644
+--- a/src/CouchDebrief.RocketLeague/ReplayAnalyzer.cs
++++ b/src/CouchDebrief.RocketLeague/ReplayAnalyzer.cs
+@@ -78,8 +78,7 @@ public static class ReplayAnalyzer
+         var header = new OrderedDictionary<string, JsonElement>();
+         if (props.TryGetProperty("PlayerStats", out var playerStats))
+             foreach (var p in playerStats.EnumerateArray()) header[p.GetProperty("Name").GetString()!] = p;
+-        var myName = header.FirstOrDefault(h => h.Value.TryGetProperty("OnlineID", out var id)
+-            && (id.ValueKind == JsonValueKind.String ? id.GetString() : id.GetRawText()) == me).Key;
++        var myName = header.FirstOrDefault(h => PlayerIdentity.Key(h.Value) == me).Key; // PROTOTYPE (player-picker): Epic/console players by name
+         if (myName is null) return null;
+         var goalFrames = new Dictionary<int, int?>();
+         if (props.TryGetProperty("Goals", out var goals))
+diff --git a/tests/CouchDebrief.Tests/PrototypePlayerPickerBug.cs b/tests/CouchDebrief.Tests/PrototypePlayerPickerBug.cs
+new file mode 100644
+index 0000000..460676a
+--- /dev/null
++++ b/tests/CouchDebrief.Tests/PrototypePlayerPickerBug.cs
+@@ -0,0 +1,45 @@
++using System.Reflection;
++using System.Text.Json;
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.Core;
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.Tests;
++
++/// <summary>PROTOTYPE (player-picker, issue #6): the two bugs, reproduced against the unchanged code.</summary>
++public class PrototypePlayerPickerBug
++{
++    const string Steam = "76561198041325977";
++
++    /// <summary>The App wiring in miniature: Settings opens on the settings of that moment, detection lands, Save.</summary>
++    [Fact]
++    public void Settings_opened_before_detection_keep_the_detected_player()
++    {
++        var main = new Settings();                              // first start: nobody detected yet
++        var settings = new SettingsViewModel(main, () => main); // App.ShowSettings: the user opens Settings right away (fix: Save reads the app's settings of that moment)
++        main = main with { PlayerId = Steam };                  // App.AnalyzeAsync / BackfillAsync: detection lands, saved to disk
++        settings.IsSavage = true;                               // the user changes something unrelated
++        settings.Saved += s => main = s;                        // App: _vm.Settings = saved; saved.Save()
++        settings.SaveCommand.Execute(null);
++
++        Assert.Equal(Steam, main.PlayerId);
++    }
++
++    /// <summary>An Epic player (OnlineID 0) playing with a Steam duo partner: the only candidate left is the partner.</summary>
++    [Fact]
++    public void An_epic_player_is_a_detection_candidate()
++    {
++        var props = JsonSerializer.SerializeToElement(new
++        {
++            PlayerStats = new object[]
++            {
++                new { Name = "Kestrel", OnlineID = "0", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Epic" } },
++                new { Name = "nightowl_rl", OnlineID = Steam, Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Steam" } },
++            },
++        });
++        var ids = (IEnumerable<(string Name, string Id)>)typeof(PlayerIdentity)
++            .GetMethod("Ids", BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, [props])!;
++
++        Assert.Contains(ids, p => p.Name == "Kestrel");
++    }
++}
+diff --git a/tests/CouchDebrief.Tests/PrototypePlayerPickerStages.cs b/tests/CouchDebrief.Tests/PrototypePlayerPickerStages.cs
+new file mode 100644
+index 0000000..a621dbf
+--- /dev/null
++++ b/tests/CouchDebrief.Tests/PrototypePlayerPickerStages.cs
+@@ -0,0 +1,115 @@
++using Avalonia;
++using Avalonia.Headless;
++using Avalonia.VisualTree;
++using CouchDebrief.App.Prototype;
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.App.Views;
++using CouchDebrief.Core;
++
++namespace CouchDebrief.Tests;
++
++/// <summary>PROTOTYPE (player-picker): every stage of every flow, per variant, at 600x720, 480x720 and full height.</summary>
++public class PrototypePlayerPickerStages
++{
++    public static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "docs", "design-mockups", "player-picker-prototype"));
++    const string Folder = @"D:\Games\Rocket League\Demos";
++
++    static void Shoot(SettingsViewModel vm, string variant, string flow, string stage)
++    {
++        var dir = Path.Combine(Root, "screens", variant);
++        Directory.CreateDirectory(dir);
++        foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
++        {
++            SettingsWindow Make() => new() { DataContext = vm, Width = width, Height = 720 };
++            var w = Make();
++            w.Show();
++            if (full)
++            {
++                var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
++                var tall = Math.Ceiling(720 + sv.Extent.Height - sv.Viewport.Height) + 4;
++                w.Close();
++                w = Make(); w.Height = Math.Max(720, tall);
++                w.Show();
++            }
++            w.UpdateLayout();
++            foreach (var t in w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Width > 0))
++            {
++                var corner = t.TranslatePoint(new Point(t.Bounds.Width, t.Bounds.Height), w)!.Value;
++                Assert.True(corner.X <= width + 0.5, $"{variant} {flow}-{stage} {size}: \"{t.Text}\" ends at {corner}");
++            }
++            var frame = w.CaptureRenderedFrame()!;
++            using (var f = File.Create(Path.Combine(dir, $"{flow}-{stage}-{size}.png"))) frame.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
++            w.Close();
++        }
++    }
++
++    static SettingsViewModel Fresh(string variant, Settings? s = null, Func<Settings>? current = null) =>
++        new(s ?? new Settings { ReplayFolderOverride = Folder, AiModel = "anthropic/claude-sonnet-5.5", AiKeyProtected = "x" }, current) { Variant = variant };
++
++    [Theory]
++    [InlineData("A")]
++    [InlineData("B")]
++    [InlineData("C")]
++    public Task Stages(string variant) => ScreenshotTests.Session.Dispatch(() =>
++    {
++        SettingsWindow.Motion = false;
++        try
++        {
++            // detect: Settings opened while detection still runs, then detection lands with the window open.
++            var app = new Settings { ReplayFolderOverride = Folder, AiModel = "anthropic/claude-sonnet-5.5", AiKeyProtected = "x" };
++            var vm = Fresh(variant, app, () => app);
++            vm.SetPlayers([], null, stillLooking: true);
++            Assert.True(vm.IsLooking);
++            Shoot(vm, variant, "detect", "01-looking");
++            app = app with { PlayerId = ProtoPlayers.Kestrel, PlayerName = "Kestrel" };
++            vm.SetPlayers(ProtoPlayers.Found, ProtoPlayers.Kestrel);
++            Assert.Equal("Kestrel", vm.PlayerName);
++            Shoot(vm, variant, "detect", "02-found");
++            // ...the user changes the tone and saves: the detected player stays (issue #6, second half).
++            vm.IsSavage = true;
++            Settings? saved = null;
++            vm.Saved += s => saved = s;
++            vm.SaveCommand.Execute(null);
++            Assert.Equal(ProtoPlayers.Kestrel, saved?.PlayerId);
++            Assert.False(saved!.PlayerPicked);
++            var again = Fresh(variant, saved);
++            again.SetPlayers(ProtoPlayers.Found, ProtoPlayers.Kestrel);
++            Shoot(again, variant, "detect", "03-reopened-after-save");
++
++            // notme: detection picked the duo partner; "That's not me", pick yourself, Save, reopen.
++            vm = Fresh(variant, app with { PlayerId = ProtoPlayers.Nightowl, PlayerName = "nightowl_rl" });
++            vm.SetPlayers(ProtoPlayers.Wrong, ProtoPlayers.Nightowl);
++            Shoot(vm, variant, "notme", "01-found-wrong");
++            vm.NotMeCommand.Execute(null);
++            Assert.True(vm.PickerOpen);
++            Shoot(vm, variant, "notme", "02-picker-open");
++            vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
++            Assert.False(vm.PickerOpen);
++            Assert.True(vm.PickedByHand);
++            Shoot(vm, variant, "notme", "03-picked");
++            saved = null;
++            vm.Saved += s => saved = s;
++            vm.SaveCommand.Execute(null);
++            Assert.Equal((ProtoPlayers.Kestrel, true), (saved!.PlayerId, saved.PlayerPicked));
++            again = Fresh(variant, saved);
++            again.SetPlayers(ProtoPlayers.Wrong, ProtoPlayers.Nightowl);
++            Assert.Equal("Kestrel", again.PlayerName); // detection never overrides a pick
++            Shoot(again, variant, "notme", "04-reopened");
++
++            // unsure: a fixed duo, both in every replay; the list opens by itself.
++            vm = Fresh(variant);
++            vm.SetPlayers(ProtoPlayers.Unsure, null);
++            Assert.True(vm.IsUnsure && vm.PickerOpen);
++            Shoot(vm, variant, "unsure", "01-which-one");
++            vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
++            Shoot(vm, variant, "unsure", "02-picked");
++
++            // empty: no replays in the folder yet.
++            vm = Fresh(variant);
++            vm.SetPlayers([], null);
++            Assert.True(vm.IsNoReplays);
++            Shoot(vm, variant, "empty", "01-no-replays");
++        }
++        finally { SettingsWindow.Motion = true; }
++    }, CancellationToken.None);
++}
+diff --git a/tests/CouchDebrief.Tests/ScreenshotTests.cs b/tests/CouchDebrief.Tests/ScreenshotTests.cs
+index b70b158..5b41d80 100644
+--- a/tests/CouchDebrief.Tests/ScreenshotTests.cs
++++ b/tests/CouchDebrief.Tests/ScreenshotTests.cs
+@@ -11,7 +11,7 @@ namespace CouchDebrief.Tests;
+ /// <summary>Renders the real windows headlessly. Set SCREENSHOT_DIR to keep the PNGs for a look.</summary>
+ public class ScreenshotTests
+ {
+-    static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
++    internal static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+ 
+     class TestApp : CouchDebrief.App.App
+     {
