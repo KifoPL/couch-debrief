@@ -548,6 +548,41 @@ public class PlayerPickerTests
     }
 
     [Fact]
+    public async Task A_pick_asks_john_again_only_about_the_newest_game()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        int asked = 0, running = 0, most = 0;
+        var vm = new MainViewModel(new Settings { AiModel = "some/model", AiKeyProtected = "x" })
+        {
+            History = history,
+            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(
+                DashboardFixture.Game(new DateTime(2026, 12, 17, 20, int.Parse(path), 0), win: true) with { PlayerId = history.PlayerId }),
+            AskCoach = async (_, _) =>
+            {
+                asked++;
+                most = Math.Max(most, ++running);
+                await Task.Yield();
+                running--;
+                return "A take.";
+            },
+        };
+        foreach (var path in new[] { "1", "2", "3" }) await vm.OnReplaySaved(path);
+        Assert.Equal(3, asked); // one take per game as each was saved
+
+        asked = most = 0;
+        history.SetPlayer("new");
+        await vm.OnPlayerChanged();
+        for (var i = 0; i < 200 && vm.Latest?.TakeState != TakeState.Ready; i++) await Task.Delay(10);
+        await Task.Delay(100); // room for any other take to start
+
+        Assert.Equal(1, asked);
+        Assert.Equal(1, most);
+        Assert.Equal(TakeState.Ready, vm.Latest!.TakeState);
+        Assert.Equal("3", vm.Latest.Path);
+    }
+
+    [Fact]
     public void Cancel_changes_nothing()
     {
         var vm = new SettingsViewModel(new Settings { PlayerId = Steam });

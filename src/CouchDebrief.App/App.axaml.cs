@@ -159,6 +159,7 @@ public partial class App : Application
                 }
                 if (id is null || id != _vm.Settings.PlayerId) return;
             }
+            ct.ThrowIfCancellationRequested(); // a pick meanwhile cancelled this scan: leave the history to the new one
             history.SetPlayer(id);
 
             var added = 0;
