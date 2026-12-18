@@ -126,6 +126,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     public string Status => (GameRunning, Replays.Count) switch
     {
+        // a replay saved after the game closed: he has the notepad out, so the line says so
+        (false, _) when Latest is { Reading: true } or { TakeState: TakeState.Pending } => $"{Settings.CoachFirst} is taking notes.",
         (false, _) => $"{Settings.CoachFirst} is on the couch until Rocket League starts.",
         (true, 0) => $"{Settings.CoachFirst} is watching. Save a replay and he'll have notes.",
         (true, var n) => $"{n} {(n == 1 ? "replay" : "replays")} this session. {Settings.CoachFirst} is taking notes.",
@@ -295,7 +297,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     void NotifyHero()
     {
-        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
+        foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction)])
             OnPropertyChanged(n);
     }
