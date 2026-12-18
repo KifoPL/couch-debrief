@@ -19,9 +19,9 @@ public static class CoachClient
     /// With <see cref="Settings.UseCopilot"/> the prompt goes to <paramref name="copilot"/> (system, user) instead of the endpoint.
     /// </summary>
     public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
-        GameVsUsual? usual = null, CopilotAsk? copilot = null)
+        GameVsUsual? usual = null, CopilotAsk? copilot = null, WinLossStat? focus = null)
     {
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus);
         return SendAsync(http, settings, key, system, user, copilot, ct);
     }
 

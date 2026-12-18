@@ -22,7 +22,8 @@ public sealed class GameHistory
     }
 
     // Bump when the analysis changes enough that cached metrics are wrong; old caches are then re-read.
-    const int CurrentVersion = 2; // 2: 3v3 counts every teammate (2v2 numbers unchanged)
+    // 2: 3v3 counts every teammate (2v2 numbers unchanged). 3: a double commit needs both going for the ball and a touch.
+    const int CurrentVersion = 3;
 
     static readonly JsonSerializerOptions Json = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
 

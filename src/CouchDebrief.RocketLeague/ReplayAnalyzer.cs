@@ -25,10 +25,14 @@ public static class ReplayAnalyzer
     const double Supersonic = 2200;
     /// <summary>Half-field split into thirds: |y| &gt; 1707 is a defensive/offensive third.</summary>
     public const double Third = 5120 * 2 / 3.0 / 2;
-    // double commit: both teammates within this distance of the ball
-    const double DcDistance = 600;
-    // strict double commit: also both closing on the ball at more than this, uu/s
-    const double DcStrictClosing = 300;
+    // double commit: you and a teammate both go for the same ball. Being near it together is not enough (a teammate
+    // rotating past, both shadowing in net): both must drive at it at once, close in, and the ball must be played.
+    const double DcDistance = 500;     // uu, both cars this close to the ball (about four car lengths)
+    const double DcClosing = 500;      // uu/s, both closing on the ball at more than this in the same frame
+    const double DcGap = 1.5;          // s, back within DcDistance sooner than this is the same play, counted once
+    const double DcTouchBefore = 0.1;  // s, a ball touch from this long before the play started still counts
+    // strict double commit: a double commit where both were also flat out at the ball, uu/s
+    const double DcStrictClosing = 1000;
     // whiff: you go for the ball (drive at it, facing it or jumping/flipping) and pass close without anyone touching it
     const double WhiffStart = 300;     // uu, car-ball distance where an approach starts being watched
     const double WhiffClose = 220;     // uu, closest approach must get under this (contact is ~110-180)
@@ -85,7 +89,10 @@ public static class ReplayAnalyzer
             DistBall, LastMan, MateDist, BothAhead, BoostCollected, BoostUsed;
         public int DoubleCommits, DcDef, DcMid, DcOff, DcAhead, DcTied, DcBehind, DcKickoff, DcStrict, DcsDef, DcsBehind,
             Whiffs, WhiffDef, WhiffOff, ShotAttempts;
-        public bool InDc, InStrictDc;
+        // the play in progress: when it started and was last close, and what was true where it started
+        public double DcStart = double.NegativeInfinity, DcLastNear = double.NegativeInfinity, DcStartY;
+        public int DcStartDiff;
+        public bool DcStartKickoff, DcCommitted, DcTouched, DcCounted, DcStrictCounted;
     }
 
     public static async Task<RocketLeagueMetrics?> AnalyzeAsync(string replayPath, string me, CancellationToken ct = default)
@@ -340,33 +347,46 @@ public static class ReplayAnalyzer
                     a.MateDist += mates.Min(m => (pos - m.Pos).Length) * dt;
                     if (pos.Y > bm.Y && mates.All(m => m.Pos.Y > bm.Y)) a.BothAhead += dt;
 
-                    var diff = teamScore[tm] - teamScore[1 - tm];
-                    var closeMates = distBall < DcDistance ? mates.Where(m => (m.Pos - bm).Length < DcDistance).ToList() : [];
-                    var close = closeMates.Count > 0;
-                    if (close && !a.InDc)
-                    {
-                        a.DoubleCommits++;
-                        if (bm.Y < -Third) a.DcDef++; else if (bm.Y > Third) a.DcOff++; else a.DcMid++;
-                        if (diff > 0) a.DcAhead++; else if (diff < 0) a.DcBehind++; else a.DcTied++;
-                        if (now - liveStart < 3) a.DcKickoff++;
-                    }
-                    a.InDc = close;
-
                     double ClosingOn(Vec carPos, Vec carVel)
                     {
                         var r = bm - carPos;
                         var dist = r.Length;
                         return carVel.MirrorY(sgn).Dot(r) / (dist == 0 ? 1.0 : dist);
                     }
-                    // at most one strict commit per loose (close) episode
-                    if (close && !a.InStrictDc && ClosingOn(pos, vel) > DcStrictClosing && closeMates.Any(m => ClosingOn(m.Pos, m.Vel) > DcStrictClosing))
+                    var closeMates = distBall < DcDistance ? mates.Where(m => (m.Pos - bm).Length < DcDistance).ToList() : [];
+                    if (closeMates.Count > 0)
                     {
-                        a.DcStrict++;
-                        if (bm.Y < -Third) a.DcsDef++;
-                        if (diff < 0) a.DcsBehind++;
-                        a.InStrictDc = true;
+                        if (now - a.DcLastNear > DcGap)
+                        {
+                            a.DcStart = now;
+                            a.DcStartY = bm.Y;
+                            a.DcStartDiff = teamScore[tm] - teamScore[1 - tm];
+                            a.DcStartKickoff = now - liveStart < 3;
+                            a.DcCommitted = a.DcTouched = a.DcCounted = a.DcStrictCounted = false;
+                        }
+                        a.DcLastNear = now;
+                        var meIn = ClosingOn(pos, vel);
+                        var theirs = closeMates.Max(m => ClosingOn(m.Pos, m.Vel));
+                        a.DcCommitted |= meIn > DcClosing && theirs > DcClosing;
+                        var strict = meIn > DcStrictClosing && theirs > DcStrictClosing;
+                        a.DcTouched |= ballJumps.Any(j => j.To >= a.DcStart - DcTouchBefore);
+                        if (a.DcCommitted && a.DcTouched && !a.DcCounted)
+                        {
+                            a.DcCounted = true;
+                            a.DoubleCommits++;
+                            if (a.DcStartY < -Third) a.DcDef++; else if (a.DcStartY > Third) a.DcOff++; else a.DcMid++;
+                            if (a.DcStartDiff > 0) a.DcAhead++; else if (a.DcStartDiff < 0) a.DcBehind++; else a.DcTied++;
+                            if (a.DcStartKickoff) a.DcKickoff++;
+                        }
+                        // at most one strict commit per double commit
+                        if (a.DcCounted && strict && !a.DcStrictCounted)
+                        {
+                            a.DcStrictCounted = true;
+                            a.DcStrict++;
+                            if (a.DcStartY < -Third) a.DcsDef++;
+                            if (a.DcStartDiff < 0) a.DcsBehind++;
+                        }
                     }
-                    if (!close) a.InStrictDc = false;
                 }
 
                 // whiffs, in raw world coordinates
