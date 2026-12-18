@@ -59,7 +59,6 @@ sealed class FakeReplay
     }
 
     public FakeReplay Ball(double x, double y, double z = 93, double vx = 0, double vy = 0, double vz = 0) => Body(BallId, x, y, z, vx, vy, vz);
-    public FakeReplay Car(int n, double x, double y, double z = 17, double vx = 0, double vy = 0, double vz = 0) => Body(10 + n, x, y, z, vx, vy, vz);
     /// <summary>Player n's Epic account id, as the network data's UniqueId carries it.</summary>
     public FakeReplay Epic(int n, string epicId) =>
         Update(20 + n, "Engine.PlayerReplicationInfo:UniqueId", new { UniqueId = new { system_id = 11, remote_id = new { Epic = epicId }, local_id = 0 } });
