@@ -67,6 +67,7 @@ a:hover { color: #ff7a5e; }
   background: var(--paper); color: var(--ink); padding: 0.5rem 1rem; border-radius: 999px; z-index: 10;
 }
 .skip:focus { top: 1rem; }
+.skip:hover { color: var(--ink); }
 
 /* Wordmark: the 256 icon art beside the name. */
 .wordmark {
