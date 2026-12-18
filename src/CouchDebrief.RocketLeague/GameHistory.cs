@@ -67,18 +67,21 @@ public sealed class GameHistory
         lock (_lock) return _store.Skipped.Contains(name) || _store.Games.Any(e => e.Game.File == name);
     }
 
-    public void Add(RocketLeagueMetrics game, DateTime written)
+    /// <param name="player">Who the game was read for; ignored when the history has moved to someone else since.</param>
+    public void Add(RocketLeagueMetrics game, DateTime written, string? player = null)
     {
         lock (_lock)
         {
+            if (player is not null && player != _store.PlayerId) return;
             _store.Games.RemoveAll(e => e.Game.File == game.File);
             _store.Games.Add(new(game, written));
         }
     }
 
-    public void Skip(string file)
+    public void Skip(string file, string? player = null)
     {
-        lock (_lock) _store.Skipped.Add(Path.GetFileName(file));
+        lock (_lock)
+            if (player is null || player == _store.PlayerId) _store.Skipped.Add(Path.GetFileName(file));
     }
 
     /// <summary>The games that count: duplicate saves dropped, 2v2 only, oldest first (see <see cref="ReplaySet.Select"/>).</summary>
