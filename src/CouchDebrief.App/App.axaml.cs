@@ -38,7 +38,7 @@ public partial class App : Application
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
             _vm = new MainViewModel(settings)
             {
-                OpenSettings = ShowSettings, Analyze = AnalyzeAsync, History = history,
+                OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
                     RocketLeague.Baseline.Compare(game, _vm.History.Games())),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
