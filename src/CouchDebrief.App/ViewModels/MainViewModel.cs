@@ -174,8 +174,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HeroPose), nameof(JohnAsleep))]
     public partial CoachMood Mood { get; private set; } = CoachMood.Smug;
-    /// <summary>Days off: idle John starts asleep on the couch.</summary>
-    public bool JohnAsleep => Mood == CoachMood.Asleep;
+    /// <summary>Days off: idle John starts asleep on the couch, unless he is telling you about an update.</summary>
+    public bool JohnAsleep => Mood == CoachMood.Asleep && !JohnUpdates;
     [ObservableProperty] public partial string? NextGame { get; private set; }
 
     [ObservableProperty]
@@ -333,7 +333,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void NotifyHero()
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
-                     nameof(HeroAction), nameof(HeroHasAction), nameof(StripTake), nameof(HasStripTake)])
+                     nameof(HeroAction), nameof(HeroHasAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep)])
             OnPropertyChanged(n);
     }
 
@@ -346,7 +346,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
-    public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : Coach;
+    public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : JohnUpdates ? JohnUpdateLine : Coach;
 
     /// <summary>Roasting while his take holds the bubble; taking notes from the replay landing until the take is in (errors leave
     /// notes); watching while the game runs.</summary>
@@ -354,12 +354,14 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         : Latest is { Reading: true } or { TakeState: TakeState.Pending } ? JohnState.Notes
         : GameRunning ? JohnState.Watching : JohnState.Idle;
 
-    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss, proud after a win; null while idle.</summary>
+    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss, proud after a win, watching an update
+    /// download; null while idle.</summary>
     public string? JohnReaction => JohnState switch
     {
         JohnState.Watching => "watching",
         JohnState.Notes => "notes",
         JohnState.Roasting => Latest!.IsWin ? "proud" : $"roast-{Settings.CoachTone.ToString().ToLowerInvariant()}",
+        _ when JohnUpdates && Update == UpdateStage.Downloading => "watching",
         _ => null,
     };
 
@@ -368,9 +370,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         JohnState.Roasting => Latest!.IsWin ? "proud" : "roast",
         JohnState.Notes => "notes",
-        _ => HeroSums ? SessionMood : Mood.ToString().ToLowerInvariant(),
+        _ => HeroSums ? SessionMood : JohnUpdates ? JohnUpdateFace : Mood.ToString().ToLowerInvariant(),
     };
-    public string HeroNote => HeroSession
+    public string HeroNote => JohnUpdates ? Update == UpdateStage.Available ? $"You're on {AppVersion}." : UpdateLine
+        : HeroSession
         ? SummaryState is TakeState.Ready or TakeState.None ? $"{When}: {SummaryRecord}." : SummaryNote
         : Latest is { } l
         ? l.TakeState switch
@@ -380,8 +383,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             _ => l.TakeNote,
         }
         : Status;
-    public bool HeroPending => HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
-    public string HeroAction => Action(HeroSession ? SummaryState : Latest?.TakeState);
+    public bool HeroPending => JohnUpdates ? Update == UpdateStage.Downloading : HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
+    public string HeroAction => JohnUpdates ? UpdateAction : Action(HeroSession ? SummaryState : Latest?.TakeState);
     public bool HeroHasAction => HeroAction.Length > 0;
 
     string Action(TakeState? state) => state switch
@@ -396,6 +399,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [RelayCommand]
     void RunHeroAction()
     {
+        if (JohnUpdates) { _ = RunUpdate(); return; }
         if (HeroSession)
         {
             if (SummaryState is TakeState.NoKey or TakeState.BadKey) ShowSettings();

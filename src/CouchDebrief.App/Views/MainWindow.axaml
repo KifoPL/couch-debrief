@@ -109,7 +109,7 @@
                             <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Text="{Binding Latest.Verdict, FallbackValue=''}" />
                         </Grid>
-                        <ProgressBar Classes="pending" IsIndeterminate="True" Background="{StaticResource SeamBrush}"
+                        <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
                         <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding HeroHasAction}"

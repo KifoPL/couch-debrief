@@ -41,8 +41,14 @@ public partial class App : Application
 
             _playLog = PlayLog.Load();
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
+            var updater = new Updater();
             _vm = new MainViewModel(settings)
             {
+                // Only an installed copy can update; a run from source shows its version and nothing else.
+                CheckUpdate = updater.IsInstalled ? updater.Check : null,
+                DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
+                ApplyUpdate = updater.ApplyAndRestart,
+                AppVersion = updater.Version,
                 OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
                     RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot),
@@ -85,6 +91,7 @@ public partial class App : Application
             };
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
+            _ = _vm.CheckForUpdate(_cts.Token);
         }
         base.OnFrameworkInitializationCompleted();
     }
@@ -264,6 +271,7 @@ public partial class App : Application
         // Save builds on the app's settings of that moment: detection may have found the player since this opened.
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
         {
+            Updates = _vm,
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
             CheckPlan = (token, ct) => CopilotCoach.CheckPlanAsync(token, ct),
