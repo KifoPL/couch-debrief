@@ -43,11 +43,13 @@ public partial class App : Application
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
                     RocketLeague.Baseline.Compare(game, _vm.History.Games())),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
-                // shortcut: in memory, so takes and summaries are lost on restart; issue #4 swaps in a file-backed store here
-                Debriefs = new RocketLeague.InMemoryDebriefStore(),
+                Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
+                GameStartedAt = () => System.Diagnostics.Process.GetProcessesByName("RocketLeague")
+                    .Select(p => { try { return (DateTime?)p.StartTime; } catch (Exception) { return null; } }).Min(),
             };
             _vm.PlaySessions = _playLog.Sessions;
             _vm.Refresh();
+            _vm.Restore(); // the last session, its takes and summary, until Rocket League starts again
             if (TrayIcon.GetIcons(this) is [var tray, ..]) _ = new John.TrayJohn(tray, _vm);
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
@@ -94,6 +96,7 @@ public partial class App : Application
             {
                 if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
                 _vm.History.SetPlayer(found);
+                _vm.Debriefs.SetPlayer(found);
                 _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
                 _vm.Settings.Save();
                 _ = LoadPlayersAsync(); // an open Settings window shows who was found
@@ -163,6 +166,7 @@ public partial class App : Application
             }
             ct.ThrowIfCancellationRequested(); // a pick meanwhile cancelled this scan: leave the history to the new one
             history.SetPlayer(id);
+            _vm.Debriefs.SetPlayer(id);
 
             var added = 0;
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
@@ -216,6 +220,7 @@ public partial class App : Application
             {
                 _scan?.Cancel(); // the old player's scan stops before the history is cleared
                 _vm.History.SetPlayer(saved.PlayerId!);
+                _vm.Debriefs.SetPlayer(saved.PlayerId!); // takes and summaries were the old player's
             }
             _vm.Settings = saved; // a new folder swaps the watcher, which scans it
             if (newPlayer)

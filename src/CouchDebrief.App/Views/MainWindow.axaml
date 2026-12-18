@@ -46,6 +46,15 @@
                 </Animation>
             </Style.Animations>
         </Style>
+        <!-- A match saved twice stays on the list as one quiet line: counted once, no take. -->
+        <Style Selector="Border.cushion.dupe">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Border.cushion.dupe TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
         <!-- Verdict chip: an arrow and a word, so it never rests on colour; teal only confirms "better". -->
         <Style Selector="Border.verdict">
             <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
@@ -129,6 +138,8 @@
                     <StackPanel Grid.Column="1" Spacing="3">
                         <TextBlock Classes="label" Text="{Binding SummaryTitle}" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryLine}" />
+                        <!-- B: after a restart John's summary waits here, his bubble is back on his usual line. -->
+                        <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding HasStripTake}" Text="{Binding StripTake}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -351,7 +362,7 @@
             </StackPanel>
 
             <StackPanel Spacing="10" IsVisible="{Binding ShowSession}">
-                <TextBlock Classes="label" Text="This session" />
+                <TextBlock Classes="label" Text="{Binding SessionHeader}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyHint}" IsVisible="{Binding !HasReplays}" />
 
                 <ItemsControl ItemsSource="{Binding Replays}" IsVisible="{Binding HasReplays}">
@@ -360,7 +371,7 @@
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReplayEntry">
-                            <Border Classes="cushion" Padding="16,12">
+                            <Border Classes="cushion" Padding="16,12" Classes.dupe="{Binding Duplicate}">
                                 <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto">
                                     <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
                                     <TextBlock Grid.Column="1" FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Title}"

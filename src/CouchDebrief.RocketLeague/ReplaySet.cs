@@ -65,8 +65,7 @@ public static class ReplaySet
         // by a few seconds between the copies, so allow 30 s.
         var unique = new List<RocketLeagueMetrics>();
         foreach (var g in games.OrderBy(g => g.Written).Select(g => g.Game))
-            if (!unique.Any(u => u.Score == g.Score && Math.Abs(u.LengthSeconds - g.LengthSeconds) <= 30
-                                 && u.Players.Count == g.Players.Count && u.Players.Keys.All(g.Players.ContainsKey)))
+            if (!unique.Any(u => SameMatch(u, g)))
                 unique.Add(g);
 
         var kept = unique.OrderBy(g => g.Date, StringComparer.Ordinal)
@@ -76,6 +75,11 @@ public static class ReplaySet
             .ToList();
         return last > 0 && last < kept.Count ? kept.GetRange(kept.Count - last.Value, last.Value) : kept;
     }
+
+    /// <summary>The same match saved twice: same players and score, recorded length within 30 s (rl_analyze.py's rule).</summary>
+    public static bool SameMatch(RocketLeagueMetrics a, RocketLeagueMetrics b) =>
+        a.Score == b.Score && Math.Abs(a.LengthSeconds - b.LengthSeconds) <= 30
+        && a.Players.Count == b.Players.Count && a.Players.Keys.All(b.Players.ContainsKey);
 
     public static ReplaySummary Summarize(IReadOnlyList<RocketLeagueMetrics> games)
     {

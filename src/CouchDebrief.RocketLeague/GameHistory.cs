@@ -82,6 +82,17 @@ public sealed class GameHistory
         }
     }
 
+    /// <summary>The copy of this match written before it under another file name, if it was saved twice; that copy is the one that counts.</summary>
+    public RocketLeagueMetrics? EarlierCopy(RocketLeagueMetrics game)
+    {
+        lock (_lock)
+        {
+            var written = _store.Games.FirstOrDefault(e => e.Game.File == game.File)?.Written ?? DateTime.MaxValue;
+            return _store.Games.Where(e => e.Game.File != game.File && e.Written <= written && ReplaySet.SameMatch(e.Game, game))
+                .OrderBy(e => e.Written).Select(e => e.Game).FirstOrDefault();
+        }
+    }
+
     public void Skip(string file, string? player = null)
     {
         lock (_lock)
