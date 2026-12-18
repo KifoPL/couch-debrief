@@ -24,6 +24,7 @@ screenshots, not the long back-and-forth that produced them.
 | Implement | `implement` agent (fresh, after approval)        | [references/implement-agent.md](references/implement-agent.md) |
 | Test      | `test` agent (fresh)                             | [references/test-agent.md](references/test-agent.md)           |
 | Ship      | `ship` agent (fresh): `/done` until released     | [references/ship-agent.md](references/ship-agent.md)           |
+| Art       | `artist` agent, `model: "fable"`, when anything is drawn | [references/artist-agent.md](references/artist-agent.md) |
 
 Track the numbered steps below with the plan tool so the user sees progress.
 
@@ -52,6 +53,13 @@ feature branch and is merged by **rebase** (never squash, never a merge commit).
   `.agents/skills/ship-feature/references/<stage>-agent.md` and follow it", plus the slug, the worktree
   path, the issue number if any, and what the previous agent reported that this one needs. Never paste the
   user conversation.
+- **UI work uses `impeccable`.** Every agent that designs, builds or changes UI (views, layout, copy,
+  motion, polish) invokes the `impeccable` skill for it. Say so in each `design` and `implement` prompt.
+- **Drawing goes to Fable.** Any new or changed art (John's expressions or poses, icons, illustrations,
+  SVG) is drawn by an `artist` agent spawned with `model: "fable"`, never by `design` or `implement`. Spawn
+  it alongside `design` with the art it must make and the folder to write into
+  (`docs/design-mockups/<slug>-prototype/art/`); `design` wires placeholders until the art lands. Tweaks to
+  the art go to the same `artist`.
 - **No attribution, anywhere.** No `Co-Authored-By`, `Claude-Session`, "Requested by", attribution comments
   or "Generated with Claude Code" footers in commits, PR bodies, PR comments or issues. Tell every agent
   that touches git or GitHub.
