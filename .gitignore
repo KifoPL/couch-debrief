@@ -487,3 +487,6 @@ graphify-out/
 # impeccable local consent
 .impeccable/config.local.json
 artifacts/
+
+# Rendered by tools/docs/build-docs.cs in the Pages workflow
+site/docs/
