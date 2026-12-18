@@ -3,7 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+'] # plain vX.Y.Z only: a v1.0.0-rc1 must never reach stable installs
   pull_request:
   workflow_dispatch:
 
@@ -46,11 +46,14 @@ jobs:
         if: github.event_name != 'pull_request'
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          plain='^v[0-9]+\.[0-9]+\.[0-9]+$'
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            # also guards a manual run on some other tag
+            [[ "$GITHUB_REF_NAME" =~ $plain ]] || { echo "::error::Only plain vX.Y.Z tags are released"; exit 1; }
             version="${GITHUB_REF_NAME#v}"
             channel=win
           else
-            last=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+            last=$(git tag --list 'v*' | { grep -E "$plain" || true; } | sort -V | tail -n 1)
             if [[ -z "$last" ]]; then next=0.1.0
             else IFS=. read -r major minor patch <<< "${last#v}"; next="$major.$minor.$((patch + 1))"
             fi
@@ -70,14 +73,14 @@ jobs:
           gh release delete dev --cleanup-tag --yes || true
           gh release create dev artifacts/releases/* --prerelease --target "$GITHUB_SHA" \
             --title "Dev build $VERSION" \
-            --notes "Latest build of main (${GITHUB_SHA::7}). Run CouchDebrief-dev-Setup.exe to install (it updates itself to newer dev builds), or unzip CouchDebrief-dev-Portable.zip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
+            --notes "Latest build of main (${GITHUB_SHA::7}). Run CouchDebrief-dev-Setup.exe to install (it updates itself to newer dev builds), or unzip CouchDebrief-dev-Portable.zip anywhere and run Couch Debrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
 
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" artifacts/releases/* --verify-tag \
             --title "Couch Debrief $VERSION" \
-            --notes "Run CouchDebrief-win-Setup.exe to install for your Windows account (no admin needed); it checks for updates on start. Or unzip CouchDebrief-win-Portable.zip anywhere and run CouchDebrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
+            --notes "Run CouchDebrief-win-Setup.exe to install for your Windows account (no admin needed); it checks for updates on start. Or unzip CouchDebrief-win-Portable.zip anywhere and run Couch Debrief.exe. Not code-signed yet, so Windows SmartScreen warns on first run: More info, then Run anyway."
