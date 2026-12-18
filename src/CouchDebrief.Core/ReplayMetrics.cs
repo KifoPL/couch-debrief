@@ -11,6 +11,8 @@ public record ReplayMetrics
     public required string Map { get; init; }
     /// <summary>The player being coached; a key of <see cref="Players"/> when they were tracked.</summary>
     public required string Me { get; init; }
+    /// <summary>The key of the player this was read for (Settings.PlayerId at the time); null in older caches.</summary>
+    public string? PlayerId { get; init; }
     /// <summary>"W" or "L" from <see cref="Me"/>'s point of view.</summary>
     public required string Result { get; init; }
     public required string Score { get; init; }

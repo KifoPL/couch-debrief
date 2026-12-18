@@ -50,8 +50,15 @@ public partial class SettingsViewModel
     public bool IsLooking => Lookup == PlayerLookup.Looking;
     public bool IsNoReplays => Lookup == PlayerLookup.NoReplays;
     public bool ShowPlayerRow => Player is not null && Lookup == PlayerLookup.Found && !PickerOpen;
-    public string PlayerName => Player?.Name ?? "";
-    public string PlayerLine => Player is null ? "" : string.Join(" · ", new[] { PickedByHand ? "Picked by you" : "", Player.Line }.Where(s => s.Length > 0));
+    /// <summary>Settings from before PlayerName, for someone not in the recent replays: no name to show, but still the saved player.</summary>
+    public string PlayerName => Player is null ? "" : Player.Name.Length > 0 ? Player.Name : "Your saved player";
+    public string PlayerLine => Player is null ? "" : string.Join(" · ", new[]
+    {
+        PickedByHand ? "Picked by you" : "",
+        Player.Line.Length > 0 || !_loaded ? Player.Line : "Not in your recent replays",
+    }.Where(s => s.Length > 0));
+
+    bool _loaded; // the players from the replays are in
 
     string Coach => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
     public string LookingLine => $"{Coach} is looking for you in your replays…";
@@ -84,8 +91,8 @@ public partial class SettingsViewModel
         NotMeCommand.NotifyCanExecuteChanged();
 
         var current = PickedByHand || _chosen ? keep?.Id : detectedId ?? keep?.Id;
-        // The saved player outside the recent replays stays, if there is a name to show for them.
-        Player = Players.FirstOrDefault(p => p.Id == current) ?? (current == keep?.Id && keep?.Name.Length > 0 ? keep : null);
+        _loaded = true;
+        Player = Players.FirstOrDefault(p => p.Id == current) ?? (current == keep?.Id ? keep : null);
         foreach (var p in Players) p.IsSelected = p == Player;
         Lookup = Player is not null ? PlayerLookup.Found
             : stillLooking ? PlayerLookup.Looking
@@ -93,6 +100,7 @@ public partial class SettingsViewModel
             : PlayerLookup.Unsure;
         // No clear answer: the list is the question, so it opens by itself. A list the user opened ("That's not me") stays open.
         PickerOpen = Lookup == PlayerLookup.Unsure || (PickerOpen && keep is not null && Player is not null);
+        OnPropertyChanged(nameof(PlayerLine)); // the same saved player may now be "not in your recent replays"
     }
 
     /// <summary>The list needs the players from the replays; until they are read there is nothing to pick from.</summary>

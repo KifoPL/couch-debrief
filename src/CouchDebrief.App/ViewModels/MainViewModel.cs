@@ -421,13 +421,19 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         var analysed = false;
         try
         {
+            var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime();
             var game = await Task.Run(() => analyze(path, ct), ct);
+            // A new player was picked in Settings while this was read: read it again for them, once.
+            if (game is not null && !History.Add(game, written))
+            {
+                game = await Task.Run(() => analyze(path, ct), ct);
+                if (game is not null && !History.Add(game, written)) game = null;
+            }
             if (game is null) { entry.Details = "Couldn't find you in this replay."; return; }
             entry.Title = GameNotes.Headline(game);
             entry.Details = GameNotes.Details(game);
             entry.IsWin = game.Result == "W";
             entry.Game = game;
-            History.Add(game, File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime());
             await Task.Run(History.Save, ct);
             entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();

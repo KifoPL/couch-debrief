@@ -307,6 +307,38 @@ public class PlayerPickerTests
     }
 
     [Fact]
+    public void A_saved_player_with_no_name_outside_the_recent_replays_stays_the_player()
+    {
+        var vm = Open(new Settings { PlayerId = "76561198000000001" }, out var save);
+        vm.SetPlayers(Wrong, null); // not among them, no clear winner either
+
+        Assert.Equal(PlayerLookup.Found, vm.Lookup);
+        Assert.False(vm.PickerOpen); // not "Which one is you?": someone is saved
+        Assert.True(vm.ShowPlayerRow);
+        Assert.Equal(("Your saved player", "Not in your recent replays"), (vm.PlayerName, vm.PlayerLine));
+        Assert.True(vm.NotMeCommand.CanExecute(null));
+        Assert.Equal("76561198000000001", save()!.PlayerId);
+    }
+
+    /// <summary>Regression: a pick saved while a new replay was read let the old player's game into the new history.</summary>
+    [Fact]
+    public async Task A_replay_read_for_the_previous_player_stays_out_of_the_new_history()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var gate = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var vm = new MainViewModel(new Settings()) { History = history, Analyze = (_, _) => gate.Task };
+
+        var saving = vm.OnReplaySaved("live.replay");
+        history.SetPlayer("new"); // the pick lands mid-analysis
+        gate.SetResult(DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true) with { PlayerId = "old" });
+        await saving;
+
+        Assert.Empty(history.Games());
+        Assert.Equal("Couldn't find you in this replay.", vm.Replays[0].Details);
+    }
+
+    [Fact]
     public void Not_me_waits_for_the_players_from_the_replays()
     {
         var vm = new SettingsViewModel(new Settings { PlayerId = Steam, PlayerName = "nightowl_rl" });
@@ -324,16 +356,16 @@ public class PlayerPickerTests
     {
         var history = GameHistory.InMemory();
         history.SetPlayer(Steam);
-        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true) with { PlayerId = Steam };
         history.SetPlayer(Kestrel); // the pick, while the old scan is mid-replay
 
-        history.Add(game, DateTime.UtcNow, Steam);
+        history.Add(game, DateTime.UtcNow);
         history.Skip("old.replay", Steam);
 
         Assert.Empty(history.Games());
         Assert.False(history.Knows(game.File)); // the new scan still reads both for the new player
         Assert.False(history.Knows("old.replay"));
-        history.Add(game, DateTime.UtcNow, Kestrel);
+        history.Add(game with { PlayerId = Kestrel }, DateTime.UtcNow);
         Assert.Single(history.Games());
     }
 

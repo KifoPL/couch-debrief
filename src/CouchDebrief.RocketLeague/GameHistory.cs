@@ -67,14 +67,15 @@ public sealed class GameHistory
         lock (_lock) return _store.Skipped.Contains(name) || _store.Games.Any(e => e.Game.File == name);
     }
 
-    /// <param name="player">Who the game was read for; ignored when the history has moved to someone else since.</param>
-    public void Add(RocketLeagueMetrics game, DateTime written, string? player = null)
+    /// <summary>Keeps a game, unless it was read for someone else than the history is for now (a pick made meanwhile).</summary>
+    public bool Add(RocketLeagueMetrics game, DateTime written)
     {
         lock (_lock)
         {
-            if (player is not null && player != _store.PlayerId) return;
+            if (game.PlayerId is { } player && player != _store.PlayerId) return false;
             _store.Games.RemoveAll(e => e.Game.File == game.File);
             _store.Games.Add(new(game, written));
+            return true;
         }
     }
 
