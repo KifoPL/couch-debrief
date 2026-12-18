@@ -1,0 +1,290 @@
+using Avalonia.Headless;
+using Avalonia.Threading;
+using CouchDebrief.App.ViewModels;
+using CouchDebrief.App.Views;
+using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
+
+namespace CouchDebrief.Tests;
+
+/// <summary>Issue #4: the last session across a restart, a restart mid-session and a duplicate save, with a screenshot of every stage.</summary>
+public class HistoryRestartsTests
+{
+    static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
+    const string SummaryText = "One win, two losses. Your losses had fewer double commits than usual, but you shot like the net owed you money. Set it up first.";
+
+    static readonly (RocketLeagueMetrics Game, string Take)[] Tonight =
+    [
+        (DashboardFixture.Game(new(2026, 12, 17, 20, 7, 0), win: false, dc: 4, missed: 2),
+            "Four double commits is two fewer than your usual loss. Still a loss. Down a goal, the second man waits."),
+        (DashboardFixture.Game(new(2026, 12, 17, 20, 16, 0), win: true, dc: 6, goals: 2),
+            "You won with six double commits, nearly double your usual win. Lucky. Call it early: mine or yours."),
+        (DashboardFixture.Game(new(2026, 12, 17, 20, 24, 0), win: false, dc: 5, missed: 6),
+            "Six missed shots, your usual loss has two. Take the touch to set it up before you shoot."),
+    ];
+
+    sealed class Run(string dir)
+    {
+        public DateTime Clock = Now;
+        public string History => Path.Combine(dir, "history.json");
+        public string Debriefs => Path.Combine(dir, "debriefs.json");
+        public readonly List<string> Asked = [];
+        public int SessionAsks;
+    }
+
+    static Run NewRun()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "cd-history-restarts", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        var run = new Run(dir);
+        var h = GameHistory.Load("me", run.History);
+        foreach (var g in DashboardFixture.HistoryWithPast(Now).Games()) h.Add(g, Dashboard.PlayedAt(g)!.Value.ToUniversalTime());
+        h.Save();
+        return run;
+    }
+
+    /// <summary>The app as App.axaml.cs builds it on launch, on the run's files, fixture games and a fake coach.</summary>
+    static MainViewModel Launch(Run run, bool running, bool key = true, DateTime? gameStartedAt = null,
+        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false)
+    {
+        var vm = new MainViewModel(key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings())
+        {
+            History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
+            Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
+            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>((games ?? (x => Tonight[int.Parse(x)].Game))(p)),
+            AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
+            AskSession = (_, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
+        };
+        vm.Refresh();
+        vm.Restore();
+        vm.GameRunning = running;
+        Dispatcher.UIThread.RunJobs();
+        return vm;
+    }
+
+    static void Save(Run run, MainViewModel vm, string path, DateTime at)
+    {
+        run.Clock = at;
+        var t = vm.OnReplaySaved(path);
+        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
+        run.Clock = Now;
+        vm.Refresh();
+    }
+
+    static void Close(MainViewModel vm)
+    {
+        vm.GameRunning = false;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>Tonight's three games played and the game closed, with or without a key.</summary>
+    static Run PlayedTonight(bool key = true, bool summaryFails = false)
+    {
+        var run = NewRun();
+        var vm = Launch(run, running: true, key: key, summaryFails: summaryFails);
+        for (var i = 0; i < 3; i++) Save(run, vm, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
+        Close(vm);
+        return run;
+    }
+
+    static readonly (string Size, double Width, bool Full)[] Sizes =
+        [("960x680", 960, false), ("720x680", 720, false), ("960-full", 960, true), ("720-full", 720, true)];
+
+    static void Shoot(MainViewModel vm, string name)
+    {
+        foreach (var (size, width, full) in Sizes)
+        {
+            var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"{name} {size}");
+            var frame = w.CaptureRenderedFrame();
+            Assert.NotNull(frame);
+            if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
+            {
+                Directory.CreateDirectory(dir);
+                using var f = File.Create(Path.Combine(dir, $"{name}-{size}.png"));
+                frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+            }
+            w.Close();
+        }
+    }
+
+    static Task Stage(Action body) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try { body(); }
+        finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task Restart_brings_the_last_session_back() => Stage(() =>
+    {
+        var run = PlayedTonight();
+
+        // 01: the same night, a minute after quitting and starting the app again.
+        run.Clock = Now.AddMinutes(20);
+        var same = Launch(run, running: false);
+        Assert.True(same.Restored);
+        Assert.Equal(3, same.Replays.Count);
+        Assert.Equal(TakeState.Ready, same.SummaryState);
+        Assert.Equal(SummaryText, same.SummaryTake);
+        Assert.Equal(Tonight[2].Take, same.Replays[0].Take);
+        Assert.All(same.Replays, r => { Assert.Equal(TakeState.Ready, r.TakeState); Assert.True(r.HasVs); });
+        Assert.Equal([.. Tonight.Reverse().Select(t => t.Game.File)], same.Replays.Select(r => r.Game!.File));
+        Assert.True(same.HasSummary);
+        Assert.Equal("1 W · 2 L in 41 min", same.SummaryRecord); // played time from the play log
+        Assert.Equal(("Tonight", "This session"), (same.When, same.SessionHeader));
+        Assert.False(same.HeroSession); // John is back on his usual line
+        Assert.False(same.HeroVerdict);
+        Assert.Equal($"“{SummaryText}”", same.StripTake);
+        Shoot(same, "restart-01-same-night");
+
+        // 02: the next morning: time words move to "Last night".
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var morning = Launch(run, running: false);
+        Assert.Equal("Last night", morning.When);
+        Assert.Equal("Last night's session", morning.SessionHeader);
+        Shoot(morning, "restart-02-next-morning");
+
+        // 03: three days later.
+        run.Clock = Now.Date.AddDays(3).AddHours(18);
+        var later = Launch(run, running: false);
+        Assert.Equal("Thursday", later.When); // 2026-12-17
+        Assert.Equal("Thursday's session", later.SessionHeader);
+        Shoot(later, "restart-03-days-later");
+
+        // 04: Rocket League starts again: the old session gives way to a fresh one.
+        run.Clock = Now.Date.AddDays(1).AddHours(19);
+        var again = Launch(run, running: false);
+        again.GameRunning = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(again.Restored);
+        Assert.Empty(again.Replays);
+        Assert.False(again.HasSummary);
+        Shoot(again, "restart-04-game-starts-again");
+    });
+
+    [Fact]
+    public Task Restart_without_a_summary_line() => Stage(() =>
+    {
+        // 05: no key that night: numbers come back, John's line can't.
+        var run = PlayedTonight(key: false);
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var vm = Launch(run, running: false, key: false);
+        Assert.Equal(TakeState.NoKey, vm.SummaryState);
+        Shoot(vm, "restart-05-no-key");
+
+        // 06: the AI failed that night, a key is set now.
+        var failed = PlayedTonight(summaryFails: true);
+        failed.Clock = Now.Date.AddDays(1).AddHours(9);
+        var vm2 = Launch(failed, running: false);
+        Assert.Equal(TakeState.None, vm2.SummaryState);
+        Assert.Equal("", vm2.StripTake);
+        var asks = failed.SessionAsks;
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(asks, failed.SessionAsks); // launch does not ask John again
+        Shoot(vm2, "restart-06-summary-had-failed");
+    });
+
+    /// <summary>The app restarts while Rocket League keeps running: the session picks up from when the game started.</summary>
+    [Fact]
+    public Task Restart_mid_session_resumes_it() => Stage(() =>
+    {
+        var run = NewRun();
+        var started = Now.AddMinutes(-41);
+        var first = Launch(run, running: true, gameStartedAt: started);
+        for (var i = 0; i < 2; i++) Save(run, first, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
+        Shoot(first, "resume-01-two-games");
+
+        run.Clock = Now.AddMinutes(-7);
+        var back = Launch(run, running: true, gameStartedAt: started);
+        Assert.Equal(2, back.Replays.Count);
+        Assert.Equal(Tonight[1].Take, back.Replays[0].Take);
+        Shoot(back, "resume-02-after-restart");
+
+        Save(run, back, "2", Dashboard.PlayedAt(Tonight[2].Game)!.Value);
+        Close(back);
+        Assert.Equal(3, back.Summary!.Games);
+        Shoot(back, "resume-03-closed");
+    });
+
+    /// <summary>Picking another player in Settings drops the old player's restored session and clears the debrief store.</summary>
+    [Fact]
+    public Task Player_pick_clears_the_debriefs() => Stage(() =>
+    {
+        var run = PlayedTonight();
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var vm = Launch(run, running: false);
+        Assert.True(vm.Restored);
+        vm.History.SetPlayer("someone-else");
+        vm.Debriefs.SetPlayer("someone-else");
+        var t = vm.OnPlayerChanged();
+        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
+        Assert.False(vm.Restored);
+        Assert.Empty(vm.Replays);
+        Assert.False(vm.HasSummary);
+        Assert.Empty(FileDebriefStore.Load("someone-else", run.Debriefs).Sessions());
+        Assert.Empty(FileDebriefStore.Load("me", run.Debriefs).Sessions()); // the file now belongs to the new player
+    });
+
+    /// <summary>The same match saved again under another name: one quiet line, no take, counted once.</summary>
+    [Fact]
+    public Task Duplicate_save_counts_once() => Stage(() =>
+    {
+        var run = NewRun();
+        var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay", LengthSeconds = Tonight[0].Game.LengthSeconds + 3 };
+        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
+        Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
+        Save(run, vm, "1", Dashboard.PlayedAt(Tonight[1].Game)!.Value);
+        Save(run, vm, "copy", Now.AddMinutes(-2));
+        Assert.True(vm.Replays[0].Duplicate);
+        Assert.Equal(2, run.Asked.Count);
+        Assert.Equal("Saved twice", vm.Replays[0].Title);
+        Assert.Equal("Same match as your 20:07 loss. Counted once.", vm.Replays[0].Details);
+        Assert.Null(vm.Replays[0].Game);
+        Assert.StartsWith("2 replays this session", vm.Status);
+        Assert.Equal(vm.Replays[1], vm.Latest);
+        Shoot(vm, "duplicate-01-saved-twice");
+
+        Close(vm);
+        Assert.Equal((1, 1), (vm.Summary!.Wins, vm.Summary.Losses));
+        Shoot(vm, "duplicate-02-closed");
+    });
+
+    /// <summary>A copy saved on another day names the first copy's weekday, in English whatever the machine's culture.</summary>
+    [Fact]
+    public Task Duplicate_from_another_day_names_the_weekday() => Stage(() =>
+    {
+        var run = NewRun();
+        var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay" };
+        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
+        Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new("pl-PL");
+        try
+        {
+            run.Clock = Now.Date.AddDays(1).AddHours(19);
+            var t = vm.OnReplaySaved("copy");
+            while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = null;
+        }
+        Assert.Equal("Same match as your Thu 20:07 loss. Counted once.", vm.Replays[0].Details);
+    });
+
+    /// <summary>A corrupt debriefs.json loads empty, the launch still restores nothing and history.json is untouched.</summary>
+    [Fact]
+    public Task Corrupt_debriefs_file_loses_nothing_else() => Stage(() =>
+    {
+        var run = PlayedTonight();
+        var history = File.ReadAllText(run.History);
+        File.WriteAllText(run.Debriefs, "{ not json");
+        run.Clock = Now.Date.AddDays(1).AddHours(9);
+        var vm = Launch(run, running: false);
+        Assert.False(vm.Restored);
+        Assert.Empty(vm.Replays);
+        Assert.True(vm.HasGames);
+        Assert.Equal(history, File.ReadAllText(run.History));
+    });
+}
