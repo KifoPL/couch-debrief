@@ -28,6 +28,11 @@ approval still holds. Facts a fresh implementer needs; no narrative.
 
 ## 2. Build the prototype in the real app
 
+Invoke the `impeccable` skill for every UI decision (layout, hierarchy, copy, motion, polish). Do not
+draw art yourself: new or changed art (John's moods, icons, illustrations) comes from the Fable `artist`
+agent into `docs/design-mockups/<slug>-prototype/art/`. Until it lands, wire a placeholder in its place;
+if your prompt names no artist and the change needs new art, list it under "Art needed" in your report.
+
 **The prototype must look exactly like the real app**, so build it in the app itself, never as a
 hand-made copy (HTML, Figma-style drawings or a separate Avalonia project drift from the real look):
 
