@@ -45,21 +45,37 @@ public class HistoryRestartsTests
 
     /// <summary>The app as App.axaml.cs builds it on launch, on the run's files, fixture games and a fake coach.</summary>
     static MainViewModel Launch(Run run, bool running, bool key = true, DateTime? gameStartedAt = null,
-        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false)
+        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false, bool polled = true)
     {
         var vm = new MainViewModel(key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings())
         {
             History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
             Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
-            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>((games ?? (x => Tonight[int.Parse(x)].Game))(p)),
+            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>((games ?? Tonights)(p)),
             AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
             AskSession = (_, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
         };
         vm.Refresh();
         vm.Restore();
-        vm.GameRunning = running;
+        if (polled) vm.GameRunning = running; // the watcher's first poll
         Dispatcher.UIThread.RunJobs();
         return vm;
+    }
+
+    /// <summary>A save by index ("0") or a game read again by its file name (the path of a game put back on the list).</summary>
+    static RocketLeagueMetrics Tonights(string path) =>
+        int.TryParse(path, out var i) ? Tonight[i].Game : Tonight.First(t => t.Game.File == Path.GetFileName(path)).Game;
+
+    static void InCulture(string name, Action body)
+    {
+        var culture = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new(name);
+        try { body(); }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = null;
+        }
     }
 
     static void Save(Run run, MainViewModel vm, string path, DateTime at)
@@ -249,28 +265,99 @@ public class HistoryRestartsTests
         Shoot(vm, "duplicate-02-closed");
     });
 
-    /// <summary>A copy saved on another day names the first copy's weekday, in English whatever the machine's culture.</summary>
-    [Fact]
-    public Task Duplicate_from_another_day_names_the_weekday() => Stage(() =>
+    /// <summary>
+    /// Card times and the "Saved twice" line read the same on any machine: an English weekday (Polish gives "czw."),
+    /// and a colon in the time (Finnish gives "20.07").
+    /// </summary>
+    [Theory]
+    [InlineData("pl-PL")]
+    [InlineData("fi-FI")]
+    public Task Times_and_weekdays_do_not_follow_the_machine_culture(string culture) => Stage(() => InCulture(culture, () =>
     {
         var run = NewRun();
         var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay" };
-        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
+        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonights(p));
         Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
-        var culture = System.Globalization.CultureInfo.CurrentCulture;
-        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.DefaultThreadCurrentCulture = new("pl-PL");
-        try
-        {
-            run.Clock = Now.Date.AddDays(1).AddHours(19);
-            var t = vm.OnReplaySaved("copy");
-            while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
-        }
-        finally
-        {
-            System.Globalization.CultureInfo.CurrentCulture = culture;
-            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = null;
-        }
+        Assert.Equal("20:07", vm.Replays[0].Time);
+
+        var resumed = Launch(run, running: true, gameStartedAt: Now.AddMinutes(-41)); // put back on the list after a restart
+        Assert.Equal("20:07", resumed.Replays[0].Time);
+
+        run.Clock = Now.Date.AddDays(1).AddHours(19);
+        var t = vm.OnReplaySaved("copy");
+        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
         Assert.Equal("Same match as your Thu 20:07 loss. Counted once.", vm.Replays[0].Details);
+
+        run.Clock = Now;
+        var today = Launch(run, running: true, games: p => p == "copy" ? copy with { File = "C0PY.replay" } : Tonights(p));
+        Save(run, today, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
+        Save(run, today, "copy", Now);
+        Assert.Equal("Same match as your 20:07 loss. Counted once.", today.Replays[0].Details);
+    }));
+
+    /// <summary>
+    /// The app restarts mid-session and a game was played while it was closed: the startup scan reads that replay after the
+    /// session resumed, and the game joins the list in its place and the summary at close.
+    /// </summary>
+    [Fact]
+    public Task Restart_mid_session_picks_up_games_played_while_the_app_was_closed() => Stage(() =>
+    {
+        var run = NewRun();
+        var started = Now.AddMinutes(-41);
+        var first = Launch(run, running: true, gameStartedAt: started);
+        Save(run, first, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
+
+        run.Clock = Now.AddMinutes(-7);
+        var back = Launch(run, running: true, gameStartedAt: started);
+        Assert.Single(back.Replays); // game 1's replay is not read yet
+        // What App.BackfillAsync does when its scan lands: add to the history, save, then Landed() on the UI thread.
+        back.History.Add(Tonight[1].Game, Dashboard.PlayedAt(Tonight[1].Game)!.Value.ToUniversalTime());
+        back.History.Save();
+        back.Refresh();
+        back.CatchUp();
+        Assert.Equal([Tonight[1].Game.File, Tonight[0].Game.File], back.Replays.Select(r => r.Game!.File));
+        Assert.Equal(back.Replays[0], back.Latest);
+        back.CatchUp(); // a second landing adds nothing twice
+        Assert.Equal(2, back.Replays.Count);
+
+        Save(run, back, "2", Dashboard.PlayedAt(Tonight[2].Game)!.Value);
+        Close(back);
+        Assert.Equal(3, back.Summary!.Games);
+        Assert.Equal([.. Tonight.Reverse().Select(t => t.Game.File)], back.Replays.Select(r => r.Game!.File));
+    });
+
+    /// <summary>Launching with Rocket League already running starts its session at once: the old one never shows.</summary>
+    [Fact]
+    public Task Launch_with_the_game_running_skips_the_old_session() => Stage(() =>
+    {
+        var run = PlayedTonight();
+        run.Clock = Now.Date.AddDays(1).AddHours(19).AddMinutes(5);
+        var vm = Launch(run, running: true, gameStartedAt: Now.Date.AddDays(1).AddHours(19), polled: false);
+        Assert.True(vm.GameRunning);
+        Assert.False(vm.Restored);
+        Assert.Empty(vm.Replays);
+        Assert.False(vm.HasSummary);
+        Assert.Equal("This session", vm.SessionHeader);
+    });
+
+    /// <summary>A player pick during a resumed session reads its games again for the new player instead of dropping them.</summary>
+    [Fact]
+    public Task Player_pick_during_a_resumed_session_reads_its_games_again() => Stage(() =>
+    {
+        var run = NewRun();
+        var started = Now.AddMinutes(-41);
+        var first = Launch(run, running: true, gameStartedAt: started);
+        for (var i = 0; i < 2; i++) Save(run, first, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
+
+        run.Clock = Now.AddMinutes(-7);
+        var back = Launch(run, running: true, gameStartedAt: started);
+        Assert.All(back.Replays, r => Assert.NotNull(r.Path));
+        back.History.SetPlayer("someone-else");
+        back.Debriefs.SetPlayer("someone-else");
+        var t = back.OnPlayerChanged();
+        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
+        for (var spins = 0; spins < 200 && back.Replays.Any(r => r.Game is null); spins++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+        Assert.Equal([Tonight[1].Game.File, Tonight[0].Game.File], back.Replays.Select(r => r.Game?.File));
     });
 
     /// <summary>A corrupt debriefs.json loads empty, the launch still restores nothing and history.json is untouched.</summary>

@@ -155,13 +155,39 @@ public class ReplayAnalyzerTests
             ReplaySet.Keys.ToDictionary(k => k.Key, _ => n == "me" ? 4.0 : 1.0)),
     };
 
+    /// <summary>A copy that carries a UTC date where the first has a local one (this machine's offset apart).</summary>
+    static string UtcCopyOf(string date)
+    {
+        var local = DateTime.ParseExact(date, "yyyy-MM-dd HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture);
+        return (local - TimeZoneInfo.Local.GetUtcOffset(local)).ToString("yyyy-MM-dd HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Deliberately stricter than rl_analyze.py: a rematch against the same people with the same score and length is a new game
+    /// when both replays are dated minutes apart; copies dated the same, a UTC offset apart, or undated still match.
+    /// </summary>
+    [Fact]
+    public void Same_match_needs_the_same_time_when_both_are_dated()
+    {
+        var first = Game("first", "2026-12-17 19-00-00", 300, others: ["a", "b", "c"]);
+        Assert.True(ReplaySet.SameMatch(first, first with { File = "copy", LengthSeconds = 310 }));
+        Assert.True(ReplaySet.SameMatch(first, first with { File = "copy", Date = "2026-12-17 19-02-00" }));
+        Assert.True(ReplaySet.SameMatch(first, first with { File = "copy", Date = UtcCopyOf(first.Date) }));
+        Assert.True(ReplaySet.SameMatch(first, first with { File = "copy", Date = "" }));
+        Assert.False(ReplaySet.SameMatch(first, first with { File = "rematch", Date = "2026-12-17 19-08-00" }));
+
+        (RocketLeagueMetrics, DateTime)[] games =
+            [(first, DateTime.UtcNow), (first with { File = "rematch", Date = "2026-12-17 19-08-00" }, DateTime.UtcNow.AddMinutes(9))];
+        Assert.Equal(["first", "rematch"], ReplaySet.Select(games).Select(g => g.File));
+    }
+
     [Fact]
     public void Select_drops_the_later_copy_of_a_match_and_other_modes()
     {
         var t = new DateTime(2026, 12, 17, 0, 0, 0, DateTimeKind.Utc);
         (RocketLeagueMetrics, DateTime)[] games =
         [
-            (Game("resaved", "2026-12-17 20-00-00", 310, others: ["a", "b", "c"]), t.AddHours(3)),
+            (Game("resaved", UtcCopyOf("2026-12-17 19-00-00"), 310, others: ["a", "b", "c"]), t.AddHours(3)),
             (Game("original", "2026-12-17 19-00-00", 300, others: ["a", "b", "c"]), t),
             (Game("rematch", "2026-12-17 19-10-00", 360, others: ["a", "b", "c"]), t.AddHours(1)),
             (Game("threes", "2026-12-16 19-00-00", 300, teamSize: 3, others: ["a", "b", "c", "d", "e"]), t.AddHours(2)),

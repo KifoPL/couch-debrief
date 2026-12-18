@@ -60,9 +60,8 @@ public static class ReplaySet
     public static IReadOnlyList<RocketLeagueMetrics> Select(IEnumerable<(RocketLeagueMetrics Game, DateTime Written)> games,
         bool allModes = false, string? since = null, int? last = null)
     {
-        // The same match saved twice (e.g. again later from match history) has a different file name and
-        // sometimes a UTC instead of local date: keep the copy written first. Recorded length can differ
-        // by a few seconds between the copies, so allow 30 s.
+        // The same match saved twice (e.g. again later from match history) has a different file name:
+        // keep the copy written first. See SameMatch for what counts as the same match.
         var unique = new List<RocketLeagueMetrics>();
         foreach (var g in games.OrderBy(g => g.Written).Select(g => g.Game))
             if (!unique.Any(u => SameMatch(u, g)))
@@ -76,10 +75,26 @@ public static class ReplaySet
         return last > 0 && last < kept.Count ? kept.GetRange(kept.Count - last.Value, last.Value) : kept;
     }
 
-    /// <summary>The same match saved twice: same players and score, recorded length within 30 s (rl_analyze.py's rule).</summary>
+    /// <summary>
+    /// The same match saved twice: same players and score, recorded length within 30 s (rl_analyze.py's rule), and, unlike
+    /// the script, played at the same time when both replays carry a date, so a rematch with the same score still counts.
+    /// One copy may carry a UTC date instead of a local one, so a gap of exactly the local UTC offset also matches.
+    /// </summary>
     public static bool SameMatch(RocketLeagueMetrics a, RocketLeagueMetrics b) =>
         a.Score == b.Score && Math.Abs(a.LengthSeconds - b.LengthSeconds) <= 30
-        && a.Players.Count == b.Players.Count && a.Players.Keys.All(b.Players.ContainsKey);
+        && a.Players.Count == b.Players.Count && a.Players.Keys.All(b.Players.ContainsKey)
+        && SameTime(Dashboard.PlayedAt(a), Dashboard.PlayedAt(b));
+
+    // Shorter than any match, so a rematch never fits; long enough for copies whose dates differ by a little.
+    static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);
+
+    static bool SameTime(DateTime? a, DateTime? b)
+    {
+        if (a is not { } x || b is not { } y) return true;
+        var gap = (x - y).Duration();
+        var utcShift = TimeZoneInfo.Local.GetUtcOffset(x).Duration();
+        return gap <= Slack || (gap - utcShift).Duration() <= Slack;
+    }
 
     public static ReplaySummary Summarize(IReadOnlyList<RocketLeagueMetrics> games)
     {
