@@ -1,0 +1,684 @@
+diff --git a/src/CouchDebrief.App/App.axaml.cs b/src/CouchDebrief.App/App.axaml.cs
+index 8f9c257..10803fb 100644
+--- a/src/CouchDebrief.App/App.axaml.cs
++++ b/src/CouchDebrief.App/App.axaml.cs
+@@ -15,6 +15,7 @@ public partial class App : Application
+     readonly CancellationTokenSource _cts = new();
+     readonly System.Net.Http.HttpClient _http = new();
+     MainViewModel? _vm;
++    bool _proto;
+     PlayLog? _playLog;
+     SettingsWindow? _settingsWindow;
+     SettingsViewModel? _settingsVm;
+@@ -29,7 +30,19 @@ public partial class App : Application
+ 
+     public override void OnFrameworkInitializationCompleted()
+     {
+-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
++        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime protoDesktop && Prototype.ProtoUpdate.Enabled)
++        {
++            // PROTOTYPE (release-packaging): fixture games and a fake GitHub; no watcher, no real replays, settings or network.
++            _proto = true;
++            _vm = Prototype.ProtoUpdate.Build(Environment.GetEnvironmentVariable("PROTO_VARIANT")!.ToUpperInvariant(), ShowSettings);
++            var window = new MainWindow { DataContext = _vm };
++            protoDesktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
++            protoDesktop.MainWindow = window;
++            window.Closing += (_, e) => { if (!e.IsProgrammatic) protoDesktop.Shutdown(); };
++            window.Show();
++            _ = _vm.CheckForUpdate(); // on start, like the real app
++        }
++        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+         {
+             var settings = Settings.Load();
+             StartupRegistration.Apply(settings.StartWithWindows);
+@@ -202,11 +215,12 @@ public partial class App : Application
+             _vm.Settings.Save();
+         }
+         // Save builds on the app's settings of that moment: detection may have found the player since this opened.
+-        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings);
++        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings) { Updates = _proto ? _vm : null };
+         _settingsVm = vm;
+         _settingsWindow = new SettingsWindow { DataContext = vm };
+         vm.Saved += saved =>
+         {
++            if (_proto) { _vm.Settings = saved; _settingsWindow?.Close(); return; }
+             saved.Save();
+             StartupRegistration.Apply(saved.StartWithWindows);
+             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
+@@ -225,7 +239,7 @@ public partial class App : Application
+         };
+         vm.Cancelled += () => _settingsWindow?.Close();
+         _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
+-        _ = LoadPlayersAsync();
++        if (!_proto) _ = LoadPlayersAsync();
+         _settingsWindow.Show();
+     }
+ 
+diff --git a/src/CouchDebrief.App/Prototype/ProtoUpdate.cs b/src/CouchDebrief.App/Prototype/ProtoUpdate.cs
+new file mode 100644
+index 0000000..7fa3de0
+--- /dev/null
++++ b/src/CouchDebrief.App/Prototype/ProtoUpdate.cs
+@@ -0,0 +1,103 @@
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.Core;
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.App.Prototype;
++
++/// <summary>
++/// PROTOTYPE (release-packaging): the main window on fixture games with a fake GitHub. PROTO_VARIANT=A|B|C, PROTO_FAIL=1 makes
++/// the check fail as it will while the repo is private. Never reads real replays, settings or the network.
++/// </summary>
++public static class ProtoUpdate
++{
++    public static bool Enabled => Environment.GetEnvironmentVariable("PROTO_VARIANT") is { Length: > 0 };
++    public static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
++    public const string Current = "0.3.2", Next = "0.4.0";
++
++    static bool _fail = Environment.GetEnvironmentVariable("PROTO_FAIL") == "1";
++
++    public static RocketLeagueMetrics Game(DateTime playedAt, bool win, double dc = 3, double missed = 1, double goals = 1,
++        double shots = 2, double saves = 1, double mateMinutes = 5) => new()
++    {
++        File = $"{playedAt:yyyyMMddHHmmss}{(win ? "W" : "L")}.replay", Date = playedAt.ToString("yyyy-MM-dd HH-mm-ss"),
++        Map = "Stadium_P", Me = "me", Result = win ? "W" : "L", Score = win ? "3-1" : "1-3", LengthSeconds = 300,
++        TeamSize = 2, MyTeam = 0, Conceded = [],
++        Players = new Dictionary<string, IReadOnlyDictionary<string, double>>
++        {
++            ["me"] = new Dictionary<string, double>
++            {
++                ["team"] = 0, ["minutes"] = 5, ["goals"] = goals, ["shots"] = shots, ["saves"] = saves, ["assists"] = 0.5,
++                ["shot_attempts"] = shots + missed, ["missed_shots"] = missed, ["double_commits"] = dc, ["dc_behind"] = dc / 2,
++                ["pct_zero_boost"] = win ? 9 : 13,
++            },
++            ["mate"] = new Dictionary<string, double> { ["team"] = 0, ["minutes"] = mateMinutes },
++            [$"opp-{playedAt:MMddHHmm}a"] = new Dictionary<string, double> { ["team"] = 1, ["minutes"] = 5 },
++            [$"opp-{playedAt:MMddHHmm}b"] = new Dictionary<string, double> { ["team"] = 1, ["minutes"] = 5 },
++        },
++    };
++
++    /// <summary>Two weeks of games, as the dashboard tests use (wins with fewer double commits).</summary>
++    public static GameHistory History()
++    {
++        var h = GameHistory.InMemory();
++        for (var i = 0; i < 18; i++)
++        {
++            var win = i % 5 is 0 or 2 or 3;
++            var at = Now.AddDays(-(i / 3) * 2).AddHours(-1 - (i % 3) * 0.15);
++            h.Add(Game(at, win, dc: win ? 3 + i % 2 : 5 + i % 3, missed: win ? 1 : 2, goals: win ? 1.5 : 0.5, shots: win ? 2.5 : 1.5,
++                mateMinutes: !win && i is 4 or 11 ? 1.2 : 5), at.ToUniversalTime());
++        }
++        return h;
++    }
++
++    public static Settings WithKey() => new() { AiModel = "anthropic/claude-sonnet-5.5", AiKeyProtected = "proto", PlayerId = "epic:k", PlayerName = "Kestrel", ReplayFolderOverride = @"D:\Games\Rocket League\Demos" };
++
++    /// <summary>A view model with the fake GitHub; <paramref name="instant"/> skips the delays (headless shots).</summary>
++    public static MainViewModel Build(string variant, Action? openSettings = null, bool instant = false)
++    {
++        MainViewModel vm = null!;
++        vm = new MainViewModel(WithKey())
++        {
++            ProtoMode = !instant, OpenSettings = openSettings, History = History(), Clock = () => Now,
++            PlaySessions = [new(Now.AddHours(-3), Now.AddHours(-2))],
++            CheckUpdate = async ct =>
++            {
++                if (!instant) await Task.Delay(1200, ct);
++                if (_fail) throw new HttpRequestException("404: the repo is private");
++                return Next;
++            },
++            DownloadUpdate = async (progress, ct) =>
++            {
++                for (var p = 0; p <= 100; p += 4)
++                {
++                    progress(p);
++                    if (!instant) await Task.Delay(120, ct);
++                }
++            },
++        };
++        vm.Variant = variant;
++        vm.AppVersion = Current;
++        // "Restarting": the new version comes up and finds nothing newer.
++        vm.ApplyUpdate = () => { vm.AppVersion = vm.NewVersion; vm.Update = UpdateStage.None; vm.UpdateLater = false; };
++        vm.ProtoFailLabel = _fail ? "GitHub: fails" : "GitHub: answers";
++        vm.ProtoRunCheck = () => { vm.AppVersion = Current; vm.UpdateLater = false; _ = vm.CheckForUpdate(); };
++        vm.ProtoNextStage = () =>
++        {
++            vm.NewVersion = Next;
++            vm.UpdateLater = false;
++            (vm.Update, vm.CheckFailed, vm.UpdateProgress) = vm.Update switch
++            {
++                UpdateStage.None => (UpdateStage.Checking, false, 0),
++                UpdateStage.Checking => (UpdateStage.Available, false, 0),
++                UpdateStage.Available => (UpdateStage.Downloading, false, 42),
++                UpdateStage.Downloading => (UpdateStage.Ready, false, 100),
++                UpdateStage.Ready => (UpdateStage.Failed, false, 0),
++                UpdateStage.Failed when !vm.CheckFailed => (UpdateStage.Failed, true, 0),
++                _ => (UpdateStage.None, false, 0),
++            };
++        };
++        vm.ProtoToggleFail = () => { _fail = !_fail; vm.ProtoFailLabel = _fail ? "GitHub: fails" : "GitHub: answers"; };
++        vm.Refresh();
++        return vm;
++    }
++}
+diff --git a/src/CouchDebrief.App/ViewModels/MainViewModel.Update.cs b/src/CouchDebrief.App/ViewModels/MainViewModel.Update.cs
+new file mode 100644
+index 0000000..1137e32
+--- /dev/null
++++ b/src/CouchDebrief.App/ViewModels/MainViewModel.Update.cs
+@@ -0,0 +1,197 @@
++using CommunityToolkit.Mvvm.ComponentModel;
++using CommunityToolkit.Mvvm.Input;
++
++namespace CouchDebrief.App.ViewModels;
++
++/// <summary>Where the update check is. Failed is only shown where the user asked for something (a download); a failed check stays silent.</summary>
++public enum UpdateStage { None, Checking, Available, Downloading, Ready, Failed }
++
++// PROTOTYPE (release-packaging): the update offer. Production keeps the stage machine and drops Variant/Proto*.
++public partial class MainViewModel
++{
++    /// <summary>The running version, from the assembly's informational version (set by CI from the tag).</summary>
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(VersionLine))]
++    public partial string AppVersion { get; set; } = "0.3.2";
++
++    /// <summary>Finds a newer release on GitHub; null when up to date. Throws when GitHub can't be reached (private repo, offline).</summary>
++    public Func<CancellationToken, Task<string?>>? CheckUpdate { get; init; }
++    /// <summary>Downloads the found release, reporting 0–100.</summary>
++    public Func<Action<int>, CancellationToken, Task>? DownloadUpdate { get; init; }
++    /// <summary>Velopack's ApplyUpdatesAndRestart: exits, swaps the files, starts the new version.</summary>
++    public Action? ApplyUpdate { get; set; }
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction), nameof(UpdateBusy), nameof(UpdateChecking), nameof(ShowUpdateBar),
++        nameof(ShowUpdatePill), nameof(UpdatePillText), nameof(UpdatePillPrimary), nameof(JohnUpdates), nameof(VersionLine))]
++    public partial UpdateStage Update { get; set; }
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdatePillText), nameof(VersionLine), nameof(JohnUpdateLine))]
++    public partial string NewVersion { get; set; } = "";
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdatePillText), nameof(VersionLine))]
++    public partial int UpdateProgress { get; set; }
++    /// <summary>The check itself failed (silent on the dashboard); false when a download the user started failed.</summary>
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction), nameof(ShowUpdatePill), nameof(VersionLine), nameof(JohnUpdates))]
++    public partial bool CheckFailed { get; set; }
++    /// <summary>"Later": hidden from the dashboard until the next start; Settings still offers it.</summary>
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(ShowUpdateBar), nameof(ShowUpdatePill), nameof(JohnUpdates))]
++    public partial bool UpdateLater { get; set; }
++
++    partial void OnUpdateChanged(UpdateStage value) => NotifyHero();
++    partial void OnAppVersionChanged(string value) => NotifyHero();
++    partial void OnNewVersionChanged(string value) => NotifyHero();
++    partial void OnUpdateProgressChanged(int value) => NotifyHero();
++    partial void OnUpdateLaterChanged(bool value) => NotifyHero();
++
++    /// <summary>A: downloads quietly once found and only speaks up when it is ready. B and C wait for a click.</summary>
++    bool DownloadsAlone => Variant == "A";
++
++    /// <summary>One line for the state, used in Settings (all variants) and next to the offer.</summary>
++    public string UpdateLine => Update switch
++    {
++        UpdateStage.Checking => "Checking for updates…",
++        UpdateStage.Available => $"Version {NewVersion} is out.",
++        UpdateStage.Downloading => $"Downloading {NewVersion}… {UpdateProgress}%",
++        UpdateStage.Ready => $"Version {NewVersion} is ready.",
++        UpdateStage.Failed when CheckFailed => "Couldn't check for updates. Trying again next start.",
++        UpdateStage.Failed => $"The download of {NewVersion} stopped.",
++        _ => "Up to date.",
++    };
++
++    public string UpdateAction => Update switch
++    {
++        UpdateStage.Available => "Update and restart",
++        UpdateStage.Ready => "Update and restart",
++        UpdateStage.Failed when !CheckFailed => "Try again",
++        _ => "",
++    };
++    public bool HasUpdateAction => UpdateAction.Length > 0;
++    public bool UpdateChecking => Update == UpdateStage.Checking;
++    public bool UpdateBusy => Update is UpdateStage.Checking or UpdateStage.Downloading;
++
++    /// <summary>Settings: "Version 0.3.2 · Up to date."</summary>
++    public string VersionLine => $"Couch Debrief {AppVersion}";
++
++    // ---- A: a bar pinned to the bottom of the window, only once the update is downloaded ----
++    public bool ShowUpdateBar => IsA && Update == UpdateStage.Ready && !UpdateLater;
++
++    // ---- B: a pill beside Settings in the header ----
++    public bool ShowUpdatePill => IsB && !UpdateLater && Update is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Ready
++                                  || IsB && Update == UpdateStage.Failed && !CheckFailed;
++    public string UpdatePillText => Update switch
++    {
++        UpdateStage.Available => $"Update to {NewVersion}",
++        UpdateStage.Downloading => $"Downloading {UpdateProgress}%",
++        UpdateStage.Ready => "Restart to update",
++        UpdateStage.Failed => "Update failed · Try again",
++        _ => "",
++    };
++    public bool UpdatePillPrimary => Update == UpdateStage.Ready;
++
++    // ---- C: John says it, when his bubble is free (no take, no summary) ----
++    public bool JohnUpdates => IsC && !UpdateLater && !HeroSession && !HeroTakes
++                               && (Update is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Ready || Update == UpdateStage.Failed && !CheckFailed);
++    public string JohnUpdateLine => Update switch
++    {
++        UpdateStage.Downloading => "Downloading the update.",
++        UpdateStage.Ready => $"Update's ready. Version {NewVersion}.",
++        UpdateStage.Failed => "The update didn't download.",
++        _ => $"Update's out. Version {NewVersion}.",
++    };
++
++    int _checks;
++
++    /// <summary>On start: asks GitHub once. Any failure (private repo, offline, not installed) ends quietly.</summary>
++    public async Task CheckForUpdate(CancellationToken ct = default)
++    {
++        if (CheckUpdate is null) return;
++        var check = ++_checks;
++        CheckFailed = false;
++        Update = UpdateStage.Checking;
++        try
++        {
++            var found = await CheckUpdate(ct);
++            if (check != _checks) return;
++            if (found is null) { Update = UpdateStage.None; return; }
++            NewVersion = found;
++            Update = UpdateStage.Available;
++            if (DownloadsAlone) await Download(ct);
++        }
++        catch (Exception e) when (e is not OperationCanceledException && check == _checks)
++        {
++            CheckFailed = true;
++            Update = UpdateStage.Failed;
++        }
++    }
++
++    async Task Download(CancellationToken ct)
++    {
++        if (DownloadUpdate is null) return;
++        var check = _checks;
++        CheckFailed = false;
++        UpdateProgress = 0;
++        Update = UpdateStage.Downloading;
++        try
++        {
++            await DownloadUpdate(p => UpdateProgress = p, ct);
++            if (check != _checks) return;
++            Update = UpdateStage.Ready;
++        }
++        catch (Exception e) when (e is not OperationCanceledException && check == _checks)
++        {
++            // A's own background download fails like a check: silently, it tries again next start.
++            CheckFailed = DownloadsAlone;
++            Update = UpdateStage.Failed;
++        }
++    }
++
++    /// <summary>The one update action: download (B, C), retry a failed download, or restart into the new version.</summary>
++    [RelayCommand]
++    async Task RunUpdate()
++    {
++        switch (Update)
++        {
++            case UpdateStage.Ready: ApplyUpdate?.Invoke(); break;
++            case UpdateStage.Available:
++                await Download(default);
++                if (!IsB && Update == UpdateStage.Ready) ApplyUpdate?.Invoke(); // A and C: one click means update and restart
++                break;
++            case UpdateStage.Failed when !CheckFailed: await Download(default); break;
++        }
++    }
++
++    [RelayCommand]
++    void Later() => UpdateLater = true;
++
++    // ---- Prototype switcher ----
++
++    public bool ProtoMode { get; init; }
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(IsA), nameof(IsB), nameof(IsC), nameof(ShowUpdateBar), nameof(ShowUpdatePill), nameof(JohnUpdates),
++        nameof(ProtoVariantLabel))]
++    public partial string Variant { get; set; } = "A";
++    partial void OnVariantChanged(string value) => NotifyHero();
++    public bool IsA => Variant == "A";
++    public bool IsB => Variant == "B";
++    public bool IsC => Variant == "C";
++    public string ProtoVariantLabel => Variant switch
++    {
++        "A" => "A · Bar when ready", "B" => "B · Header pill", _ => "C · John says it",
++    };
++
++    [RelayCommand] void NextVariant() => Variant = Variant switch { "A" => "B", "B" => "C", _ => "A" };
++    [RelayCommand] void PreviousVariant() => Variant = Variant switch { "A" => "C", "B" => "A", _ => "B" };
++
++    /// <summary>Set by the harness: run the check from the start, step through stages, toggle failure.</summary>
++    public Action? ProtoRunCheck { get; set; }
++    public Action? ProtoNextStage { get; set; }
++    public Action? ProtoToggleFail { get; set; }
++    [ObservableProperty] public partial string ProtoFailLabel { get; set; } = "GitHub: answers";
++    [RelayCommand] void ProtoCheck() => ProtoRunCheck?.Invoke();
++    [RelayCommand] void ProtoStage() => ProtoNextStage?.Invoke();
++    [RelayCommand] void ProtoFail() => ProtoToggleFail?.Invoke();
++}
+diff --git a/src/CouchDebrief.App/ViewModels/MainViewModel.cs b/src/CouchDebrief.App/ViewModels/MainViewModel.cs
+index 23edbaa..0ec64b1 100644
+--- a/src/CouchDebrief.App/ViewModels/MainViewModel.cs
++++ b/src/CouchDebrief.App/ViewModels/MainViewModel.cs
+@@ -293,7 +293,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     void NotifyHero()
+     {
+         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+-                     nameof(HeroAction), nameof(HeroHasAction)])
++                     nameof(HeroAction), nameof(HeroHasAction), nameof(JohnUpdates), nameof(JohnUpdateLine)])
+             OnPropertyChanged(n);
+     }
+ 
+@@ -306,11 +306,12 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
+     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
+     public bool HeroSpeaks => HeroSums || HeroTakes;
+-    public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : Coach;
++    public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : JohnUpdates ? JohnUpdateLine : Coach;
+     /// <summary>With a take his face follows the result, not the model: proud after a win, unimpressed after a loss.</summary>
+     public string HeroArt => HeroSums ? $"/Assets/john/couch-{SessionMood}.svg"
+-        : HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
+-    public string HeroNote => HeroSession
++        : HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg"
++        : JohnUpdates ? $"/Assets/john/couch-{(Update == UpdateStage.Failed ? "shocked" : Update == UpdateStage.Downloading ? "watching" : "smug")}.svg" : MoodArt;
++    public string HeroNote => JohnUpdates ? Update == UpdateStage.Available ? $"You're on {AppVersion}." : UpdateLine : HeroSession
+         ? SummaryState is TakeState.Ready or TakeState.None ? $"Tonight: {SummaryRecord}." : SummaryNote
+         : Latest is { } l
+         ? l.TakeState switch
+@@ -320,8 +321,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+             _ => l.TakeNote,
+         }
+         : Status;
+-    public bool HeroPending => HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
+-    public string HeroAction => Action(HeroSession ? SummaryState : Latest?.TakeState);
++    public bool HeroPending => JohnUpdates ? Update == UpdateStage.Downloading : HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
++    public string HeroAction => JohnUpdates ? UpdateAction : Action(HeroSession ? SummaryState : Latest?.TakeState);
+     public bool HeroHasAction => HeroAction.Length > 0;
+ 
+     static string Action(TakeState? state) => state switch
+@@ -336,6 +337,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     [RelayCommand]
+     void RunHeroAction()
+     {
++        if (JohnUpdates) { _ = RunUpdate(); return; }
+         if (HeroSession)
+         {
+             if (SummaryState is TakeState.NoKey or TakeState.BadKey) ShowSettings();
+diff --git a/src/CouchDebrief.App/ViewModels/SettingsViewModel.Update.cs b/src/CouchDebrief.App/ViewModels/SettingsViewModel.Update.cs
+new file mode 100644
+index 0000000..6d7b489
+--- /dev/null
++++ b/src/CouchDebrief.App/ViewModels/SettingsViewModel.Update.cs
+@@ -0,0 +1,8 @@
++namespace CouchDebrief.App.ViewModels;
++
++// PROTOTYPE (release-packaging): the Version section reads the app's update state.
++public partial class SettingsViewModel
++{
++    /// <summary>The main window's update state; null hides the Version section (tests that build Settings alone).</summary>
++    public MainViewModel? Updates { get; init; }
++}
+diff --git a/src/CouchDebrief.App/Views/MainWindow.axaml b/src/CouchDebrief.App/Views/MainWindow.axaml
+index 9c287b4..f60d9ce 100644
+--- a/src/CouchDebrief.App/Views/MainWindow.axaml
++++ b/src/CouchDebrief.App/Views/MainWindow.axaml
+@@ -66,8 +66,38 @@
+         <Style Selector="Border.verdict.better TextBlock">
+             <Setter Property="Foreground" Value="{StaticResource WinBrush}" />
+         </Style>
++        <!-- PROTOTYPE A: the ready bar settles in from below: fade + rise 8 px, 200 ms. -->
++        <Style Selector="Grid.motion Border.updatebar">
++            <Style.Animations>
++                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
++                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="8" /></KeyFrame>
++                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
++                </Animation>
++            </Style.Animations>
++        </Style>
++        <!-- PROTOTYPE B: the header pill fades in when an update is found, 200 ms. -->
++        <Style Selector="Grid.motion StackPanel.updatepill">
++            <Style.Animations>
++                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
++                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
++                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
++                </Animation>
++            </Style.Animations>
++        </Style>
++        <Style Selector="Button.pillprimary">
++            <Setter Property="CornerRadius" Value="14" />
++            <Setter Property="Padding" Value="14,6" />
++            <Setter Property="FontSize" Value="13" />
++            <Setter Property="MinHeight" Value="0" />
++        </Style>
++        <Style Selector="Border.proto Button">
++            <Setter Property="Padding" Value="10,4" />
++            <Setter Property="FontSize" Value="12" />
++        </Style>
+     </Window.Styles>
+ 
++    <Grid Name="Root" RowDefinitions="*,Auto">
++
+     <ScrollViewer Name="Scroll">
+         <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
+ 
+@@ -117,7 +147,7 @@
+                             <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                        Text="{Binding Latest.Verdict, FallbackValue=''}" />
+                         </Grid>
+-                        <ProgressBar Classes="pending" IsIndeterminate="True" Background="{StaticResource SeamBrush}"
++                        <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
+                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
+                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
+                         <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding HeroHasAction}"
+@@ -125,8 +155,25 @@
+                     </StackPanel>
+                 </StackPanel>
+ 
+-                <Button Grid.Column="2" Classes="quiet" VerticalAlignment="Top" Content="Settings"
+-                        Command="{Binding ShowSettingsCommand}" />
++                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
++                    <!-- PROTOTYPE B: the update lives beside Settings: found, downloading, then a coral "Restart to update". -->
++                    <StackPanel Classes="updatepill" Spacing="4" IsVisible="{Binding ShowUpdatePill}">
++                        <Button Classes="quiet" IsVisible="{Binding !UpdatePillPrimary}" Command="{Binding RunUpdateCommand}"
++                                IsEnabled="{Binding !UpdateBusy}" AutomationProperties.Name="{Binding UpdatePillText}">
++                            <StackPanel Orientation="Horizontal" Spacing="7">
++                                <Ellipse Width="7" Height="7" Fill="{StaticResource ShellBrush}" VerticalAlignment="Center"
++                                         IsVisible="{Binding !UpdateBusy}" />
++                                <TextBlock FontFeatures="tnum" Text="{Binding UpdatePillText}" />
++                            </StackPanel>
++                        </Button>
++                        <ProgressBar Classes="pending" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
++                                     Foreground="{StaticResource ShellBrush}" MinWidth="0" Height="3" MinHeight="3" Margin="14,0"
++                                     IsVisible="{Binding UpdateBusy}" />
++                        <Button Classes="primary pillprimary" IsVisible="{Binding UpdatePillPrimary}" Content="{Binding UpdatePillText}"
++                                Command="{Binding RunUpdateCommand}" />
++                    </StackPanel>
++                    <Button Classes="quiet" Content="Settings" Command="{Binding ShowSettingsCommand}" />
++                </StackPanel>
+             </Grid>
+ 
+             <!-- Once the game closes, tonight in one strip: the results and the one stat that moved most against usual. -->
+@@ -403,4 +450,34 @@
+             </StackPanel>
+         </StackPanel>
+     </ScrollViewer>
++
++    <!-- PROTOTYPE A: once the new version is downloaded, one bar pinned to the bottom; the dashboard above never moves. -->
++    <Border Grid.Row="1" Classes="updatebar" IsVisible="{Binding ShowUpdateBar}" Background="{StaticResource CushionBrush}"
++            BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,1,0,0" Padding="32,12">
++        <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
++        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12" MaxWidth="880">
++            <svg:Svg Path="/Assets/john/john-icon-32.svg" Width="28" Height="28" VerticalAlignment="Center" />
++            <TextBlock Grid.Column="1" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding UpdateLine}" />
++            <Button Grid.Column="2" Classes="quiet" Content="Later" Command="{Binding LaterCommand}" VerticalAlignment="Center" />
++            <Button Grid.Column="3" Classes="primary" Content="{Binding UpdateAction}" Command="{Binding RunUpdateCommand}" VerticalAlignment="Center" />
++        </Grid>
++    </Border>
++
++    <!-- PROTOTYPE switcher: variants (left/right arrows), run the check, step through stages, make GitHub fail. -->
++    <Border Grid.RowSpan="2" Classes="proto" IsVisible="{Binding ProtoMode}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12,12,12,72"
++            Background="{StaticResource InkBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="12" Padding="8">
++        <StackPanel Spacing="6">
++            <StackPanel Orientation="Horizontal" Spacing="6">
++                <Button Content="←" Command="{Binding PreviousVariantCommand}" AutomationProperties.Name="Previous variant" />
++                <TextBlock VerticalAlignment="Center" FontSize="12" FontWeight="SemiBold" Text="{Binding ProtoVariantLabel}" MinWidth="120" TextAlignment="Center" />
++                <Button Content="→" Command="{Binding NextVariantCommand}" AutomationProperties.Name="Next variant" />
++            </StackPanel>
++            <StackPanel Orientation="Horizontal" Spacing="6">
++                <Button Content="Start the app again" Command="{Binding ProtoCheckCommand}" />
++                <Button Content="Next stage" Command="{Binding ProtoStageCommand}" />
++                <Button Content="{Binding ProtoFailLabel}" Command="{Binding ProtoFailCommand}" />
++            </StackPanel>
++        </StackPanel>
++    </Border>
++    </Grid>
+ </Window>
+diff --git a/src/CouchDebrief.App/Views/MainWindow.axaml.cs b/src/CouchDebrief.App/Views/MainWindow.axaml.cs
+index 00135f9..c64003f 100644
+--- a/src/CouchDebrief.App/Views/MainWindow.axaml.cs
++++ b/src/CouchDebrief.App/Views/MainWindow.axaml.cs
+@@ -16,7 +16,14 @@ public partial class MainWindow : Window
+     public MainWindow()
+     {
+         InitializeComponent();
+-        if (Motion) Scroll.Classes.Add("motion");
++        if (Motion) { Scroll.Classes.Add("motion"); Root.Classes.Add("motion"); }
++        // PROTOTYPE (release-packaging): left/right switch variants when running as the prototype.
++        AddHandler(KeyDownEvent, (_, e) =>
++        {
++            if (DataContext is not MainViewModel { ProtoMode: true } vm || e.Source is TextBox) return;
++            if (e.Key == Avalonia.Input.Key.Left) { vm.PreviousVariantCommand.Execute(null); e.Handled = true; }
++            else if (e.Key == Avalonia.Input.Key.Right) { vm.NextVariantCommand.Execute(null); e.Handled = true; }
++        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+         _blink.Tick += async (_, _) =>
+         {
+             _blink.Interval = TimeSpan.FromSeconds(3 + _random.NextDouble() * 4);
+diff --git a/src/CouchDebrief.App/Views/SettingsWindow.axaml b/src/CouchDebrief.App/Views/SettingsWindow.axaml
+index ac5e22c..1a2ad51 100644
+--- a/src/CouchDebrief.App/Views/SettingsWindow.axaml
++++ b/src/CouchDebrief.App/Views/SettingsWindow.axaml
+@@ -239,6 +239,22 @@
+                         <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" AutomationProperties.Name="Model" />
+                     </StackPanel>
+                 </StackPanel>
++
++                <!-- PROTOTYPE (release-packaging): which version this is, and the update state in one line (all variants). -->
++                <StackPanel Spacing="8" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
++                    <TextBlock Classes="label" Text="Version" />
++                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
++                        <StackPanel Spacing="1" VerticalAlignment="Center">
++                            <TextBlock FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Updates.VersionLine, FallbackValue=''}" />
++                            <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding Updates.UpdateLine, FallbackValue=''}" />
++                        </StackPanel>
++                        <Button Grid.Column="1" Classes="link" VerticalAlignment="Center" Content="{Binding Updates.UpdateAction, FallbackValue=''}"
++                                IsVisible="{Binding Updates.HasUpdateAction, FallbackValue=False}" Command="{Binding Updates.RunUpdateCommand, FallbackValue={x:Null}}" />
++                    </Grid>
++                    <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Updates.UpdateProgress, FallbackValue=0}"
++                                 IsIndeterminate="{Binding Updates.UpdateChecking, FallbackValue=False}"
++                                 IsVisible="{Binding Updates.UpdateBusy, FallbackValue=False}" AutomationProperties.Name="Update progress" />
++                </StackPanel>
+             </StackPanel>
+         </ScrollViewer>
+ 
+diff --git a/tests/CouchDebrief.Tests/PrototypeReleasePackagingStages.cs b/tests/CouchDebrief.Tests/PrototypeReleasePackagingStages.cs
+new file mode 100644
+index 0000000..1ce898e
+--- /dev/null
++++ b/tests/CouchDebrief.Tests/PrototypeReleasePackagingStages.cs
+@@ -0,0 +1,86 @@
++using Avalonia.Headless;
++using CouchDebrief.App.Prototype;
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.App.Views;
++
++namespace CouchDebrief.Tests;
++
++/// <summary>PROTOTYPE (release-packaging): every update stage in every variant, plus the Settings version line.</summary>
++public class PrototypeReleasePackagingStages
++{
++    static readonly string Root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/design-mockups/release-packaging-prototype/screens"));
++
++    static readonly (string Name, UpdateStage Stage, bool CheckFailed, int Progress)[] Stages =
++    [
++        ("01-checking", UpdateStage.Checking, false, 0),
++        ("02-available", UpdateStage.Available, false, 0),
++        ("03-downloading", UpdateStage.Downloading, false, 42),
++        ("04-ready", UpdateStage.Ready, false, 100),
++        ("05-download-failed", UpdateStage.Failed, false, 0),
++        ("06-check-failed", UpdateStage.Failed, true, 0),
++        ("07-up-to-date", UpdateStage.None, false, 0),
++    ];
++
++    static void Set(MainViewModel vm, UpdateStage stage, bool failed, int progress)
++    {
++        vm.NewVersion = ProtoUpdate.Next;
++        vm.UpdateProgress = progress;
++        vm.CheckFailed = failed;
++        vm.Update = stage;
++    }
++
++    static void Save(Avalonia.Controls.Window w, string dir, string name)
++    {
++        var frame = w.CaptureRenderedFrame();
++        Assert.NotNull(frame);
++        Directory.CreateDirectory(dir);
++        using var f = File.Create(Path.Combine(dir, name + ".png"));
++        frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
++    }
++
++    [Theory]
++    [InlineData("A")]
++    [InlineData("B")]
++    [InlineData("C")]
++    public Task Update_stages(string variant) => ScreenshotTests.Session.Dispatch(() =>
++    {
++        MainWindow.Motion = false;
++        try
++        {
++            var vm = ProtoUpdate.Build(variant, instant: true);
++            foreach (var (name, stage, failed, progress) in Stages)
++            {
++                Set(vm, stage, failed, progress);
++                foreach (var (size, width) in new[] { ("960x680", 960.0), ("720x680", 720.0) })
++                {
++                    var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"{variant} {name} {size}");
++                    Save(w, Path.Combine(Root, variant), $"update-{name}-{size}");
++                    w.Close();
++                }
++            }
++            // The live flow end to end: a check finds 0.4.0 and the one action lands on the new version.
++            var live = ProtoUpdate.Build(variant, instant: true);
++            live.CheckForUpdate().Wait();
++            Assert.Equal(variant == "A" ? UpdateStage.Ready : UpdateStage.Available, live.Update);
++            live.RunUpdateCommand.ExecuteAsync(null).Wait();
++            if (variant == "B") { Assert.Equal(UpdateStage.Ready, live.Update); live.RunUpdateCommand.ExecuteAsync(null).Wait(); }
++            Assert.Equal(ProtoUpdate.Next, live.AppVersion);
++        }
++        finally { MainWindow.Motion = true; }
++    }, CancellationToken.None);
++
++    [Fact]
++    public Task Settings_version_line() => ScreenshotTests.Session.Dispatch(() =>
++    {
++        var vm = ProtoUpdate.Build("A", instant: true);
++        vm.Variant = "B"; // Settings is the same in every variant; B keeps the "Available" stage (A downloads on its own)
++        foreach (var (name, stage, failed, progress) in Stages)
++        {
++            Set(vm, stage, failed, progress);
++            var s = new SettingsViewModel(ProtoUpdate.WithKey()) { Updates = vm };
++            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = s }, 600, 720, true, $"settings {name}");
++            Save(w, Path.Combine(Root, "settings"), $"settings-{name}-600-full");
++            w.Close();
++        }
++    }, CancellationToken.None);
++}
