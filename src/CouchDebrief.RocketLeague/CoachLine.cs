@@ -21,8 +21,9 @@ public static class CoachLine
     /// <param name="games">All known games, oldest first.</param>
     /// <param name="sessions">Merged play sessions (see <see cref="Dashboard.Sessions"/>), any order.</param>
     /// <param name="stats">The dashboard's current period, for the stat-backed default line.</param>
+    /// <param name="mode">The shown mode ("1v1") when the player has more than one; null keeps the lines mode-free.</param>
     public static CoachSays For(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> sessions,
-        DashboardStats stats, bool gameRunning, DateTime now)
+        DashboardStats stats, bool gameRunning, DateTime now, string? mode = null)
     {
         var last = sessions.OrderBy(s => s.End).LastOrDefault();
         var hasLast = sessions.Count > 0;
@@ -57,7 +58,9 @@ public static class CoachLine
                 CoachMood.Asleep);
 
         if (games.Count < 5)
-            return new($"Only {games.Count} {(games.Count == 1 ? "game" : "games")} in. Save a few more and I'll start judging properly.",
+            return new(mode is null
+                ? $"Only {games.Count} {(games.Count == 1 ? "game" : "games")} in. Save a few more and I'll start judging properly."
+                : $"Only {Count(games.Count)} {mode} {(games.Count == 1 ? "game" : "games")} in. Save a few more and I'll start judging your {mode} properly.",
                 gameRunning ? CoachMood.Watching : CoachMood.Smug);
 
         if (gameRunning && hasLast && now.Date == last.Start.Date && now - last.Start < TimeSpan.FromMinutes(15))
@@ -117,6 +120,9 @@ public static class CoachLine
         : $"{(int)t.TotalHours} {Plural((int)t.TotalHours, "hour")} {t.Minutes} min";
 
     static string Plural(int n, string word) => n == 1 ? word : word + "s";
+
+    /// <summary>A small count spelled out, so "1 1v1 game" reads "one 1v1 game".</summary>
+    static string Count(int n) => n switch { 0 => "no", 1 => "one", 2 => "two", _ => Words(n).ToLowerInvariant() };
 
     static string Words(int n) => n switch
     {
