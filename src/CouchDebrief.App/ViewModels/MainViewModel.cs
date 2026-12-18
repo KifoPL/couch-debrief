@@ -226,7 +226,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         ModeOptions = [.. modes.OrderBy(m => Array.IndexOf(order, m)).Select(m => new ModeOption(m, ReplaySet.ModeName(m), m == Mode))];
         var stats = Dashboard.Build(games, PlaySessions, Period, now, everything);
         var prev = Dashboard.Previous(games, PlaySessions, Period, now);
-        var sessions = Dashboard.Sessions(PlaySessions, games);
+        var sessions = Dashboard.Sessions(PlaySessions, everything); // days off, long sessions: time counts every mode
         var says = CoachLine.For(games, sessions, stats, GameRunning, now);
         Coach = says.Text;
         Mood = says.Mood;
