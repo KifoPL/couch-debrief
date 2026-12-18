@@ -53,11 +53,23 @@ public class PlayerPickerScreenshotTests
         try
         {
             // detect: Settings opened while detection still runs, then detection lands with the window open.
-            var vm = new SettingsViewModel(Base);
+            var app = Base;
+            var vm = new SettingsViewModel(Base, () => app);
             vm.SetPlayers([], null, stillLooking: true);
             Shoot(vm, "detect-01-looking");
+            app = app with { PlayerId = Kestrel, PlayerName = "Kestrel", DetectedPlayerId = Kestrel };
             vm.SetPlayers(Found, Kestrel);
             Shoot(vm, "detect-02-found");
+            // ...the user changes the tone and saves: the detected player stays; reopening shows them.
+            vm.IsSavage = true;
+            Settings? saved = null;
+            vm.Saved += s => saved = s;
+            vm.SaveCommand.Execute(null);
+            Assert.Equal(Kestrel, saved?.PlayerId);
+            Assert.False(saved!.PlayerPicked);
+            vm = new SettingsViewModel(saved);
+            vm.SetPlayers(Found, saved.Detected);
+            Shoot(vm, "detect-03-reopened-after-save");
 
             // notme: detection picked the duo partner; "That's not me", pick yourself, reopen after Save.
             vm = new SettingsViewModel(Base with { PlayerId = Nightowl, PlayerName = "nightowl_rl" });
