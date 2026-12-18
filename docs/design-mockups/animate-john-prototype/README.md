@@ -64,3 +64,10 @@ Round 1 (variants A crossfade, B morph, C blink-cut) was **rejected** ("not real
 - **Known weak spots, accepted as is:** mitt hands with no fingers; the pencil mostly hidden by the hand.
 - **Base:** rebased onto origin/main 26fe4d7 after approval. Main touched `MainViewModel.cs` and `MainWindow.axaml` (player picker, AI provider) but not the header John, so the approval holds.
 - **Merging:** Michał gives a written OK before the PR is merged. Ship up to a green PR, then stop and ask.
+
+### Settled during build (2026-12-18)
+
+- **Reaction to reaction (e.g. watching → notes, notes → roast):** skip the old clip's `out`. Blend into the new clip's `in` over the 220 ms pose blend, so the pad comes up within about 0.7 s of the replay landing. "Notes starts the moment the replay lands" wins over "out back to idle". `out` plays only when returning to idle.
+- **Doze delay:** 3 minutes idle with no cursor movement over the window.
+- **Reshowing the window** restarts the current state's `in`.
+- **Fixed along the way:** a replay saved after Rocket League closed showed John taking notes while the note said "John is on the couch until Rocket League starts." The note (and tray tooltip) now say he is taking notes whenever a take is pending or a replay is being read, game running or not.
