@@ -15,10 +15,11 @@ into place, nothing bounces for attention. Short, physical, quiet. Animate only 
 | Item removed | fade out 160 ms, then remove |
 | Panel or window section opens | fade + `scale(0.98)` → `scale(1)`, 200 ms |
 | Number changes | old value fades out up, new one in from below, 200 ms |
-| John changes mood | crossfade the two expressions, 240 ms; never animate his face mid-sentence |
+| John changes what he is doing | his character animation (`src/CouchDebrief.App/John/`): the new state's clip plays its in, loop and out; never a crossfade between faces |
 
 Rules:
 
 - Durations 80–440 ms. Nothing loops except a pending indicator. Never delay input or navigation.
+- The one exception is the dashboard header John: character animation with idle loops, anticipation, squash and stretch, springs and cursor-following eyes, played from the approved clips (`docs/design-mockups/animate-john-prototype/anim/clips.json`) only while the window is shown, held still when Windows animations are off. Do not copy his rules to anything else.
 - Motion never carries information on its own: every state also has text, icon or colour.
 - Every state must read correctly with its animation removed; motion is polish on top, never the only cue.
