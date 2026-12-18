@@ -49,6 +49,9 @@ public partial class SettingsViewModel : ViewModelBase
     public event Action<Settings>? Saved;
     public event Action? Cancelled;
 
+    /// <summary>The app's version and update state for the Version section; null hides it (Settings built alone, as in tests).</summary>
+    public MainViewModel? Updates { get; init; }
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachPreview))]
     public partial string CoachFirstName { get; set; }
