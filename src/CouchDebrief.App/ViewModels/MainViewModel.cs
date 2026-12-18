@@ -16,6 +16,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 
     /// <summary>When the replay was saved; the take holds John's bubble for a while after this.</summary>
     public DateTime Saved { get; init; }
+    /// <summary>The replay file, so it can be read again for a newly picked player.</summary>
+    public string? Path { get; init; }
     public RocketLeagueMetrics? Game { get; set; }
 
     [ObservableProperty]
@@ -402,10 +404,28 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         e.TakeState = state;
     }
 
+    /// <summary>A new player was picked in Settings: tonight's replays read for the previous one are read again.</summary>
+    public Task OnPlayerChanged(CancellationToken ct = default)
+    {
+        if (Analyze is not { } analyze) return Task.CompletedTask;
+        var stale = Replays.Where(r => r.Game is { } g && !History.IsFor(g) && r.Path is not null).ToList();
+        foreach (var r in stale)
+        {
+            r.Game = null;
+            r.Vs = null;
+            r.Title = "New replay";
+            r.Details = "Reading the replay…";
+            SetTake(r, TakeState.None);
+        }
+        Refresh();
+        NotifyHero();
+        return Task.WhenAll(stale.Select(r => Fill(r, r.Path!, analyze, ct)));
+    }
+
     public Task OnReplaySaved(string path, CancellationToken ct = default)
     {
         var now = Clock();
-        var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now };
+        var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path };
         Replays.Insert(0, entry);
         Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
@@ -422,19 +442,18 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         try
         {
             var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime();
+            var player = History.PlayerId;
             var game = await Task.Run(() => analyze(path, ct), ct);
             // A new player was picked in Settings while this was read: read it again for them, once.
-            if (game is not null && !History.Add(game, written))
-            {
-                game = await Task.Run(() => analyze(path, ct), ct);
-                if (game is not null && !History.Add(game, written)) game = null;
-            }
+            if (History.PlayerId != player) game = await Task.Run(() => analyze(path, ct), ct);
+            if (game is not null && !History.Add(game, written)) game = null;
             if (game is null) { entry.Details = "Couldn't find you in this replay."; return; }
             entry.Title = GameNotes.Headline(game);
             entry.Details = GameNotes.Details(game);
             entry.IsWin = game.Result == "W";
             entry.Game = game;
             await Task.Run(History.Save, ct);
+            if (!History.IsFor(game)) return; // picked away during the save: OnPlayerChanged reads it again
             entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();
             analysed = true;
@@ -506,7 +525,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     static string Played(TimeSpan t) => t.TotalMinutes < 60 ? $"{Math.Max(1, (int)t.TotalMinutes)} min" : CoachLine.Duration(t);
 
     /// <summary>This session's analysed games, oldest first.</summary>
-    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+    /// <summary>Tonight's games, only those read for the current player (a pick in Settings changes who that is).</summary>
+    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Where(History.IsFor).Reverse()];
 
     void StartSession()
     {
