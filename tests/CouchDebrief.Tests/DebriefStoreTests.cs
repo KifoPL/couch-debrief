@@ -37,26 +37,32 @@ public class DebriefStoreTests
         store.Save(new SessionDebrief(Now, Now.AddMinutes(30), ["b.replay"], 0, 1, null));
         store.SetPlayer("someone-else");
         Assert.Equal(before, File.ReadAllText(path));
+        Assert.False(File.Exists(path + ".tmp"));
         Assert.Equal("One win.", Assert.Single(FileDebriefStore.Load("me", path).Sessions()).Summary);
     }
 
-    /// <summary>A file held for a moment (a virus scanner reading it) still loads, and a save over it still lands.</summary>
+    /// <summary>
+    /// A file held for a moment (a virus scanner reading it) still loads, and a save over it still lands. The hold is let go
+    /// the first time the store finds the file busy, not on a timer, so the result does not depend on how fast the machine is.
+    /// </summary>
     [Fact]
-    public async Task A_file_held_briefly_still_loads_and_saves()
+    public void A_file_held_briefly_still_loads_and_saves()
     {
         var path = TempPath();
         Saved(path);
 
-        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        var release = Task.Delay(30).ContinueWith(_ => held.Dispose());
-        var store = FileDebriefStore.Load("me", path);
-        await release;
+        FileStream? held = new(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        var busy = 0;
+        void LetGo() { busy++; held?.Dispose(); held = null; }
+
+        var store = FileDebriefStore.Load("me", path, LetGo);
+        Assert.Equal(1, busy);
         Assert.Equal("One win.", Assert.Single(store.Sessions()).Summary);
 
-        held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
-        release = Task.Delay(30).ContinueWith(_ => held.Dispose());
+        held = new(path, FileMode.Open, FileAccess.Read, FileShare.None);
         store.Save(new GameDebrief("b.replay", Now, "L", "Meh."));
-        await release;
+        Assert.Equal(2, busy);
+        Assert.Null(held);
         Assert.Equal("Meh.", FileDebriefStore.Load("me", path).Game("b.replay")?.Take);
         Assert.False(File.Exists(path + ".tmp"));
     }
