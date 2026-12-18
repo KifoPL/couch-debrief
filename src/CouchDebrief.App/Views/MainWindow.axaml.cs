@@ -10,9 +10,13 @@ public partial class MainWindow : Window
     readonly DispatcherTimer _blink = new() { Interval = TimeSpan.FromSeconds(4) };
     readonly Random _random = new();
 
+    /// <summary>Off in headless screenshots, so a frame never catches a take mid-fade.</summary>
+    public static bool Motion { get; set; } = true;
+
     public MainWindow()
     {
         InitializeComponent();
+        if (Motion) Scroll.Classes.Add("motion");
         _blink.Tick += async (_, _) =>
         {
             _blink.Interval = TimeSpan.FromSeconds(3 + _random.NextDouble() * 4);
