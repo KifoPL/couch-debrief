@@ -13,6 +13,7 @@ namespace CouchDebrief.App;
 public partial class App : Application
 {
     readonly CancellationTokenSource _cts = new();
+    readonly System.Net.Http.HttpClient _http = new();
     MainViewModel? _vm;
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
@@ -28,7 +29,11 @@ public partial class App : Application
 
             _playLog = PlayLog.Load();
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
-            _vm = new MainViewModel(settings) { OpenSettings = ShowSettings, Analyze = AnalyzeAsync, History = history };
+            _vm = new MainViewModel(settings)
+            {
+                OpenSettings = ShowSettings, Analyze = AnalyzeAsync, History = history,
+                AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct),
+            };
             _vm.PlaySessions = _playLog.Sessions;
             _vm.Refresh();
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
