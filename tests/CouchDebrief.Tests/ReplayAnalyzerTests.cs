@@ -63,7 +63,8 @@ public class ReplayAnalyzerTests
     /// (its velocity jumps), my touch counter arrives at <paramref name="counterAt"/>, my nose points along
     /// <paramref name="yaw"/> instead of where I drive, I jump on the way, an opponent is right next to me.
     /// </summary>
-    static double DrivePastWhiffs(bool hit = false, double? counterAt = null, double? yaw = null, bool jump = false, bool opponentClose = false)
+    static double DrivePastWhiffs(bool hit = false, double? counterAt = null, double? yaw = null, bool jump = false, bool opponentClose = false,
+        double hitSpeed = 2000)
     {
         var r = new FakeReplay().Player(1, "me", 0);
         if (opponentClose) r.Player(2, "them", 1).Car(2, 0, -4000);
@@ -72,7 +73,7 @@ public class ReplayAnalyzerTests
         if (jump) r.Jump(1);
         if (opponentClose) r.Car(2, -150, 1120, z: 93, vy: -500);
         r.Car(1, -150, 1000, z: 93, vx: 1000, yaw: yaw).Frame(4.1);
-        if (hit) r.Ball(0, 1000, vy: 2000);
+        if (hit) r.Ball(0, 1000, vy: hitSpeed);
         for (var i = 2; i <= 15; i++)
         {
             var t = Math.Round(4 + i / 10.0, 1);
@@ -104,6 +105,27 @@ public class ReplayAnalyzerTests
     public void A_close_pass_next_to_an_opponent_is_a_challenge_not_a_whiff()
     {
         Assert.Equal(0, DrivePastWhiffs(opponentClose: true));
+    }
+
+    [Fact]
+    public void A_small_speed_change_of_a_ball_on_the_floor_is_a_bounce_not_a_touch() =>
+        Assert.Equal(1, DrivePastWhiffs(hit: true, hitSpeed: 600));
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void Jumping_at_a_shot_and_missing_it_right_before_the_goal_is_a_whiff(bool jump, int whiffs)
+    {
+        // The ball flies at my goal (team 0 defends -y) and crosses 250 uu in front of me, then goes in.
+        // That is wider than a normal whiff and I am not driving straight at it, but I jumped for it.
+        var r = new FakeReplay().Player(1, "me", 0)
+            .Ball(0, -4000, vy: -3000).Car(1, -4000, -4000).Frame(0, delta: 0)
+            .Car(1, -290, -4000, vx: 1000).Frame(4.0);
+        if (jump) r.Jump(1);
+        r.Car(1, -250, -4000, vx: 1000).Frame(4.1)
+            .Goal(1).Car(1, -210, -4000, vx: 1000).Frame(4.2);
+
+        Assert.Equal(whiffs, ReplayAnalyzer.Analyze(r.Build(), "fake.replay", FakeReplay.Me)!.Players["me"]["whiffs"]);
     }
 
     [Fact]
