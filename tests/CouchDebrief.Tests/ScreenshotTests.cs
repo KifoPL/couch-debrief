@@ -182,7 +182,7 @@ public class ScreenshotTests
                     {
                         var corner = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), w)!.Value;
                         Assert.True(corner.X <= width && corner.Y <= w.Height, $"{stage} {size}: {c.GetType().Name} ends at {corner}");
-                        if (c is Avalonia.Controls.TextBlock t) Assert.True(t.Bounds.Height >= t.DesiredSize.Height - 0.5, $"{stage} {size}: text clipped");
+                        if (c is Avalonia.Controls.TextBlock t) Assert.True(t.Bounds.Height >= t.DesiredSize.Height - t.Margin.Top - t.Margin.Bottom - 0.5, $"{stage} {size}: text clipped");
                     }
                     var name = stage == "success" && size == "960" ? "coach-take" : $"take-{stage}-{size}";
                     var frame = w.CaptureRenderedFrame();
@@ -228,5 +228,186 @@ public class ScreenshotTests
     public Task Settings_window_renders() => Session.Dispatch(() =>
     {
         Shot(new SettingsWindow { DataContext = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder }) }, "settings", 600, 720);
+    }, CancellationToken.None);
+
+    /// <summary>Saves the frame when SCREENSHOT_DIR is set.</summary>
+    static void Keep(Avalonia.Controls.Window w, string name)
+    {
+        var frame = w.CaptureRenderedFrame();
+        Assert.NotNull(frame);
+        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
+        {
+            Directory.CreateDirectory(dir);
+            using var f = File.Create(Path.Combine(dir, $"{name}.png"));
+            frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        }
+    }
+
+    /// <summary>Opens a window at a size, or at the full height of its content, and checks nothing in it is cut off on the right.</summary>
+    static Avalonia.Controls.Window Open(Func<Avalonia.Controls.Window> make, double width, double height, bool full, string what)
+    {
+        var w = make(); w.Width = width; w.Height = height;
+        w.Show();
+        if (full)
+        {
+            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
+            var tall = Math.Ceiling(height + sv.Extent.Height - sv.Viewport.Height) + 4;
+            w.Close();
+            w = make(); w.Width = width; w.Height = Math.Max(height, tall);
+            w.Show();
+        }
+        w.UpdateLayout();
+        foreach (var t in w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible && t.Bounds.Width > 0))
+        {
+            var corner = t.TranslatePoint(new Point(t.Bounds.Width, t.Bounds.Height), w)!.Value;
+            Assert.True(corner.X <= width + 0.5, $"{what}: \"{t.Text}\" ends at {corner}");
+            Assert.True(t.Bounds.Height >= t.DesiredSize.Height - t.Margin.Top - t.Margin.Bottom - 0.5, $"{what}: \"{t.Text}\" clipped");
+        }
+        return w;
+    }
+
+    static string Source(Avalonia.Controls.Window w, string name) =>
+        w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>().Single(s => s.Name == name).Source ?? "";
+
+    /// <summary>The coach tone rows: one named radio group, the saved tone picked, nothing cut off; the header engineer previews the pick.</summary>
+    [Theory]
+    [InlineData(CoachTone.Honest)]
+    [InlineData(CoachTone.Gentle)]
+    [InlineData(CoachTone.Savage)]
+    public Task Settings_tone_rows_render(CoachTone tone) => Session.Dispatch(() =>
+    {
+        var vm = new SettingsViewModel(new Settings { CoachTone = tone, ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
+        foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
+        {
+            var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"settings {tone} {size}");
+            var rows = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.Classes.Contains("persona")).ToList();
+            Assert.Equal(["Gentle", "Honest", "Savage"], rows.Select(Avalonia.Automation.AutomationProperties.GetName));
+            Assert.Single(rows.Select(r => r.GroupName).Distinct());
+            Assert.Equal(tone.ToString(), Avalonia.Automation.AutomationProperties.GetName(Assert.Single(rows, r => r.IsChecked == true)));
+            Assert.Equal("How hard your coach goes", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)rows[0].GetVisualParent()!));
+            Keep(w, $"settings-tone-{tone.ToString().ToLowerInvariant()}-{size}");
+            w.Close();
+        }
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task Settings_header_previews_the_picked_tone_before_save() => Session.Dispatch(() =>
+    {
+        var vm = new SettingsViewModel(new Settings());
+        var w = new SettingsWindow { DataContext = vm, Width = 600, Height = 720 };
+        w.Show();
+        Assert.Contains("#FF5B3A", Source(w, "EngineerJohn"), StringComparison.OrdinalIgnoreCase);
+        vm.IsSavage = true;
+        Assert.Contains("#EE3D2A", Source(w, "EngineerJohn"), StringComparison.OrdinalIgnoreCase);
+        w.Close();
+    }, CancellationToken.None);
+
+    [Fact]
+    public Task John_tint_swaps_only_his_shell_colours() => Session.Dispatch(() =>
+    {
+        const string asset = "/Assets/john/couch-unimpressed.svg";
+        using var reader = new StreamReader(Avalonia.Platform.AssetLoader.Open(new Uri($"avares://CouchDebrief{asset}")));
+        var drawn = reader.ReadToEnd();
+
+        Assert.Equal(drawn, CouchDebrief.App.JohnTint.Load(asset, CoachTone.Honest));
+        var savage = CouchDebrief.App.JohnTint.Load(asset, CoachTone.Savage);
+        Assert.Contains("#EE3D2A", savage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("#FF5B3A", savage, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("#D43D22", savage, StringComparison.OrdinalIgnoreCase);
+        var gentle = CouchDebrief.App.JohnTint.Load(asset, CoachTone.Gentle);
+        Assert.Contains("#FF8468", gentle, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(drawn.Length, gentle.Length); // same markup, two colours swapped
+    }, CancellationToken.None);
+
+    /// <summary>John on the dashboard wears the saved tone's colours, in every size, and changes live when the tone is saved.</summary>
+    [Fact]
+    public Task Dashboard_john_follows_the_tone() => Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try
+        {
+            var now = new DateTime(2026, 12, 17, 20, 30, 0);
+            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
+            {
+                History = DashboardFixture.HistoryWithPast(now), Clock = () => now, GameRunning = true,
+                PlaySessions = [new(now.AddMinutes(-41), now)],
+            };
+            vm.Refresh();
+            foreach (var tone in Enum.GetValues<CoachTone>())
+            {
+                vm.Settings = vm.Settings with { CoachTone = tone };
+                foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
+                {
+                    var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"dashboard {tone} {size}");
+                    Assert.Equal(CouchDebrief.App.JohnTint.Load(vm.HeroArt, tone), Source(w, "JohnArt"));
+                    Assert.Equal(CouchDebrief.App.JohnTint.Load("/Assets/john/couch-blink.svg", tone), Source(w, "JohnBlink"));
+                    Keep(w, $"dashboard-tone-{tone.ToString().ToLowerInvariant()}-{size}");
+                    w.Close();
+                }
+            }
+
+            var open = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
+            open.Show();
+            vm.Settings = vm.Settings with { CoachTone = CoachTone.Honest };
+            var honest = Source(open, "JohnArt");
+            vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // saved from Settings while the window is open
+            Assert.NotEqual(honest, Source(open, "JohnArt"));
+            Assert.Contains("#EE3D2A", Source(open, "JohnArt"), StringComparison.OrdinalIgnoreCase);
+            open.Close();
+        }
+        finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
+
+    /// <summary>With a take on screen John's face follows the result (the 20:24 loss) and his colours follow the tone.</summary>
+    [Theory]
+    [InlineData(CoachTone.Gentle)]
+    [InlineData(CoachTone.Honest)]
+    [InlineData(CoachTone.Savage)]
+    public Task Dashboard_take_wears_the_tone(CoachTone tone) => Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try
+        {
+            var now = new DateTime(2026, 12, 17, 20, 30, 0);
+            var clock = now;
+            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x", CoachTone = tone })
+            {
+                History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
+                PlaySessions = [new(now.AddMinutes(-41), now)],
+                Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
+                AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+            };
+            for (var i = 0; i < Tonight.Length; i++)
+            {
+                clock = Dashboard.PlayedAt(Tonight[i].Game)!.Value;
+                var saving = vm.OnReplaySaved(i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                while (!saving.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+            clock = now;
+            vm.Refresh();
+            Assert.True(vm.HeroTakes);
+            Assert.Equal("/Assets/john/couch-unimpressed.svg", vm.HeroArt);
+
+            foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
+            {
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"take {tone} {size}");
+                Assert.Equal(CouchDebrief.App.JohnTint.Load(vm.HeroArt, tone), Source(w, "JohnArt"));
+                Keep(w, $"dashboard-take-{tone.ToString().ToLowerInvariant()}-{size}");
+                w.Close();
+            }
+        }
+        finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
+
+    /// <summary>The tone portraits keep their drawn colours whatever tone is picked; only John himself is tinted.</summary>
+    [Fact]
+    public Task Tone_portraits_are_not_tinted() => Session.Dispatch(() =>
+    {
+        var w = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage }), Width = 600, Height = 720 };
+        w.Show();
+        var portraits = w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>()
+            .Where(s => s.Path is { } p && p.Contains("john-tone-", StringComparison.Ordinal)).Select(s => s.Path).ToList();
+        Assert.Equal(["/Assets/john/john-tone-gentle.svg", "/Assets/john/john-tone-honest.svg", "/Assets/john/john-tone-savage.svg"], portraits);
+        w.Close();
     }, CancellationToken.None);
 }

@@ -57,6 +57,24 @@ public class CoachClientTests
     }
 
     [Theory]
+    [InlineData(CoachTone.Gentle)]
+    [InlineData(CoachTone.Honest)]
+    [InlineData(CoachTone.Savage)]
+    public async Task Sends_the_system_prompt_for_the_saved_tone(CoachTone tone)
+    {
+        var endpoint = new Endpoint(_ => Reply("Sit back."));
+        using var http = new HttpClient(endpoint);
+
+        await CoachClient.AskAsync(http, Configured with { CoachTone = tone }, "sk-test", Game, default);
+
+        using var json = JsonDocument.Parse(Assert.Single(endpoint.Seen).Body);
+        var messages = json.RootElement.GetProperty("messages");
+        var expected = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", tone);
+        Assert.Equal(expected.System, messages[0].GetProperty("content").GetString());
+        Assert.Equal(expected.User, messages[1].GetProperty("content").GetString());
+    }
+
+    [Theory]
     [InlineData(HttpStatusCode.Unauthorized)]
     [InlineData(HttpStatusCode.Forbidden)]
     public async Task A_refused_key_is_a_bad_key(HttpStatusCode status) =>

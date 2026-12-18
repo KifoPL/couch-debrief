@@ -249,4 +249,22 @@ public class CoachTakeTests
         Assert.Equal(TakeState.None, vm.Latest!.TakeState);
         Assert.Equal(vm.Status, vm.HeroNote);
     }
+
+    [Fact]
+    public async Task A_new_tone_applies_from_the_next_game_and_leaves_the_current_take()
+    {
+        MainViewModel vm = null!;
+        var coach = new Coach { Answer = (n, _) => Task.FromResult($"Take {n} in {vm.Settings.CoachTone}.") };
+        vm = Vm(coach);
+        await vm.OnReplaySaved("a.replay");
+        var art = vm.HeroArt;
+
+        vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage };
+
+        Assert.Equal(1, coach.Calls); // not redone
+        Assert.Equal("Take 1 in Honest.", vm.HeroLine);
+        Assert.Equal(art, vm.HeroArt); // his face follows the result, not the tone
+        await vm.OnReplaySaved("b.replay");
+        Assert.Equal("Take 2 in Savage.", vm.HeroLine);
+    }
 }

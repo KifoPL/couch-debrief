@@ -19,7 +19,7 @@ public static class CoachClient
     public static async Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone);
         using var request = new HttpRequestMessage(HttpMethod.Post, settings.AiBaseUrl.TrimEnd('/') + "/chat/completions")
         {
             Content = JsonContent.Create(new
