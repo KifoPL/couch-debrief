@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>John animation rig</title>
+<style>
+  :root { --bg: #FFF9F2; --fg: #1D1B38; --shell: #FF5B3A; --shade: #D43D22; }
+  body.dark { --bg: #1D1B38; --fg: #FFF9F2; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, sans-serif; }
+  #stage { display: block; width: min(100vw, 896px); aspect-ratio: 4 / 3; margin: 0 auto; }
+  body.bare { overflow: hidden; }
+  body.bare #stage { width: 100vw; height: 100vh; margin: 0; }
+  body.bare #ui { display: none; }
+  #ui { max-width: 896px; margin: 0 auto; padding: 8px 12px 24px; }
+  #ui button, #ui select { font: inherit; margin: 2px; padding: 3px 9px; border-radius: 8px; border: 1px solid var(--fg); background: none; color: inherit; cursor: pointer; }
+  #ui button.on { background: var(--fg); color: var(--bg); }
+  #ui input[type=range] { width: 100%; }
+  .shell { fill: var(--shell); } .shade { fill: var(--shade); } .shade-stroke { stroke: var(--shade); }
+</style>
+</head>
+<body>
+<!-- Stage: 4:3, the header slot is 168 x 126 css px. Scene geometry = john-couch.svg (512 frame), cropped to x -42..554, y 40..487. -->
+<svg id="stage" xmlns="http://www.w3.org/2000/svg" viewBox="-42 40 596 447">
+  <g id="couch" transform="translate(256,478)">
+    <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect id="couch-back" x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
+    <rect id="couch-seat" x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/>
+    <rect id="couch-arm-left" x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+    <rect id="couch-arm-right" x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+  </g>
+  <g id="cushion-pivot" transform="translate(378,330) rotate(14)">
+    <rect id="cushion" x="-46" y="-46" width="92" height="92" rx="22" fill="#FFC531"/>
+  </g>
+  <ellipse id="seat-shadow" cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
+  <g id="john" transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)">
+    <g id="john-pivot">
+      <path id="cable" d="" fill="none" class="shade-stroke" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="brow-left" class="shade" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z"/>
+      <path id="brow-right" class="shade" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z"/>
+      <g id="body">
+        <path id="shell" class="shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z"/>
+        <path id="dpad" class="shade shade-stroke" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" stroke-width="6" stroke-linejoin="round"/>
+        <circle id="button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+        <circle id="button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+      </g>
+      <g id="stick-left">
+        <circle id="well-left" r="54" fill="#FFF9F2"/>
+        <g id="cap-left"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+        <path id="lid-left" class="shell"/>
+        <path id="lowlid-left" class="shell"/>
+        <path id="lidline-left" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <circle id="rim-left" r="57" fill="none" class="shade-stroke" stroke-width="9"/>
+      </g>
+      <g id="stick-right">
+        <circle id="well-right" r="54" fill="#FFF9F2"/>
+        <g id="cap-right"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+        <path id="lid-right" class="shell"/>
+        <path id="lowlid-right" class="shell"/>
+        <path id="lidline-right" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <circle id="rim-right" r="57" fill="none" class="shade-stroke" stroke-width="9"/>
+      </g>
+      <g id="mouth">
+        <path id="mouth-shadow" class="shade shade-stroke" transform="translate(0,9)" stroke-width="8" stroke-linejoin="round"/>
+        <path id="mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <path id="mouth-shape" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+        <path id="mouth-teeth" fill="#FFF9F2"/>
+      </g>
+      <g id="prop-notepad">
+        <rect id="prop-notepad-cover" x="-54" y="-68" width="108" height="136" rx="12" fill="#E59F12"/>
+        <rect id="prop-notepad-page" x="-46" y="-56" width="92" height="116" rx="6" fill="#FFF9F2"/>
+        <path id="prop-notepad-line-1" d="M-30,-28 L30,-28" fill="none" stroke="#3B3866" stroke-width="7" stroke-linecap="round" stroke-dasharray="60 200"/>
+        <path id="prop-notepad-line-2" d="M-30,-6 L20,-6" fill="none" stroke="#3B3866" stroke-width="7" stroke-linecap="round" stroke-dasharray="50 200"/>
+        <path id="prop-notepad-line-3" d="M-30,16 L6,16" fill="none" stroke="#3B3866" stroke-width="7" stroke-linecap="round" stroke-dasharray="36 200"/>
+        <path id="prop-notepad-rings" d="M-30,-74 L-30,-52 M-10,-74 L-10,-52 M10,-74 L10,-52 M30,-74 L30,-52" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <g id="prop-pen">
+          <rect id="prop-pen-eraser" x="-11" y="-150" width="22" height="24" rx="8" fill="#D43D22"/>
+          <rect id="prop-pen-barrel" x="-11" y="-134" width="22" height="108" fill="#FFC531"/>
+          <path id="prop-pen-barrel-shade" d="M5,-128 L5,-30" fill="none" stroke="#E59F12" stroke-width="6" stroke-linecap="round"/>
+          <rect id="prop-pen-ferrule" x="-11" y="-136" width="22" height="10" fill="#B4BACE"/>
+          <path id="prop-pen-wood" d="M-11,-27 L11,-27 L0,0 Z" fill="#FFF9F2" stroke="#FFF9F2" stroke-width="2" stroke-linejoin="round"/>
+          <path id="prop-pen-nib" d="M-4.5,-11 L4.5,-11 L0,0 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+      </g>
+      <!-- Hands: floating mitts (same idea as the floating mouth: flat offset shadow). Tucked inside the grips at scale 0 when idle. -->
+      <g id="hand-left">
+        <path id="hand-left-shadow" class="shade" transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z"/>
+        <path id="hand-left-shape" class="shell shade-stroke" stroke-width="5" stroke-linejoin="round" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z"/>
+        <path id="hand-left-crease" d="M24,-13 C20,-6 20,2 24,8" fill="none" class="shade-stroke" stroke-width="5" stroke-linecap="round"/>
+      </g>
+      <g id="hand-right">
+        <path id="hand-right-shadow" class="shade" transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z"/>
+        <path id="hand-right-shape" class="shell shade-stroke" stroke-width="5" stroke-linejoin="round" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z"/>
+        <path id="hand-right-crease" d="M24,-13 C20,-6 20,2 24,8" fill="none" class="shade-stroke" stroke-width="5" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+  <g id="zzz" fill="none" stroke="#2E9CA3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path id="z-1" d="M-12,-12 L12,-12 L-12,12 L12,12"/>
+    <path id="z-2" d="M-12,-12 L12,-12 L-12,12 L12,12"/>
+    <path id="z-3" d="M-12,-12 L12,-12 L-12,12 L12,12"/>
+  </g>
+  <path id="cursor" d="M0,0 L0,36 L9,28 L15,43 L22,40 L16,26 L28,26 Z" fill="#1D1B38" stroke="#FFF9F2" stroke-width="3.5" stroke-linejoin="round"/>
+</svg>
+
+<div id="ui">
+  <div id="clipButtons"></div>
+  <input id="scrub" type="range" min="0" max="8000" step="1" value="0">
+  <div>
+    <button id="play">pause</button>
+    <select id="speed"><option value="1">1x</option><option value="0.5">0.5x</option><option value="0.25">0.25x</option></select>
+    <select id="tone"><option value="">tone: clip default</option><option>gentle</option><option>honest</option><option>savage</option></select>
+    <button id="bg">dark</button>
+    <label><input id="mouse" type="checkbox"> eyes follow the real mouse (idle clips)</label>
+    <span id="time"></span>
+  </div>
+  <p>Frame capture: <code>?clip=&lt;name&gt;&amp;t=&lt;ms&gt;</code> (optional <code>&amp;bg=dark</code>, <code>&amp;tone=savage</code>). See README.md.</p>
+</div>
+
+<script>
+'use strict';
+/* ====================================================================================================
+   John animation rig. Everything that moves is a channel; a clip is a set of keyframe tracks on channels.
+   Key = [timeMs, value, ease]; the ease shapes the segment that ENDS at the key. Values are numbers,
+   arrays, or names from LIB (resolved to arrays), so every in-between is a plain lerp.
+   Tracks named "<channel>+<label>" are added on top of the base track (breath, laugh, blink dips...).
+   Three things are simulated instead of keyed (120 Hz fixed step, deterministic): the cable tip,
+   the face/mouth drag, and the cursor-follow gaze. See README.md.
+   ==================================================================================================== */
+
+// ---------- easing ----------
+const back = s => t => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+const EASE = {
+  lin: t => t,
+  in: t => t * t, out: t => 1 - (1 - t) * (1 - t), io: t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2,
+  in3: t => t * t * t, out3: t => 1 - Math.pow(1 - t, 3), io3: t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2,
+  sine: t => .5 - .5 * Math.cos(Math.PI * t),
+  back: back(1.70158), backBig: back(3.2),
+  inBack: t => { const s = 1.70158; return (s + 1) * t * t * t - s * t * t; },
+  hold: t => t < 1 ? 0 : 1,
+};
+
+// ---------- shape libraries ----------
+const nums = d => d.match(/-?\d+(\.\d+)?/g).map(Number);
+const Z26 = new Array(26).fill(0);
+const M = (shape, teeth, dimple) => nums(shape).concat(teeth ? nums(teeth) : Z26, [dimple || 0]);
+const LIB = {
+  // per eye (yl, yr, sag) for the upper then the lower lid: [L upper, L lower, R upper, R lower]
+  lids: {
+    smug:      [-13,-7,0,  60,60,0,   3,-5,0,   60,60,0],
+    alert:     [-40,-40,-2, 60,60,0, -40,-40,-2, 60,60,0],
+    wide:      [-46,-46,0, 60,60,0,  -46,-46,0, 60,60,0],
+    shocked:   [-58,-58,0, 60,60,0,  -58,-58,0, 60,60,0],
+    heavy:     [1,3,5,     56,56,0,   5,2,5,    56,56,0],
+    closed:    [6,6,14,    6,6,14,    6,6,14,   6,6,14],
+    happy:     [-40,-40,-6, 14,14,-26, -40,-40,-6, 14,14,-26],
+    happyShut: [10,10,-34, 10,10,-34, 10,10,-34, 10,10,-34],
+    roast:     [-34,-4,0,  48,48,-4,  -4,-34,0, 48,48,-4],
+    squint:    [-9,-1,0,   36,36,-8,  -1,-9,0,  36,36,-8],
+    sly:       [-12,-5,0,  50,50,-3,  -5,-12,0, 50,50,-3],
+    notes:     [-16,-12,2, 60,60,0,   -12,-16,2, 60,60,0],
+    skeptic:   [-32,-30,0, 60,60,0,   -2,-6,0,  54,54,-2],
+    flat:      [-2,-2,0,   60,60,0,   -2,-2,0,  60,60,0],
+  },
+  // (dx, dy, deg) left then right
+  brows: {
+    smug:  [0,0,0,    0,-9,-5],
+    flat:  [0,5,0,    0,5,0],
+    up:    [0,-11,3,  0,-12,-3],
+    watch: [0,-5,0,   0,-5,0],
+    proud: [0,-10,5,  0,-10,-5],
+    sleep: [0,7,-4,   0,7,4],
+    shock: [0,-15,7,  0,-15,-7],
+    roast: [0,-5,10,  0,-5,-10],
+    angry: [0,5,13,   0,5,-13],
+    notes: [0,3,0,    0,-6,-4],
+    oneUp: [0,3,2,    0,-15,-8],
+    worry: [0,-9,-8,  0,-9,8],
+  },
+  // mouth-shape (M + 4 C), mouth-teeth (M + 4 C), dimple opacity
+  mouth: {
+    smug:   M('M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z', null, 1),
+    flat:   M('M-30,-1 C-21,-0.7 -12.6,0 0,0 C12.6,0 21,2.1 30,3 C21,3.3 12.6,4 0,4 C-12.6,4 -21,0.5 -30,-1 Z'),
+    o:      M('M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z'),
+    sleepO: M('M-9,4 C-9,-1.5 -5,-6 0,-6 C5,-6 9,-1.5 9,4 C9,9.5 5,14 0,14 C-5,14 -9,9.5 -9,4 Z'),
+    shock:  M('M-19,6 C-19,-7.8 -10.5,-19 0,-19 C10.5,-19 19,-7.8 19,6 C19,19.8 10.5,31 0,31 C-10.5,31 -19,19.8 -19,6 Z'),
+    smile:  M('M-20,0 C-13,3 -6,4 0,4 C6,4 13,3 20,0 C15,8 8,11 0,11 C-8,11 -15,8 -20,0 Z'),
+    grin:   M('M-50,-14 C-30,-10 -14,-9 0,-9 C14,-9 30,-10 50,-14 C46,14 26,32 0,32 C-26,32 -46,14 -50,-14 Z',
+              'M-44,-10 C-28,-7 -14,-6 0,-6 C14,-6 28,-7 44,-10 C40,0 22,6 0,6 C-22,6 -40,0 -44,-10 Z'),
+    roast:  M('M-48,-12 C-30,-6 -14,-4 0,-4 C16,-4 34,-10 52,-22 C48,8 28,30 2,30 C-24,30 -44,12 -48,-12 Z',
+              'M-42,-8 C-28,-3 -14,-1 0,-1 C14,-1 30,-6 45,-16 C40,-4 22,5 1,5 C-20,5 -38,0 -42,-8 Z', 1),
+    laughOpen: M('M-52,-16 C-32,-10 -14,-8 0,-8 C14,-8 32,-10 52,-16 C50,24 30,50 0,50 C-30,50 -50,24 -52,-16 Z',
+              'M-45,-11 C-28,-6 -14,-4 0,-4 C14,-4 28,-6 45,-11 C41,2 22,8 0,8 C-22,8 -41,2 -45,-11 Z', 1),
+    laughShut: M('M-50,-12 C-30,-7 -14,-5 0,-5 C14,-5 30,-7 50,-12 C46,10 26,22 0,22 C-26,22 -46,10 -50,-12 Z',
+              'M-44,-8 C-28,-4 -14,-2 0,-2 C14,-2 28,-4 44,-8 C40,2 22,7 0,7 C-22,7 -40,2 -44,-8 Z', 1),
+    smirk:  M('M-34,4 C-22,8 -8,9 4,7 C16,5 30,-4 40,-16 C32,0 18,12 4,13 C-10,14 -24,11 -34,4 Z', null, 1),
+    chuckle: M('M-30,-6 C-18,-3 -8,-2 0,-2 C8,-2 18,-3 30,-6 C28,10 16,20 0,20 C-16,20 -28,10 -30,-6 Z'),
+    softSmile: M('M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z'),
+    yawn:   M('M-24,8 C-24,-14 -13,-26 0,-26 C13,-26 24,-14 24,8 C24,30 13,42 0,42 C-13,42 -24,30 -24,8 Z'),
+    tense:  M('M-36,-4 C-22,-8 -10,-9 0,-9 C10,-9 22,-8 36,-4 C34,10 20,14 0,14 C-20,14 -34,10 -36,-4 Z',
+              'M-31,-2 C-20,-5 -10,-6 0,-6 C10,-6 20,-5 31,-2 C29,7 18,10 0,10 C-18,10 -29,7 -31,-2 Z'),
+    concentrate: M('M-14,2 C-9,0 -4,-1 2,-1 C8,-1 13,-2 18,-4 C14,3 9,6 2,6 C-4,6 -10,5 -14,2 Z'),
+    sleepFlat: M('M-16,2 C-10,0 -5,-1 0,-1 C5,-1 10,0 16,2 C10,5 5,6 0,6 C-5,6 -10,5 -16,2 Z'),
+  },
+};
+const TONES = { gentle: ['#FF8468', '#E25C48'], honest: ['#FF5B3A', '#D43D22'], savage: ['#EE3D2A', '#BC2618'] };
+
+// ---------- channels and their rest values ----------
+const DEF = {
+  'body.x': 0, 'body.y': 0,        // john-pivot translate, John's 512 frame units
+  'body.rot': 0,                   // deg about the bottom of the grips (256, 424)
+  'body.sq': 0,                    // stretch (+) / squash (-): scaleY = 1+sq, scaleX = 1-0.55*sq, about (256, 424)
+  'body.puff': 1,                  // uniform scale about (256, 424)
+  'face': [0, 0],                  // extra offset of sticks + mouth (brows take half)
+  'look': [10, 9],                 // both caps (dx, dy)
+  'cap.s': 1,                      // cap scale (shock = 0.62)
+  'eyes.s': [1, 1],                // scale of both stick groups (sx, sy)
+  'lids': LIB.lids.smug, 'blink': 0,
+  'brows': LIB.brows.smug,
+  'mouth': LIB.mouth.smug, 'mouth.pos': [0, 0], 'mouth.s': [1, 1], 'mouth.rot': 0,
+  'cable': [0, 0],                 // keyed offset of the cable tip (droop / perk), on top of the spring
+  'handL': [80, 392, 0, 0], 'handR': [432, 392, 0, 0],   // x, y, deg, scale (0 = tucked in the grip)
+  'pad': [168, 590, -8, 0],        // notepad x, y, deg, scale
+  'pad.lines': [0, 0, 0],          // reveal 0..1 of the three written lines
+  'pen': [0, -28, 36, 0],          // pen tip x, y, deg, scale IN NOTEPAD COORDS
+  'z1': [0, 0, 0, 0, 0], 'z2': [0, 0, 0, 0, 0], 'z3': [0, 0, 0, 0, 0],   // stage x, y, scale, opacity, deg
+  'seat.dip': 0,                   // seat cushion compression, stage units
+  'cushion': [0, 0],               // yellow pillow dy, extra deg
+  'cursor': [620, 120, 0],         // fake cursor stage x, y, opacity
+  'lookW': 0,                      // 0 = keyed look, 1 = eyes follow the cursor
+};
+const LIBOF = { lids: 'lids', brows: 'brows', mouth: 'mouth' };
+
+// ---------- track helpers (they only ever emit plain keys) ----------
+const by = dy => [0, dy, 0, 0, dy, 0];                                    // both brows up/down
+const zeros = v => Array.isArray(v) ? v.map(() => 0) : 0;
+/** Periodic rise and fall: lo -> hi over `up` of the period, back over the rest. Emitted from -T to D+T so a loop wraps. */
+function cyc(D, T, lag, hi, up = .45) {
+  const keys = [];
+  for (let i = -1; i * T < D + T; i++) { keys.push([i * T + lag, zeros(hi), 'sine'], [i * T + lag + up * T, hi, 'sine']); }
+  return keys;
+}
+/** Breathing: body first, then brows, mouth and cable tip, each a little later (overlap). n breaths per clip. */
+function breath(D, n, a = .022) {
+  const T = D / n;
+  return {
+    'body.sq+breath': cyc(D, T, 0, a),
+    'brows+breath': cyc(D, T, 140, by(-110 * a)),
+    'mouth.pos+breath': cyc(D, T, 260, [0, -120 * a]),
+    'cable+breath': cyc(D, T, 420, [150 * a, -180 * a]),
+  };
+}
+/** Blinks. Each entry is a time or [time, 'double']. Lids close fast (ease-in), hold a frame, open slower (ease-out).
+    The brows dip and the caps drop a hair, 30 ms late. */
+function blinks(list) {
+  const b = [[0, 0]], br = [[0, by(0)]], lk = [[0, [0, 0]]];
+  const one = t => {
+    b.push([t, 0], [t + 75, 1, 'in'], [t + 110, 1], [t + 260, 0, 'out3']);
+    br.push([t + 30, by(0)], [t + 110, by(2.5), 'out'], [t + 300, by(0), 'io']);
+    lk.push([t + 20, [0, 0]], [t + 100, [0, 2.5], 'out'], [t + 280, [0, 0], 'io']);
+  };
+  for (const e of list) { const t = Array.isArray(e) ? e[0] : e; one(t); if (Array.isArray(e)) one(t + 300); }
+  return { 'blink': b, 'brows+blink': br, 'look+blink': lk };
+}
+/** Saccades: the eye holds, darts in ~70 ms past the target (14 % overshoot), settles back in ~90 ms. */
+function looks(start, list) {
+  const keys = [[0, start]]; let p = start;
+  for (const [t, x, y] of list) {
+    const o = [x + .14 * (x - p[0]), y + .14 * (y - p[1])];
+    keys.push([t, p], [t + 70, o, 'out3'], [t + 160, [x, y], 'io']);
+    p = [x, y];
+  }
+  return keys;
+}
+/** One drawn "z": rises from the head, sways, grows, fades. Emitted twice (t0 and t0-D) so it can straddle the loop point. */
+function zz(t0, dur, D, x0 = 316, y0 = 164, drift = 44) {
+  const one = t => [
+    [t - 1, [x0, y0, .4, 0, -8]],
+    [t + dur * .18, [x0 + drift * .2, y0 - 22, .8, 1, 4], 'out'],
+    [t + dur * .5, [x0 + drift * .45, y0 - 50, 1.15, 1, -10], 'sine'],
+    [t + dur * .8, [x0 + drift * .85, y0 - 76, 1.4, .7, 6], 'sine'],
+    [t + dur, [x0 + drift, y0 - 90, 1.55, 0, -4], 'sine'],
+  ];
+  return one(t0 - D).concat(one(t0));
+}
+/** Laugh burst: n "ha"s of period P. Each one squashes the body fast and rebounds; amplitude swells then decays.
+    Brows bounce 50 ms late; the mouth flaps open on the squash, half shut on the rebound. */
+function laugh(t0, n, P, amp, open = 'laughOpen', shut = 'laughShut', label = 'laugh') {
+  const sq = [[t0 - 1, 0]], br = [[t0 + 49, by(0)]], mouth = [];
+  for (let i = 0; i < n; i++) {
+    const t = t0 + i * P, e = Math.min(1, .7 + .3 * i) * (i > n - 3 ? (n - i) / 3 + .25 : 1);
+    sq.push([t + P * .3, -amp * e, 'out'], [t + P * .72, amp * .55 * e, 'io']);
+    br.push([t + P * .3 + 50, by(5 * e), 'out'], [t + P * .72 + 50, by(-4 * e), 'io']);
+    mouth.push([t + P * .32, open, 'out'], [t + P * .8, shut, 'io']);
+  }
+  const end = t0 + n * P;
+  sq.push([end + 160, 0, 'io']); br.push([end + 230, by(0), 'io']);
+  return { tracks: { ['body.sq+' + label]: sq, ['brows+' + label]: br }, mouth, end };
+}
+/** Pen scribble along a notepad line: little zigzag strokes from x0 to x1 at height y (notepad coords). */
+function scribble(t0, t1, x0, x1, y, rot = 36) {
+  const keys = [], n = Math.max(4, Math.round((t1 - t0) / 85));
+  for (let i = 0; i <= n; i++) {
+    const u = i / n;
+    keys.push([t0 + (t1 - t0) * u, [x0 + (x1 - x0) * u + (i % 2 ? 3 : -2), y + (i % 2 ? -5 : 2), rot + (i % 2 ? 5 : -3), .8], 'io']);
+  }
+  return keys;
+}
+
+// ---------- clips ----------
+const CLIPS = {};
+const IDLE_LOOK = [10, 9];
+
+/* idle-sit: awake on the couch. The eyes lead: every look is a saccade, the lids and brows follow, then the body shifts its weight. */
+CLIPS['idle-sit'] = {
+  duration: 8000,
+  tracks: {
+    ...breath(8000, 2),
+    ...blinks([3010, [4420, 'double'], 6180, 7560]),
+    'look': looks(IDLE_LOOK, [[800, -12, 5], [1700, -9, -11], [3000, 16, -1], [3900, 13, 11], [4900, 0, 6], [6050, -15, 8], [6950, 10, 9]]),
+    'brows': [[0, 'smug'], [1580, 'smug'], [1760, 'up', 'back'], [2850, 'up'], [3080, 'smug', 'back'], [4800, 'smug'], [4990, 'oneUp', 'back'], [5850, 'oneUp'], [6100, 'smug', 'io']],
+    'lids': [[0, 'smug'], [1650, 'smug'], [1830, 'alert', 'back'], [2920, 'alert'], [3140, 'smug', 'io'], [4860, 'smug'], [5060, 'sly', 'io'], [5950, 'sly'], [6160, 'smug', 'io']],
+    'mouth': [[0, 'smug'], [1720, 'smug'], [1930, 'o', 'io'], [2980, 'o'], [3230, 'smug', 'back']],
+    'mouth.s': [[0, [1, 1]], [4950, [1, 1]], [5200, [1.14, 1.1], 'back'], [5950, [1.14, 1.1]], [6300, [1, 1], 'io']],
+    'body.rot': [[0, 0], [950, 0], [1500, -1.2, 'io'], [1850, -1.2], [2450, -2.4, 'io'], [3150, -2.4], [3850, 1.6, 'io'], [5050, 1.6], [5700, .4, 'io'], [6200, .4], [7000, 0, 'io']],
+    'body.x': [[0, 0], [950, 0], [1500, -2, 'io'], [3150, -4, 'io'], [3850, 3, 'io'], [5050, 3], [5700, 0, 'io']],
+    'body.sq': [[0, 0], [1780, 0], [1980, .018, 'out'], [2900, .018], [3200, 0, 'io'], [7150, 0], [7350, -.014, 'io'], [7800, 0, 'io']],
+    'cable+wind': cyc(8000, 2000, 300, [5, 2], .5),
+  },
+};
+
+/* idle-sleep: the hold state after dozing off. One slow breath per loop, the mouth puffs on the exhale, two z's drift up. */
+const SLEEP = { 'lids': 'closed', 'brows': 'sleep', 'look': [0, 10], 'body.rot': 4, 'body.y': 5, 'body.sq': -.045, 'cable': [16, 36], 'mouth': 'sleepO' };
+CLIPS['idle-sleep'] = {
+  duration: 4000,
+  tracks: {
+    ...Object.fromEntries(Object.entries(SLEEP).map(([c, v]) => [c, [[0, v]]])),
+    'body.sq+breath': cyc(4000, 4000, 0, .05, .5),
+    'brows+breath': cyc(4000, 4000, 200, by(-3.5), .5),
+    'mouth.pos+breath': cyc(4000, 4000, 320, [0, -4], .5),
+    'cable+breath': cyc(4000, 4000, 520, [5, -8], .5),
+    'mouth.s': [[-1900, [1, 1]], [-1600, [1.5, 1.45], 'out'], [200, [.8, .8], 'io'], [2100, [1, 1], 'sine'], [2400, [1.5, 1.45], 'out'], [4200, [.8, .8], 'io']],
+    'z1': zz(2250, 2300, 4000), 'z2': zz(3450, 2300, 4000, 322, 168, 30),
+  },
+};
+
+/* idle-doze-to-sleep: heavy lids, fights it, nods off, jerks awake, yawns, sinks into sleep, then a snort wakes him (loop point). */
+CLIPS['idle-doze-to-sleep'] = {
+  duration: 8000,
+  tracks: {
+    ...blinks([1560, 7700]),
+    'body.sq+breath': [[0, 0], [800, .02, 'sine'], [1800, 0, 'sine'], [4550, 0], [5750, .05, 'sine'], [7180, 0, 'sine']],
+    'mouth.pos+breath': [[0, [0, 0]], [1050, [0, -2.5], 'sine'], [2050, [0, 0], 'sine'], [4850, [0, 0]], [6050, [0, -4], 'sine'], [7230, [0, 0], 'sine']],
+    'lids': [[0, 'smug'], [450, 'smug'], [1250, 'heavy', 'io'], [1330, 'heavy'], [1480, 'sly', 'out'], [1700, 'sly'], [2350, 'closed', 'in'],
+             [2560, 'closed'], [2680, 'shocked', 'out3'], [3050, 'alert', 'io'], [3300, 'heavy', 'io'], [3520, 'closed', 'io'], [7250, 'closed'], [7340, 'shocked', 'out3'], [7600, 'alert', 'io'], [7850, 'smug', 'io']],
+    'brows': [[0, 'smug'], [400, 'smug'], [1200, 'flat', 'io'], [1290, 'flat'], [1440, 'up', 'back'], [1750, 'flat', 'io'], [2400, 'sleep', 'in'],
+              [2530, 'sleep'], [2660, 'shock', 'back'], [3080, 'smug', 'io'], [3280, 'worry', 'io'], [3950, 'worry'], [4500, 'sleep', 'io'], [7220, 'sleep'], [7330, 'shock', 'back'], [7640, 'up', 'io'], [7900, 'smug', 'back']],
+    'look': [[0, IDLE_LOOK], [500, IDLE_LOOK], [1250, [6, 13], 'io'], [1400, [6, 13]], [1480, [8, 6], 'out3'], [1750, [8, 6]], [2350, [2, 14], 'in'],
+             [2640, [2, 14]], [2710, [0, 0], 'out3'], [2850, [0, 2]], [2920, [-14, 3], 'out3'], [3080, [-14, 3]], [3150, [13, 4], 'out3'], [3330, [13, 4]], [3600, [0, 10], 'io'], [7280, [0, 10]], [7350, [0, 0], 'out3'], [7560, [0, 1]], [7640, [11, 10], 'out3'], [7760, IDLE_LOOK, 'io']],
+    'cap.s': [[0, 1], [2640, 1], [2720, .72, 'out3'], [3050, 1, 'io'], [7280, 1], [7360, .7, 'out3'], [7650, 1, 'io']],
+    'mouth': [[0, 'smug'], [600, 'smug'], [1300, 'flat', 'io'], [2400, 'sleepFlat', 'io'], [2600, 'sleepFlat'], [2720, 'o', 'out'], [3150, 'flat', 'io'], [3300, 'flat'], [3620, 'yawn', 'io'], [4000, 'yawn'], [4350, 'sleepFlat', 'io'], [4700, 'sleepO', 'io'], [7260, 'sleepO'], [7350, 'shock', 'out3'], [7620, 'flat', 'io'], [7880, 'smug', 'back']],
+    'mouth.s': [[0, [1, 1]], [3620, [1, 1]], [3850, [1.12, 1.12], 'io'], [4300, [1, 1], 'io'], [4800, [1, 1]], [5700, [.82, .82], 'sine'], [6000, [1.5, 1.45], 'out'], [7200, [1, 1], 'sine'], [7350, [.7, .7], 'out'], [7600, [1, 1], 'io']],
+    'body.rot': [[0, 0], [700, 0], [1300, 1.2, 'io'], [1480, .2, 'out'], [1750, .2], [2450, 6.5, 'in'], [2560, 6.8, 'out'], [2740, -2.4, 'back'], [3250, -1, 'io'], [3850, -3, 'io'], [4050, -3], [4700, 4, 'io'], [7240, 4], [7400, -2, 'back'], [7850, 0, 'io']],
+    'body.y': [[0, 0], [1750, 0], [2450, 7, 'in'], [2560, 7], [2720, -3, 'out3'], [3050, 0, 'io'], [4050, 0], [4700, 5, 'io'], [7240, 5], [7380, -5, 'out3'], [7700, 0, 'io']],
+    'body.sq': [[0, 0], [700, 0], [1300, -.02, 'io'], [1470, .012, 'out'], [1750, 0, 'io'], [2450, -.05, 'in'], [2560, -.06, 'out'], [2720, .06, 'out3'], [2950, -.015, 'io'], [3150, 0, 'io'],
+                [3350, -.02, 'io'], [3850, .07, 'io'], [4050, .07], [4650, -.055, 'io'], [4900, -.045, 'io'], [7230, -.045], [7290, -.09, 'in'], [7400, .075, 'out3'], [7600, -.02, 'io'], [7820, 0, 'io']],
+    'cable': [[0, [0, 0]], [1750, [0, 0]], [2500, [10, 22], 'io'], [2700, [0, 0], 'out'], [4000, [-4, -8], 'io'], [4900, [16, 36], 'io'], [7250, [16, 36]], [7420, [0, 0], 'out']],
+    'handR': [[0, [432, 392, 0, 0]], [3480, [432, 392, 0, 0]], [3720, [318, 318, -24, 1], 'back'], [3880, [312, 322, -20, 1], 'io'], [3960, [318, 316, -24, 1], 'io'], [4040, [312, 322, -20, 1], 'io'], [4400, [432, 392, 0, 0], 'in']],
+    'z1': zz(5150, 1900, 80000), 'z2': zz(6050, 1150, 80000, 322, 168, 28),
+    'seat.dip': [[0, 0], [7300, 0], [7400, 2, 'out'], [7600, 0, 'io']],
+  },
+};
+
+/* idle-cursor-follow: the caps track a fake cursor (spring-smoothed), go cross-eyed when it hovers between them, drift back
+   to centre when it stops, stop tracking as he nods off, and re-acquire when the cursor wiggles over him. */
+CLIPS['idle-cursor-follow'] = {
+  duration: 8000,
+  cursor: true,
+  tracks: {
+    ...breath(8000, 2),
+    ...blinks([1420, 4230, 7620]),
+    'cursor': [[0, [470, 120, 1]], [650, [350, 150, 1], 'io3'], [1400, [60, 130, 1], 'io3'], [2050, [84, 420, 1], 'io3'], [2250, [84, 420, 1]], [2850, [221, 232, 1], 'io3'], [3250, [221, 236, 1]],
+               [3800, [432, 332, 1], 'io3'], [5000, [432, 332, 1]], [5800, [300, 108, 1], 'io3'], [6500, [110, 210, 1], 'io3'], [6950, [200, 150, 1], 'io3'],
+               [7060, [262, 178, 1], 'io'], [7130, [222, 170, 1], 'io'], [7200, [266, 182, 1], 'io'], [7270, [224, 172, 1], 'io'], [7340, [256, 178, 1], 'io'], [8000, [470, 120, 1], 'io3']],
+    'lookW': [[0, 1], [4600, 1], [5150, 0, 'io'], [5300, .55, 'io'], [5900, .3, 'io'], [6300, 0, 'io'], [7350, 0], [7450, 1, 'out']],
+    'look': [[0, [3, 7]], [6000, [3, 7]], [6400, [1, 12], 'io'], [7350, [1, 12]], [7420, [3, 7], 'out']],
+    'lids': [[0, 'alert'], [500, 'alert'], [4500, 'alert'], [5000, 'smug', 'io'], [5500, 'heavy', 'io'], [5750, 'sly', 'out'], [6350, 'closed', 'in'], [7340, 'closed'], [7430, 'shocked', 'out3'], [7700, 'alert', 'io']],
+    'brows': [[0, 'up'], [2850, 'up'], [3050, 'worry', 'io'], [3300, 'worry'], [3600, 'up', 'io'], [4450, 'up'], [4950, 'smug', 'io'], [5450, 'flat', 'io'], [6400, 'sleep', 'io'], [7310, 'sleep'], [7420, 'shock', 'back'], [7750, 'up', 'io']],
+    'mouth': [[0, 'softSmile'], [2850, 'softSmile'], [3050, 'o', 'io'], [3350, 'o'], [3650, 'softSmile', 'io'], [4500, 'softSmile'], [5000, 'smug', 'io'], [5500, 'flat', 'io'], [6400, 'sleepO', 'io'], [7340, 'sleepO'], [7430, 'shock', 'out3'], [7750, 'softSmile', 'back']],
+    'body.rot': [[0, 2], [700, 1], [1500, -2.6, 'io'], [2300, -2, 'io'], [3000, 0, 'io'], [3350, 0], [3950, 2.6, 'io'], [5000, 1.5, 'io'], [5700, 1, 'io'], [6450, 5, 'in'], [7350, 5], [7500, -1.5, 'back'], [8000, 2, 'io']],
+    'body.y': [[0, 0], [5700, 0], [6450, 5, 'in'], [7350, 5], [7480, -4, 'out3'], [7750, 0, 'io']],
+    'body.sq': [[0, 0], [2900, 0], [3100, .02, 'io'], [3400, .02], [3700, 0, 'io'], [5700, 0], [6450, -.045, 'in'], [7340, -.045], [7460, .06, 'out3'], [7660, -.015, 'io'], [7850, 0, 'io']],
+    'cap.s': [[0, 1], [7350, 1], [7430, .74, 'out3'], [7700, 1, 'io']],
+    'cable': [[0, [0, 0]], [5800, [0, 0]], [6500, [14, 30], 'io'], [7350, [14, 30]], [7500, [0, 0], 'out']],
+  },
+};
+
+/* watching: something on the screen (to the right) catches his eye. Pulls back, leans in, tracks the play, flinches at a
+   near miss (hands to cheeks), breathes out, tracks again, twitches, then slumps back to idle. */
+CLIPS['watching'] = {
+  duration: 8000,
+  segments: { in: [0, 1250], loop: [1250, 6300], out: [6300, 8000] },
+  tracks: {
+    ...breath(8000, 4, .015),
+    ...blinks([3560, 6230, 7250]),
+    'brows': [[0, 'smug'], [330, 'smug'], [500, 'up', 'back'], [900, 'watch', 'io'], [2880, 'watch'], [2960, 'shock', 'back'], [3350, 'worry', 'io'], [3800, 'watch', 'io'], [4900, 'watch'], [5290, 'up', 'io'], [5390, 'shock', 'back'], [5850, 'shock'], [6060, 'worry', 'io'], [6500, 'flat', 'io'], [7100, 'flat'], [7350, 'smug', 'back']],
+    'look': [[0, IDLE_LOOK], [420, IDLE_LOOK], [490, [21, -4], 'out3'], [580, [19, -3], 'io'], [1500, [19, -3]], [2000, [12, 2], 'sine'], [2500, [20, -7], 'sine'], [2900, [21, -2], 'sine'],
+             [2970, [16, 0], 'out3'], [3500, [18, 2], 'io'], [4000, [20, -2], 'sine'], [4750, [-18, 2], 'io'], [4850, [-18, 1]], [5250, [21, -4], 'io'], [5340, [21, -5]], [5410, [22, -10], 'out3'], [5850, [21, -8], 'io'], [6100, [19, 3], 'io'], [6400, [18, 7], 'io'], [6900, [14, 9], 'io'], [7400, IDLE_LOOK, 'io']],
+    'lids': [[0, 'smug'], [400, 'smug'], [600, 'wide', 'back'], [2900, 'wide'], [2980, 'shocked', 'out3'], [3400, 'wide', 'io'], [5340, 'wide'], [5420, 'shocked', 'out3'], [5860, 'shocked'], [6120, 'flat', 'io'], [7150, 'flat'], [7450, 'smug', 'io']],
+    'cap.s': [[0, 1], [2900, 1], [2980, .7, 'out3'], [3450, 1, 'io'], [5340, 1], [5420, .78, 'out3'], [5860, .8], [6120, 1, 'io']],
+    'mouth': [[0, 'smug'], [520, 'smug'], [760, 'o', 'io'], [2900, 'o'], [2990, 'tense', 'out3'], [3350, 'tense'], [3700, 'o', 'io'], [4900, 'o'], [5200, 'tense', 'io'], [5350, 'tense'], [5440, 'shock', 'out3'], [5860, 'shock'], [6090, 'flat', 'io'], [7150, 'flat'], [7420, 'smug', 'back']],
+    'mouth.s': [[0, [1, 1]], [3500, [1, 1]], [3750, [1.5, 1.4], 'out'], [4250, [1, 1], 'io']],
+    'body.rot': [[0, 0], [520, 0], [780, -2.5, 'out'], [1250, 6, 'io3'], [2880, 6.6], [2990, 2.5, 'out3'], [3450, 4, 'io'], [4100, 7.5, 'io'], [4200, 7.5], [4880, 0, 'io'], [4960, 0], [5340, 8.5, 'io'], [5460, 5, 'out3'], [5860, 6, 'io'], [6300, 7, 'io'], [6400, 7], [7000, -1.5, 'io'], [7500, 0, 'io']],
+    'body.x': [[0, 0], [520, 0], [780, -5, 'out'], [1250, 14, 'io3'], [2880, 15], [2990, 6, 'out3'], [3450, 10, 'io'], [4100, 17, 'io'], [4200, 17], [4880, -9, 'io'], [4960, -9], [5340, 19, 'io'], [6400, 16, 'io'], [7000, -3, 'io'], [7500, 0, 'io']],
+    'body.sq': [[0, 0], [520, 0], [780, -.03, 'out'], [1150, .035, 'io'], [1500, .012, 'io'], [2890, .012], [2970, -.09, 'out3'], [3150, .03, 'io'], [3400, 0, 'io'], [3650, -.03, 'io'], [4200, .012, 'io'],
+                [5330, .012], [5440, .1, 'out3'], [5850, .085, 'io'], [6100, -.065, 'io'], [6500, -.04, 'io'], [7300, 0, 'io']],
+    'body.sq+hop': [[4960, 0], [5050, -.035, 'out'], [5140, .03, 'io'], [5230, -.035, 'io'], [5330, 0, 'io']],
+    'handL': [[0, [80, 392, 0, 0]], [2930, [80, 392, 0, 0]], [3090, [40, 292, -12, 1.05], 'back'], [3500, [42, 298, -10, 1]], [3900, [80, 392, 0, 0], 'in'], [5380, [80, 392, 0, 0]], [5520, [36, 196, -22, 1.05], 'back'], [5860, [38, 204, -20, 1]], [6150, [80, 392, 0, 0], 'in']],
+    'handR': [[0, [432, 392, 0, 0]], [2960, [432, 392, 0, 0]], [3120, [472, 292, 12, 1.05], 'back'], [3540, [470, 298, 10, 1]], [3950, [432, 392, 0, 0], 'in'], [5410, [432, 392, 0, 0]], [5550, [476, 196, 22, 1.05], 'back'], [5890, [474, 204, 20, 1]], [6180, [432, 392, 0, 0], 'in']],
+    'cushion': [[0, [0, 0]], [3000, [0, 0]], [3100, [-5, -3], 'out'], [3300, [0, 0], 'in'], [3380, [-1.5, 1], 'out'], [3460, [0, 0], 'in']],
+  },
+};
+
+/* notes: glances down, dips, whips out pad and pen, writes a line, checks the screen, writes, taps the pen while thinking,
+   writes the last line with a full stop, nods, puts it all away. The eyes ride the pen tip. */
+CLIPS['notes'] = {
+  duration: 8000,
+  attach: { handL: 'pad', handR: 'pen' },
+  segments: { in: [0, 1250], loop: [1250, 6350], out: [6350, 8000] },
+  tracks: {
+    ...breath(8000, 2, .018),
+    ...blinks([3330, 6450, 7650]),
+    'pad': [[0, [168, 590, -30, 0]], [480, [168, 590, -30, 0]], [900, [168, 462, -8, 1.15], 'back'], [5960, [168, 462, -8, 1.15]], [6020, [168, 467, -8.8, 1.15], 'out'], [6200, [168, 462, -8, 1.15], 'io'], [6700, [168, 462, -8, 1.15]], [6820, [168, 450, -5, 1.18], 'out'], [7150, [168, 600, -26, 0], 'in']],
+    'handL': [[0, [0, 0, 0, 0]], [520, [0, 0, 0, 0]], [700, [0, 0, 0, .85], 'out'], [6950, [0, 0, 0, .85]], [7150, [0, 0, 0, 0], 'in']],
+    'pen': [[0, [150, -60, 150, 0]], [700, [150, -60, 150, 0]], [1100, [-32, -34, 30, .8], 'back'], [1250, [-30, -28, 36, .8], 'io'],
+            ...scribble(1300, 2380, -30, 30, -28),
+            [2520, [34, -40, 48, .8], 'out'], [3300, [34, -38, 46, .8], 'io'], [3460, [-30, -6, 36, .8], 'io'],
+            ...scribble(3520, 4380, -30, 20, -6),
+            [4520, [26, -22, 50, .8], 'out'], [4640, [26, -8, 44, .8], 'in'], [4740, [26, -20, 50, .8], 'out'], [4860, [26, -8, 44, .8], 'in'], [4960, [26, -20, 50, .8], 'out'], [5150, [-30, 16, 36, .8], 'io'],
+            ...scribble(5200, 5700, -30, 6, 16),
+            [5840, [14, 2, 30, .8], 'out'], [5950, [14, 16, 38, .8], 'in3'], [6150, [20, 4, 44, .8], 'out'], [6600, [20, 4, 44, .8]], [6780, [40, -30, 20, .85], 'out'], [7080, [160, -40, 200, 0], 'in']],
+    'handR': [[0, [0, 0, 0, 0]], [720, [0, 0, 0, 0]], [900, [0, 0, 0, .72], 'out'], [6880, [0, 0, 0, .72]], [7080, [0, 0, 0, 0], 'in']],
+    'pad.lines': [[0, [0, 0, 0]], [1300, [0, 0, 0]], [2380, [1, 0, 0], 'lin'], [3520, [1, 0, 0]], [4380, [1, 1, 0], 'lin'], [5200, [1, 1, 0]], [5700, [1, 1, 1], 'lin'], [7300, [1, 1, 1]], [7310, [0, 0, 0], 'hold']],
+    'look': [[0, IDLE_LOOK], [300, IDLE_LOOK], [370, [-9, 15], 'out3'], [460, [-8, 14], 'io'], [1300, [-12, 14]], [2380, [-3, 14], 'lin'],
+             [2470, [-3, 14]], [2540, [15, -7], 'out3'], [2640, [14, -6], 'io'], [3290, [14, -6]], [3360, [-12, 16], 'out3'], [3520, [-12, 15], 'io'], [4380, [-5, 15], 'lin'],
+             [4560, [-4, 14]], [4630, [-10, -12], 'out3'], [4720, [-9, -11], 'io'], [5050, [-9, -11]], [5120, [-12, 17], 'out3'], [5200, [-12, 16], 'io'], [5700, [-7, 16], 'lin'], [5950, [-6, 16], 'io'], [6500, [-6, 15]], [6570, [5, 5], 'out3'], [6700, [4, 6], 'io'], [7100, [4, 6]], [7170, [11, 10], 'out3'], [7300, IDLE_LOOK, 'io']],
+    'lids': [[0, 'smug'], [330, 'smug'], [520, 'notes', 'io'], [2480, 'notes'], [2640, 'alert', 'back'], [3280, 'alert'], [3480, 'notes', 'io'], [4570, 'notes'], [4730, 'skeptic', 'io'], [5060, 'skeptic'], [5220, 'notes', 'io'], [6500, 'notes'], [6700, 'sly', 'io'], [7150, 'sly'], [7400, 'smug', 'io']],
+    'brows': [[0, 'smug'], [260, 'smug'], [460, 'notes', 'back'], [2400, 'notes'], [2560, 'up', 'back'], [3240, 'up'], [3440, 'notes', 'io'], [4520, 'notes'], [4680, 'oneUp', 'back'], [5020, 'oneUp'], [5200, 'notes', 'io'], [5900, 'notes'], [6020, 'up', 'back'], [6300, 'notes', 'io'], [6450, 'notes'], [6650, 'smug', 'back']],
+    'mouth': [[0, 'smug'], [450, 'smug'], [700, 'smile', 'io'], [1200, 'smile'], [1400, 'concentrate', 'io'], [2450, 'concentrate'], [2650, 'o', 'io'], [3250, 'o'], [3450, 'concentrate', 'io'], [4550, 'concentrate'], [4750, 'flat', 'io'], [5080, 'flat'], [5250, 'concentrate', 'io'], [5900, 'concentrate'], [6080, 'softSmile', 'back'], [6600, 'softSmile'], [6900, 'smug', 'back']],
+    'mouth.pos': [[0, [0, 0]], [1300, [0, 0]], [1500, [-6, 2], 'io'], [2450, [6, 2], 'lin'], [2650, [0, 0], 'io'], [3450, [0, 0]], [3650, [-6, 2], 'io'], [4450, [5, 2], 'lin'], [4700, [8, 0], 'io'], [5080, [8, 0]], [5250, [-5, 2], 'io'], [5750, [2, 2], 'lin'], [6000, [0, 0], 'io']],
+    'body.rot': [[0, 0], [420, 0], [800, -3.5, 'io'], [2500, -3.5], [2800, 1.5, 'io'], [3300, 1.5], [3600, -3.8, 'io'], [4600, -3.8], [4800, -2, 'io'], [5100, -2], [5300, -4, 'io'], [6450, -4], [6800, -1, 'io'], [7400, 0, 'io']],
+    'body.sq': [[0, 0], [380, 0], [560, -.04, 'out'], [860, .025, 'io'], [1150, 0, 'io'], [2480, 0], [2760, .03, 'io'], [3050, .03], [3140, .01, 'io'], [3230, .03, 'io'], [3520, -.012, 'io'], [5930, -.012], [5990, -.04, 'out'], [6200, .015, 'io'], [6330, -.015, 'io'], [6460, .01, 'io'], [6700, 0, 'io'], [6790, -.03, 'out'], [7100, .02, 'io'], [7400, 0, 'io']],
+    'body.y': [[0, 0], [1300, 0], [1500, 2, 'io'], [2480, 2], [2760, 0, 'io']],
+  },
+};
+
+/* roast: the same acting at three intensities. Brows drop first, he squints and presses his mouth shut (holding it in, trembling),
+   leans in with the grin, then the laugh: each "ha" a fast squash and rebound, lean thrown back, a breath, a second burst,
+   a sigh, and one late aftershock. gentle = chuckle behind a hand, honest = open laugh, savage = belly laugh, slapping the seat. */
+function roast(tone) {
+  const c = {
+    gentle: { I: .4, b1: [1500, 3, 430, .03], b2: [4250, 2, 430, .022], lean: 3.5, back: -1.5, open: 'chuckle', shut: 'softSmile', grin: 'softSmile', lids: 'happyShut', lidsGrin: 'sly' },
+    honest: { I: .72, b1: [1450, 5, 340, .05], b2: [4050, 4, 330, .04], lean: 6, back: -4, open: 'laughOpen', shut: 'laughShut', grin: 'roast', lids: 'happy', lidsGrin: 'roast' },
+    savage: { I: 1, b1: [1400, 6, 300, .08], b2: [3900, 7, 280, .075], lean: 8, back: -9, open: 'laughOpen', shut: 'laughShut', grin: 'roast', lids: 'happyShut', lidsGrin: 'roast' },
+  }[tone];
+  const I = c.I, L1 = laugh(...c.b1, c.open, c.shut, 'laugh1'), L2 = laugh(...c.b2, c.open, c.shut, 'laugh2');
+  const s1 = c.b1[0], e1 = L1.end, s2 = c.b2[0], e2 = L2.end, big = tone === 'savage';
+  const tremble = [[640, 0]]; for (let i = 0; i < 6; i++) tremble.push([700 + i * 45, (i % 2 ? 1 : -1) * 2.2 * I, 'io']); tremble.push([990, 0, 'io']);
+  const tracks = {
+    ...breath(8000, 2, .018), ...L1.tracks, ...L2.tracks,
+    ...blinks([e2 + 380, 7500]),
+    'brows': [[0, 'smug'], [300, 'smug'], [470, 'angry', 'back'], [960, 'angry'], [1140, 'roast', 'back'], [e1 + 150, 'roast'], [e1 + 350, big ? 'up' : 'roast', 'io'], [s2 - 50, 'roast', 'io'], [e2 + 200, 'roast'], [e2 + 500, 'oneUp', 'io'], [e2 + 1300, 'oneUp'], [e2 + 1600, 'smug', 'back']],
+    'lids': [[0, 'smug'], [390, 'smug'], [620, 'squint', 'io'], [990, 'squint'], [1160, c.lidsGrin, 'back'], [s1 + 60, c.lidsGrin], [s1 + 190, c.lids, 'out'], [e1 - 40, c.lids], [e1 + 200, c.lidsGrin, 'io'], [s2 + 20, c.lidsGrin], [s2 + 150, c.lids, 'out'], [e2 - 40, c.lids], [e2 + 260, 'sly', 'io'], [e2 + 1350, 'sly'], [e2 + 1650, 'smug', 'io']],
+    'look': looks(IDLE_LOOK, [[420, 0, 8], [1020, 3, 9], [e1 + 120, tone === 'gentle' ? -14 : 0, 7], [s2 - 250, 1, 8], [e2 + 300, 2, 8], [e2 + 1400, 10, 9]]),
+    'mouth': [[0, 'smug'], [360, 'smug'], [580, 'smirk', 'io'], [980, 'smirk'], [1160, c.grin, 'back'], [s1, c.grin], ...L1.mouth, [e1 + 260, c.grin, 'io'], [s2, c.grin], ...L2.mouth, [e2 + 300, c.grin, 'io'], [e2 + 620, 'smug', 'io']],
+    'mouth.s': [[0, [1, 1]], [e2 + 300, [1, 1]], [e2 + 650, [1.16, 1.12], 'back'], [e2 + 1500, [1.16, 1.12]], [e2 + 1900, [1, 1], 'io']],
+    'mouth.pos': [[0, [0, 0]], [360, [0, 0]], [600, [0, 3], 'io'], [980, [0, 3]], [1160, [0, 0], 'back']],
+    'body.sq': [[0, 0], [300, 0], [860, -.06 * I, 'out3'], [980, -.07 * I, 'io'], [1180, .06 * I, 'back'], [s1, .01, 'io'], [e1, 0, 'io'], [e1 + 100, 0], [e1 + 480, big ? .1 : .05 * I, 'io3'], [s2 - 40, big ? .11 : .05 * I], [s2 + 120, 0, 'in'],
+                [e2 + 200, 0], [e2 + 500, -.035 * I, 'io'], [e2 + 900, 0, 'io'], [e2 + 1130, 0], [e2 + 1200, -.05 * I, 'out'], [e2 + 1360, .03 * I, 'io'], [e2 + 1560, 0, 'io']],
+    'body.rot': [[0, 0], [300, 0], [900, -3.5 * I, 'out3'], [990, -3.8 * I], [1230, c.lean, 'back'], [s1, c.lean], [e1 - 100, c.back, 'io'], [e1 + 480, c.back * 1.3, 'io'], [s2 - 30, c.back * 1.3], [s2 + 260, c.lean * .5, 'io'], [e2 - 60, c.back * .8, 'io'], [e2 + 700, c.lean * .35, 'io'], [e2 + 1500, c.lean * .2, 'io'], [e2 + 2000, 0, 'io']],
+    'body.x': [[0, 0], [300, 0], [900, -4 * I, 'out3'], [1230, c.lean * 1.2, 'back'], [s1, c.lean * 1.2], [e1 - 100, c.back, 'io'], [s2 + 260, c.lean * .5, 'io'], [e2 - 60, c.back * .6, 'io'], [e2 + 700, 0, 'io']],
+    'body.x+tremble': tremble,
+    'face': [[0, [0, 0]], [e1 + 100, [0, 0]], [e1 + 480, [0, big ? -7 : -3], 'io3'], [s2 - 40, [0, big ? -7 : -3]], [s2 + 140, [0, 0], 'in']],
+    'seat.dip': [[0, 0], [s1, 0], [s1 + 200, 3 * I, 'out'], [e1, 3 * I], [e1 + 300, 0, 'io'], [s2, 0], [s2 + 200, 3 * I, 'out'], [e2, 3 * I], [e2 + 300, 0, 'io']],
+  };
+  // aftershock "heh": one late bounce with a mouth blip
+  tracks['mouth'].push([e2 + 1150, 'smug'], [e2 + 1230, c.shut, 'out'], [e2 + 1480, 'smug', 'io']);
+  if (tone === 'gentle') {
+    // polite hand in front of the mouth while he chuckles, bashful look away between bursts
+    tracks['handR'] = [[0, [432, 392, 0, 0]], [1180, [432, 392, 0, 0]], [1470, [316, 322, -28, 1], 'back'], [e1 + 250, [316, 322, -28, 1]], [e1 + 600, [336, 344, -16, 1], 'io'], [s2 - 100, [336, 344, -16, 1]], [s2 + 150, [314, 320, -28, 1], 'back'], [e2 + 200, [314, 320, -28, 1]], [e2 + 620, [432, 392, 0, 0], 'in']];
+    tracks['handR+bob'] = [...L1.tracks['body.sq+laugh1'], ...L2.tracks['body.sq+laugh2']].map(([t, v, e]) => [t + 60, [0, -v * 160, 0, 0], e]);
+  }
+  if (tone !== 'gentle') {
+    // slapping the seat: savage drums with both hands on alternate "ha"s, honest slaps once per burst; the pillow jumps a beat later
+    const cush = [[0, [0, 0]]];
+    const slapper = (flip, hits) => {
+      const m = p => flip ? [512 - p[0], p[1], -p[2], p[3]] : p, rest = m([432, 392, 0, 0]);
+      const k = [[0, rest], [hits[0] - 430, rest], [hits[0] - 200, m([490, 318, 30, 1.1]), 'back']];
+      hits.forEach((t, i) => {
+        if (i) k.push([t - 190, m([490, 318, 30, 1.1]), 'out']);
+        k.push([t, m([478, 420, 6, 1.1]), 'in3'], [t + 70, m([478, 410, 8, 1.1]), 'out']);
+        if (!flip) cush.push([t + 30, [0, 0]], [t + 150, [-13 * I, -7 * I], 'out'], [t + 330, [0, 0], 'in'], [t + 400, [-3, 2], 'out'], [t + 470, [0, 0], 'in']);
+      });
+      const last = hits[hits.length - 1];
+      k.push([last + 360, m([472, 400, 8, 1]), 'io'], [last + 640, rest, 'in']);
+      return k;
+    };
+    const hitsR = big ? [s1 + 520, s1 + 1120, s2 + 400, s2 + 960, s2 + 1520] : [s1 + 560, s2 + 480];
+    tracks['handR'] = slapper(false, hitsR); tracks['cushion'] = cush;
+    if (big) {
+      const k = slapper(true, [s1 + 800, s1 + 1400, s2 + 680, s2 + 1240]);
+      // then wipes a tear from the left eye
+      k.push([e2 + 420, [150, 320, 0, 0]], [e2 + 620, [150, 268, -10, .95], 'back'], [e2 + 760, [166, 256, 8, .95], 'io'], [e2 + 900, [150, 268, -10, .95], 'io'], [e2 + 1100, [80, 392, 0, 0], 'in']);
+      tracks['handL'] = k;
+    }
+  }
+  return { duration: 8000, tone, segments: { in: [0, s1], loop: [s1, e2], out: [e2, 8000] }, tracks };
+}
+CLIPS['roast-gentle'] = roast('gentle');
+CLIPS['roast-honest'] = roast('honest');
+CLIPS['roast-savage'] = roast('savage');
+
+/* proud: eyes pop, a deep crouch (anticipation), jump with stretch and fists up, land with a squash (seat dips, pillow hops a beat later),
+   puffs up chest-out with happy eyes, two fist pumps, a little side-to-side wiggle, then lets the air out and settles. */
+CLIPS['proud'] = {
+  duration: 8000,
+  segments: { in: [0, 1800], loop: [1800, 6000], out: [6000, 8000] },
+  tracks: {
+    ...breath(8000, 2, .016),
+    ...blinks([6650, 7550]),
+    'brows': [[0, 'smug'], [280, 'smug'], [430, 'shock', 'back'], [640, 'up', 'io'], [900, 'angry', 'io'], [1080, 'proud', 'back'], [6000, 'proud'], [6350, 'up', 'io'], [6800, 'smug', 'back']],
+    'brows+pump': [[0, by(0)], [2300, by(0)], [2470, by(-5), 'out'], [2640, by(2), 'io'], [2810, by(-5), 'out'], [3000, by(0), 'io'], [3900, by(0)], [4100, by(-4), 'io'], [4400, by(1), 'io'], [4700, by(-4), 'io'], [5000, by(0), 'io']],
+    'lids': [[0, 'smug'], [340, 'smug'], [480, 'shocked', 'out3'], [820, 'alert', 'io'], [980, 'squint', 'io'], [1150, 'happy', 'back'], [1500, 'happy'], [1650, 'happyShut', 'io'], [3300, 'happyShut'], [3500, 'happy', 'io'], [5900, 'happy'], [6300, 'sly', 'io'], [6900, 'smug', 'io']],
+    'cap.s': [[0, 1], [380, 1], [470, .7, 'out3'], [900, 1, 'io']],
+    'look': looks(IDLE_LOOK, [[380, 0, -2], [900, 0, 6], [1100, 0, -8], [3450, 0, -6], [4000, -8, -6], [4600, 8, -6], [5200, 0, -5], [6200, 4, 7], [6900, 10, 9]]),
+    'mouth': [[0, 'smug'], [400, 'smug'], [520, 'o', 'out3'], [850, 'o'], [1000, 'smirk', 'io'], [1140, 'grin', 'back'], [5950, 'grin'], [6300, 'softSmile', 'io'], [6500, 'softSmile'], [6850, 'smug', 'back']],
+    'mouth.s': [[0, [1, 1]], [1100, [1, 1]], [1250, [1.12, 1.15], 'back'], [1600, [1, 1], 'io'], [2400, [1, 1]], [2500, [1.08, 1.12], 'out'], [2700, [1, 1], 'io'], [2800, [1.08, 1.12], 'out'], [3000, [1, 1], 'io']],
+    // crouch -> launch -> apex -> land -> rebound -> settle
+    'body.sq': [[0, 0], [420, 0], [520, .03, 'out'], [640, 0, 'io'], [980, -.13, 'out3'], [1050, -.14], [1170, .16, 'out3'], [1330, .06, 'io'], [1480, .1, 'in'], [1560, -.15, 'out3'], [1740, .06, 'io'], [1930, -.025, 'io'], [2130, .01, 'io'], [2300, 0, 'io'],
+                [2400, -.03, 'io'], [2500, .04, 'out'], [2640, -.02, 'io'], [2720, -.03, 'io'], [2810, .04, 'out'], [3000, 0, 'io'], [6000, 0], [6250, .03, 'io'], [6600, -.04, 'io'], [6950, .01, 'io'], [7200, 0, 'io']],
+    'body.y': [[0, 0], [1060, 0], [1320, -52, 'out'], [1540, 0, 'in'], [2420, 0], [2500, -9, 'out'], [2640, 0, 'in'], [2740, 0], [2810, -9, 'out'], [2950, 0, 'in']],
+    'body.puff': [[0, 1], [1600, 1], [1950, 1.085, 'back'], [5950, 1.07, 'io'], [6500, .985, 'io'], [6900, 1, 'io']],
+    'body.rot': [[0, 0], [640, 0], [1000, -2, 'out'], [1250, 1.5, 'io'], [1560, 0, 'io'], [1950, -3, 'io'], [3700, -3], [4100, -7, 'io'], [4400, 2.5, 'io'], [4700, -7, 'io'], [5000, 2.5, 'io'], [5350, -3, 'io'], [5950, -3], [6600, 0, 'io']],
+    'body.x': [[0, 0], [3700, 0], [4100, -8, 'io'], [4400, 6, 'io'], [4700, -8, 'io'], [5000, 6, 'io'], [5350, 0, 'io']],
+    'face': [[0, [0, 0]], [1600, [0, 0]], [1950, [0, -6], 'back'], [5950, [0, -6]], [6500, [0, 1], 'io'], [6900, [0, 0], 'io']],
+    'handL': [[0, [80, 392, 0, 0]], [760, [80, 392, 0, 0]], [960, [44, 372, -30, .9], 'out'], [1090, [44, 372, -30, .9]], [1300, [30, 138, -24, 1.15], 'back'], [1560, [34, 190, -20, 1.1], 'io'], [1800, [30, 150, -24, 1.1], 'io'], [2420, [32, 176, -22, 1.1], 'io'], [2530, [26, 110, -26, 1.15], 'out'], [2680, [32, 172, -22, 1.1], 'io'], [2840, [26, 110, -26, 1.15], 'out'], [3050, [32, 160, -22, 1.1], 'io'],
+              [3800, [32, 160, -22, 1.1]], [4160, [20, 140, -34, 1.1], 'io'], [4460, [44, 170, -12, 1.1], 'io'], [4760, [20, 140, -34, 1.1], 'io'], [5060, [44, 170, -12, 1.1], 'io'], [5400, [32, 160, -22, 1.1], 'io'], [5900, [32, 160, -22, 1.1]], [6150, [40, 130, -22, 1.05], 'out'], [6520, [80, 392, 0, 0], 'in']],
+    'handR': [[0, [432, 392, 0, 0]], [790, [432, 392, 0, 0]], [990, [468, 372, 30, .9], 'out'], [1120, [468, 372, 30, .9]], [1340, [482, 138, 24, 1.15], 'back'], [1600, [478, 190, 20, 1.1], 'io'], [1840, [482, 150, 24, 1.1], 'io'], [2460, [480, 176, 22, 1.1], 'io'], [2570, [486, 110, 26, 1.15], 'out'], [2720, [480, 172, 22, 1.1], 'io'], [2880, [486, 110, 26, 1.15], 'out'], [3090, [480, 160, 22, 1.1], 'io'],
+              [3860, [480, 160, 22, 1.1]], [4220, [468, 170, 12, 1.1], 'io'], [4520, [492, 140, 34, 1.1], 'io'], [4820, [468, 170, 12, 1.1], 'io'], [5120, [492, 140, 34, 1.1], 'io'], [5460, [480, 160, 22, 1.1], 'io'], [5940, [480, 160, 22, 1.1]], [6190, [472, 130, 22, 1.05], 'out'], [6560, [432, 392, 0, 0], 'in']],
+    'cable': [[0, [0, 0]], [1100, [0, 0]], [1900, [-14, -22], 'io'], [5900, [-14, -22]], [6600, [4, 8], 'io'], [7200, [0, 0], 'io']],
+    'seat.dip': [[0, 0], [640, 0], [1000, 5, 'out3'], [1150, -1, 'out'], [1540, 0], [1600, 9, 'out3'], [1800, 1, 'io'], [1950, 3, 'io'], [2150, 2, 'io'], [5950, 2], [6400, 0, 'io']],
+    'cushion': [[0, [0, 0]], [1600, [0, 0]], [1790, [-30, -12], 'out'], [2010, [0, 0], 'in'], [2100, [-7, 4], 'out'], [2200, [0, 0], 'in'], [2260, [-2, -1], 'out'], [2320, [0, 0], 'in']],
+  },
+};
+
+// ---------- compile ----------
+function compile(clip) {
+  const ch = {};
+  for (const [name, keys] of Object.entries(clip.tracks)) {
+    const [base, label] = name.split('+');
+    if (!(base in DEF)) throw new Error('unknown channel ' + base);
+    const lib = LIBOF[base];
+    const ks = keys.map(([t, v, e]) => {
+      if (typeof v === 'string') { if (!lib || !LIB[lib][v]) throw new Error(`unknown ${base} shape ${v}`); v = LIB[lib][v]; }
+      if (e && !EASE[e]) throw new Error('unknown ease ' + e);
+      return [t, v, e || 'io'];
+    }).sort((a, b) => a[0] - b[0]);
+    (ch[base] ||= { base: null, adds: [] });
+    if (label === undefined) ch[base].base = ks; else ch[base].adds.push(ks);
+  }
+  clip.ch = ch;
+  return clip;
+}
+for (const c of Object.values(CLIPS)) compile(c);
+
+function sample(keys, t) {
+  if (t <= keys[0][0]) return keys[0][1];
+  const last = keys[keys.length - 1];
+  if (t >= last[0]) return last[1];
+  let i = 1; while (keys[i][0] < t) i++;
+  const a = keys[i - 1], b = keys[i];
+  const u = EASE[b[2]]((t - a[0]) / (b[0] - a[0]));
+  if (typeof a[1] === 'number') return a[1] + (b[1] - a[1]) * u;
+  const out = new Array(a[1].length);
+  for (let j = 0; j < out.length; j++) out[j] = a[1][j] + (b[1][j] - a[1][j]) * u;
+  return out;
+}
+/** Pure pose: every channel value of a clip at clip-local time t (wrapped). */
+function evalClip(clip, t) {
+  const D = clip.duration; t = ((t % D) + D) % D;
+  const v = {};
+  for (const name in DEF) {
+    const c = clip.ch[name];
+    let x = c && c.base ? sample(c.base, t) : DEF[name];
+    if (c) for (const add of c.adds) {
+      const y = sample(add, t);
+      if (typeof x === 'number') x += y; else { x = x.slice(); for (let j = 0; j < y.length; j++) x[j] += y[j]; }
+    }
+    v[name] = x;
+  }
+  return v;
+}
+
+// ---------- simulation (follow-through and gaze smoothing) ----------
+const DT = 1000 / 120, PLACE = { x: 226, y: 262, rot: -7, s: .66 };
+const EYE = { L: [186, 206], R: [326, 206] };
+const override = { cursor: null };   // real mouse, stage coords
+function bodyXf(v) {
+  const r = v['body.rot'] * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), sq = v['body.sq'], p = v['body.puff'];
+  const sx = (1 - .55 * sq) * p, sy = (1 + sq) * p, bx = v['body.x'], byy = v['body.y'];
+  return { c, s, sx, sy, at: (x, y) => { const lx = (x - 256) * sx, ly = (y - 424) * sy; return [256 + bx + lx * c - ly * s, 424 + byy + lx * s + ly * c]; } };
+}
+function toStage(p) {
+  const r = PLACE.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), x = (p[0] - 256) * PLACE.s, y = (p[1] - 262) * PLACE.s;
+  return [PLACE.x + x * c - y * s, PLACE.y + x * s + y * c];
+}
+function cursorLook(v, eye) {
+  const cur = override.cursor || v['cursor'], e = toStage(eye);
+  let dx = cur[0] - e[0], dy = cur[1] - e[1];
+  const d = Math.hypot(dx, dy) || 1, m = 23 * (1 - Math.exp(-d / 70)) / d;
+  const r = -PLACE.rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  dx *= m; dy *= m;
+  return [dx * c - dy * s, dx * s + dy * c];
+}
+function lookTarget(v, eye) {
+  const w = override.cursor ? 1 - v['blink'] * 0 : v['lookW'], k = v['look'];
+  if (w <= 0) return k;
+  const c = cursorLook(v, eye);
+  return [k[0] + (c[0] - k[0]) * w, k[1] + (c[1] - k[1]) * w];
+}
+const SPRINGS = {
+  tip:   { hz: 2.1, zeta: .3 },    // cable tip: loose, whips and settles
+  face:  { hz: 3.6, zeta: .5 },    // sticks: tight, a hair behind the shell
+  mouth: { hz: 2.6, zeta: .42 },   // floating mouth: lags and wobbles more
+  eyeL:  { hz: 5.2, zeta: .62 },   // cursor-follow gaze: quick, tiny overshoot
+  eyeR:  { hz: 5.2, zeta: .62 },
+};
+const S = { clip: null, t: 0, st: null };
+function simTargets(clip, t) {
+  const v = evalClip(clip, t), b = bodyXf(v), f = b.at(256, 230);
+  return { tip: b.at(352, 60), face: f, mouth: f, eyeL: lookTarget(v, EYE.L), eyeR: lookTarget(v, EYE.R) };
+}
+function simReset(clip, t) {
+  S.clip = clip; S.t = Math.floor(t / DT) * DT;
+  const T = simTargets(clip, S.t); S.st = {};
+  for (const k in SPRINGS) S.st[k] = { p: T[k].slice(), v: [0, 0] };
+}
+function simStep() {
+  S.t += DT;
+  const T = simTargets(S.clip, S.t), h = DT / 1000;
+  for (const k in SPRINGS) {
+    const { hz, zeta } = SPRINGS[k], w = 2 * Math.PI * hz, st = S.st[k];
+    for (let i = 0; i < 2; i++) { st.v[i] += (w * w * (T[k][i] - st.p[i]) - 2 * zeta * w * st.v[i]) * h; st.p[i] += st.v[i] * h; }
+  }
+}
+const clampLen = (x, y, max) => { const d = Math.hypot(x, y); return d > max ? [x * max / d, y * max / d] : [x, y]; };
+
+// ---------- apply to the SVG ----------
+const $ = id => document.getElementById(id);
+const f = n => Math.round(n * 100) / 100;
+function lidEdge(yl, yr, sag) {
+  const R = 54; yl = Math.max(-R, Math.min(R, yl)); yr = Math.max(-R, Math.min(R, yr));
+  const xl = -Math.sqrt(R * R - yl * yl), xr = Math.sqrt(R * R - yr * yr);
+  return { yl, yr, xl, xr, curve: `C${f(.4 * xr)},${f(yr + sag)} ${f(.4 * xl)},${f(yl + sag)} ${f(xl)},${f(yl)}` };
+}
+function mouthD(a, o) {
+  let d = `M${f(a[o])},${f(a[o + 1])}`;
+  for (let i = 0; i < 4; i++) { const k = o + 2 + i * 6; d += ` C${f(a[k])},${f(a[k + 1])} ${f(a[k + 2])},${f(a[k + 3])} ${f(a[k + 4])},${f(a[k + 5])}`; }
+  return d + ' Z';
+}
+const CABLE = [[256, 126, 0], [256, 96, .08], [262, 78, .22], [286, 70, .42], [314, 61, .68], [330, 74, .84], [352, 60, 1]];
+function apply(clip, v) {
+  const b = bodyXf(v), st = S.st;
+  const dip = v['seat.dip'];
+  $('john').setAttribute('transform', `translate(${PLACE.x},${f(PLACE.y + dip)}) rotate(${PLACE.rot}) scale(${PLACE.s}) translate(-256,-262)`);
+  $('john-pivot').setAttribute('transform', `translate(${f(256 + v['body.x'])},${f(424 + v['body.y'])}) rotate(${f(v['body.rot'])}) scale(${f(b.sx * 1000) / 1000},${f(b.sy * 1000) / 1000}) translate(-256,-424)`);
+  $('couch-seat').setAttribute('y', f(-100 + dip)); $('couch-seat').setAttribute('height', f(90 - dip));
+  const air = Math.min(1, Math.max(0, -v['body.y'] / 70));
+  $('seat-shadow').setAttribute('rx', f(128 * (1 + .5 * (b.sx - 1)) * (1 - .35 * air)));
+  $('seat-shadow').setAttribute('cy', f(382 + dip)); $('seat-shadow').setAttribute('opacity', f(1 - .45 * air));
+  $('cushion-pivot').setAttribute('transform', `translate(378,${f(330 + v['cushion'][0])}) rotate(${f(14 + v['cushion'][1])})`);
+
+  // springs -> body-local offsets
+  const local = (k, anchor, gain, max) => {
+    const T = b.at(anchor[0], anchor[1]), dx = (st[k].p[0] - T[0]) * gain, dy = (st[k].p[1] - T[1]) * gain;
+    return clampLen((dx * b.c + dy * b.s) / b.sx, (-dx * b.s + dy * b.c) / b.sy, max);
+  };
+  const tip = local('tip', [352, 60], 1, 46), fd = local('face', [256, 230], .55, 9), md = local('mouth', [256, 230], .6, 12);
+  const co = [tip[0] + v['cable'][0], tip[1] + v['cable'][1]];
+  const P = CABLE.map(([x, y, w]) => `${f(x + co[0] * w)},${f(y + co[1] * w)}`);
+  $('cable').setAttribute('d', `M${P[0]} C${P[1]} ${P[2]} ${P[3]} C${P[4]} ${P[5]} ${P[6]}`);
+
+  // gaze
+  const tracking = clip.cursor || override.cursor;
+  const capL = tracking ? st.eyeL.p : v['look'], capR = tracking ? st.eyeR.p : v['look'];
+  const cs = v['cap.s'], maxR = 23 + (1 - cs) * 27;
+  const cl = clampLen(capL[0], capL[1], maxR), cr = clampLen(capR[0], capR[1], maxR);
+  const avg = [(cl[0] + cr[0]) / 2, (cl[1] + cr[1]) / 2];
+  // the face slides a little toward where he looks (parallax), on top of the keyed offset and the drag spring
+  const face = [v['face'][0] + fd[0] + .2 * (avg[0] - 10), v['face'][1] + fd[1] + .14 * (avg[1] - 9)];
+  const mface = [v['face'][0] + md[0] + .26 * (avg[0] - 10), v['face'][1] + md[1] + .14 * (avg[1] - 9)];
+
+  const blink = v['blink'], L = v['lids'], es = v['eyes.s'];
+  const eye = (side, cx, cap, o) => {
+    $('stick-' + side).setAttribute('transform', `translate(${f(cx + face[0])},${f(206 + face[1])}) scale(${f(es[0] * (1 + .05 * blink))},${f(es[1] * (1 - .09 * blink))})`);
+    $('cap-' + side).setAttribute('transform', `translate(${f(cap[0])},${f(cap[1])}) scale(${f(cs)})`);
+    const g = .35 * (cap[1] - 8);   // the upper lid rides the gaze: looking up lifts it, looking down lowers it
+    const mix = (a, m) => a + (m - a) * blink;
+    let u = [mix(L[o] + g, 10), mix(L[o + 1] + g, 10), mix(L[o + 2], 10)], lo = [mix(L[o + 3], 10), mix(L[o + 4], 10), mix(L[o + 5], 10)];
+    lo[0] = Math.max(lo[0], u[0]); lo[1] = Math.max(lo[1], u[1]);
+    const U = lidEdge(...u), W = lidEdge(...lo);
+    $('lid-' + side).setAttribute('d', `M-60,-60 L60,-60 L60,${f(U.yr)} L${f(U.xr)},${f(U.yr)} ${U.curve} L-60,${f(U.yl)} Z`);
+    $('lowlid-' + side).setAttribute('d', `M-60,60 L60,60 L60,${f(W.yr)} L${f(W.xr)},${f(W.yr)} ${W.curve} L-60,${f(W.yl)} Z`);
+    $('lidline-' + side).setAttribute('d', `M${f(U.xr)},${f(U.yr)} ${U.curve}`);
+  };
+  eye('left', 186, cl, 0); eye('right', 326, cr, 6);
+
+  const B = v['brows'];
+  $('brow-left').setAttribute('transform', `translate(${f(186 + B[0] + face[0] * .5)},${f(117 + B[1] + face[1] * .5)}) rotate(${f(B[2])})`);
+  $('brow-right').setAttribute('transform', `translate(${f(326 + B[3] + face[0] * .5)},${f(117 + B[4] + face[1] * .5)}) rotate(${f(B[5])})`);
+
+  const m = v['mouth'], mp = v['mouth.pos'], ms = v['mouth.s'], d = mouthD(m, 0);
+  $('mouth').setAttribute('transform', `translate(${f(256 + mface[0] + mp[0])},${f(300 + mface[1] + mp[1])}) rotate(${f(v['mouth.rot'])}) scale(${f(ms[0])},${f(ms[1])})`);
+  $('mouth-shape').setAttribute('d', d); $('mouth-shadow').setAttribute('d', d);
+  $('mouth-teeth').setAttribute('d', mouthD(m, 26)); $('mouth-dimple').setAttribute('stroke-opacity', f(m[52]));
+
+  // props
+  const pad = v['pad'], pen = v['pen'], pl = v['pad.lines'];
+  const show = (el, s) => el.setAttribute('display', s > .02 ? 'inline' : 'none');
+  show($('prop-notepad'), pad[3]);
+  $('prop-notepad').setAttribute('transform', `translate(${f(pad[0])},${f(pad[1])}) rotate(${f(pad[2])}) scale(${f(pad[3])})`);
+  show($('prop-pen'), pen[3]);
+  $('prop-pen').setAttribute('transform', `translate(${f(pen[0])},${f(pen[1])}) rotate(${f(pen[2])}) scale(${f(pen[3])})`);
+  [60, 50, 36].forEach((len, i) => { const el = $('prop-notepad-line-' + (i + 1)); el.setAttribute('stroke-dashoffset', f(len * (1 - pl[i]))); el.setAttribute('opacity', pl[i] > .01 ? 1 : 0); });
+
+  // hands (optionally riding a prop)
+  const xf = (t, p) => { const r = t[2] * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [t[0] + (p[0] * c - p[1] * s) * t[3], t[1] + (p[0] * s + p[1] * c) * t[3]]; };
+  const hand = (id, h, flip) => {
+    const at = clip.attach && clip.attach[id === 'hand-left' ? 'handL' : 'handR'];
+    let x = h[0], y = h[1], r = h[2];
+    if (at === 'pad') { [x, y] = xf(pad, [-56 + h[0], 46 + h[1]]); r = pad[2] + 12 + h[2]; }
+    if (at === 'pen') { [x, y] = xf(pad, xf(pen, [h[0], -74 + h[1]])); r = pad[2] + pen[2] - 62 + h[2]; }
+    show($(id), h[3]);
+    $(id).setAttribute('transform', `translate(${f(x)},${f(y)}) rotate(${f(r)}) scale(${f(flip * h[3])},${f(h[3])})`);
+  };
+  hand('hand-left', v['handL'], 1); hand('hand-right', v['handR'], -1);
+
+  // z's and cursor (stage coords)
+  for (let i = 1; i <= 3; i++) { const z = v['z' + i]; $('z-' + i).setAttribute('opacity', f(z[3])); $('z-' + i).setAttribute('transform', `translate(${f(z[0])},${f(z[1])}) rotate(${f(z[4])}) scale(${f(Math.max(z[2], .01))})`); }
+  const cur = v['cursor'];
+  $('cursor').setAttribute('opacity', override.cursor ? 0 : cur[2]);
+  $('cursor').setAttribute('transform', `translate(${f(cur[0])},${f(cur[1])})`);
+}
+
+// ---------- public API ----------
+let toneOverride = '';
+function setTone(clip) {
+  const [shell, shade] = TONES[toneOverride || clip.tone || 'honest'];
+  document.documentElement.style.setProperty('--shell', shell); document.documentElement.style.setProperty('--shade', shade);
+}
+/** Render clip `name` at time t (ms). Deterministic for a given call sequence; stepping t forward frame by frame from 0
+    gives the same frames every run. The simulation warms up over the 2.5 s before t (wrapping), so loops close. */
+function frame(name, t) {
+  const clip = CLIPS[name]; if (!clip) throw new Error('unknown clip ' + name);
+  if (S.clip !== clip || t < S.t - 1e-6 || t - S.t > 4000) simReset(clip, t - 2500);
+  while (S.t + DT <= t + 1e-6) simStep();
+  setTone(clip);
+  apply(clip, evalClip(clip, t));
+}
+/** Clips with every helper expanded to plain keys and every shape name to its numbers. */
+function exportClips() {
+  const out = {};
+  for (const [n, c] of Object.entries(CLIPS)) {
+    out[n] = { duration: c.duration, tone: c.tone || null, cursor: !!c.cursor, attach: c.attach || null, segments: c.segments || null, channels: {} };
+    for (const [k, t] of Object.entries(c.ch)) out[n].channels[k] = { base: t.base, add: t.adds };
+  }
+  return { defaults: DEF, springs: SPRINGS, clips: out };
+}
+window.JOHN = { CLIPS, LIB, DEF, EASE, TONES, frame, evalClip, exportClips };
+
+// ---------- page ----------
+const q = new URLSearchParams(location.search);
+if (q.get('bg') === 'dark') document.body.classList.add('dark');
+toneOverride = q.get('tone') || '';
+const names = Object.keys(CLIPS);
+let current = names.includes(q.get('clip')) ? q.get('clip') : 'idle-sit';
+if (q.has('t')) {
+  document.body.classList.add('bare');
+  frame(current, Number(q.get('t')) || 0);
+  window.__ready = true;
+} else {
+  let playing = true, vt = 0, last = performance.now(), speed = 1;
+  const btns = $('clipButtons'), scrub = $('scrub');
+  const pick = n => { current = n; vt = 0; S.clip = null; scrub.max = CLIPS[n].duration; [...btns.children].forEach(b => b.classList.toggle('on', b.textContent === n)); };
+  for (const n of names) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => pick(n); btns.appendChild(b); }
+  pick(current);
+  $('play').onclick = e => { playing = !playing; e.target.textContent = playing ? 'pause' : 'play'; last = performance.now(); };
+  $('speed').onchange = e => speed = Number(e.target.value);
+  $('tone').onchange = e => toneOverride = e.target.value;
+  $('bg').onclick = e => { document.body.classList.toggle('dark'); e.target.textContent = document.body.classList.contains('dark') ? 'light' : 'dark'; };
+  scrub.oninput = () => { playing = false; $('play').textContent = 'play'; vt = Number(scrub.value); S.clip = null; };
+  $('stage').addEventListener('mousemove', e => {
+    if (!$('mouse').checked) { override.cursor = null; return; }
+    const r = $('stage').getBoundingClientRect();
+    override.cursor = [-42 + (e.clientX - r.left) / r.width * 596, 40 + (e.clientY - r.top) / r.height * 447];
+  });
+  $('mouse').onchange = e => { if (!e.target.checked) override.cursor = null; };
+  const tick = now => {
+    if (playing) vt += Math.min(100, now - last) * speed;
+    last = now;
+    const D = CLIPS[current].duration;
+    frame(current, vt);
+    if (playing) scrub.value = vt % D;
+    $('time').textContent = `${Math.round(vt % D)} / ${D} ms`;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+</script>
+</body>
+</html>
