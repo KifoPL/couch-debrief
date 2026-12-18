@@ -40,6 +40,27 @@ public class DebriefStoreTests
         Assert.Equal("One win.", Assert.Single(FileDebriefStore.Load("me", path).Sessions()).Summary);
     }
 
+    /// <summary>A file held for a moment (a virus scanner reading it) still loads, and a save over it still lands.</summary>
+    [Fact]
+    public async Task A_file_held_briefly_still_loads_and_saves()
+    {
+        var path = TempPath();
+        Saved(path);
+
+        var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        var release = Task.Delay(30).ContinueWith(_ => held.Dispose());
+        var store = FileDebriefStore.Load("me", path);
+        await release;
+        Assert.Equal("One win.", Assert.Single(store.Sessions()).Summary);
+
+        held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+        release = Task.Delay(30).ContinueWith(_ => held.Dispose());
+        store.Save(new GameDebrief("b.replay", Now, "L", "Meh."));
+        await release;
+        Assert.Equal("Meh.", FileDebriefStore.Load("me", path).Game("b.replay")?.Take);
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
     /// <summary>A corrupt file is kept as debriefs.json.bad before the first write replaces it.</summary>
     [Fact]
     public void A_corrupt_file_is_backed_up_before_it_is_replaced()
