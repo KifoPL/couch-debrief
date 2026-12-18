@@ -74,22 +74,29 @@ public sealed class FileDebriefStore : IDebriefStore
     string? _player;
     readonly Dictionary<string, GameDebrief> _games = new(StringComparer.OrdinalIgnoreCase);
     readonly List<SessionDebrief> _sessions = [];
+    readonly Action? _busy;
 
-    FileDebriefStore(string path, string? player, bool readOnly = false) { _path = path; _player = player; _readOnly = readOnly; }
+    FileDebriefStore(string path, string? player, bool readOnly = false, Action? busy = null)
+    {
+        _path = path; _player = player; _readOnly = readOnly; _busy = busy;
+    }
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(GameHistory.DefaultPath)!, "debriefs.json");
 
-    public static FileDebriefStore Load(string? playerId, string? path = null)
+    public static FileDebriefStore Load(string? playerId, string? path = null) => Load(playerId, path, busy: null);
+
+    /// <param name="busy">Called each time the file is found held, before the wait; tests use it to release their hold.</param>
+    internal static FileDebriefStore Load(string? playerId, string? path, Action? busy)
     {
         path ??= DefaultPath;
         string text;
         try
         {
-            if (!File.Exists(path)) return new(path, playerId);
-            text = Retry(() => File.ReadAllText(path));
+            if (!File.Exists(path)) return new(path, playerId, busy: busy);
+            text = Retry(() => File.ReadAllText(path), busy);
         }
         // Locked or not ours to read: start empty and leave the file alone this run, so its words are not overwritten.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true, busy); }
 
         Store? s;
         try { s = System.Text.Json.JsonSerializer.Deserialize<Store>(text); }
@@ -98,13 +105,13 @@ public sealed class FileDebriefStore : IDebriefStore
         {
             // Corrupt or from a newer version: keep a copy before the next write replaces it.
             try { File.Copy(path, path + ".bad", overwrite: true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true); }
-            return new(path, playerId);
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true, busy); }
+            return new(path, playerId, busy: busy);
         }
-        if (s.PlayerId != playerId && s.PlayerId is not null && playerId is not null) return new(path, playerId);
+        if (s.PlayerId != playerId && s.PlayerId is not null && playerId is not null) return new(path, playerId, busy: busy);
 
         // Hand-edited or half-written entries are dropped one by one; keys differing only in case keep the last.
-        var store = new FileDebriefStore(path, s.PlayerId ?? playerId);
+        var store = new FileDebriefStore(path, s.PlayerId ?? playerId, busy: busy);
         foreach (var (file, game) in s.Games ?? [])
             if (game is not null) store._games[file] = game;
         foreach (var session in s.Sessions ?? [])
@@ -150,30 +157,38 @@ public sealed class FileDebriefStore : IDebriefStore
         {
             PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions],
         });
+        var tmp = _path + ".tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var tmp = _path + ".tmp";
             Retry(() =>
             {
                 File.WriteAllText(tmp, text);
                 File.Move(tmp, _path, overwrite: true);
                 return 0;
-            });
+            }, _busy);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // Still held after the retries: these words are lost, but no half-done temp file is left beside it.
+            try { File.Delete(tmp); } catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>
     /// A virus scanner or indexer can hold a just-written file for a moment; wait it out briefly (5 tries, 50 ms apart)
     /// before treating the file as locked. Replacing a file someone holds open fails as access denied, so that is retried too.
     /// </summary>
-    static T Retry<T>(Func<T> io)
+    static T Retry<T>(Func<T> io, Action? busy)
     {
         for (var attempt = 1; ; attempt++)
         {
             try { return io(); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 5) { Thread.Sleep(50); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException && attempt < 5)
+            {
+                busy?.Invoke();
+                Thread.Sleep(50);
+            }
         }
     }
 }
