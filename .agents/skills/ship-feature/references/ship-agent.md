@@ -20,7 +20,7 @@ Invoke the `done` skill with no arguments and do not pause for its confirmations
   `screens-chosen/`; not the other variants' screens).
 - **No attribution:** no `Co-Authored-By`, `Claude-Session`, "Requested by", attribution comments or
   "Generated with Claude Code" footers in commits, the PR body, PR comments or issues.
-- Push, open a PR to `main` (`gh pr create --base main`). The body describes the change in text, lists the
+- Push, open a PR to `develop` (`gh pr create --base develop`). The body describes the change in text, lists the
   test agent's exact commands and results, says what was not verified, and ends with `Closes #<issue>` when
   there is one. No screenshots in the body; the committed `screens-chosen/` and `docs/screenshots/` are in
   the diff.
@@ -29,12 +29,12 @@ Invoke the `done` skill with no arguments and do not pause for its confirmations
 - Merge by **rebase**: `gh pr merge <PR> --rebase` (auto-merge is off in this repo, so merge once the
   checks are green). Never squash, never a merge commit.
 
-## Keep the PR up to date with main
+## Keep the PR up to date with develop
 
 Before opening the PR, and again right before merging (and after every CI round that took a while):
 
-1. `git fetch origin main`, then `git merge-base --is-ancestor origin/main HEAD`.
-2. If it fails, main has commits this branch lacks: rebase onto `origin/main` (never merge main in),
+1. `git fetch origin develop`, then `git merge-base --is-ancestor origin/develop HEAD`.
+2. If it fails, develop has commits this branch lacks: rebase onto `origin/develop` (never merge develop in),
    resolve conflicts, re-run the affected focused tests and `dotnet cake --target=Test`, and push with
    `--force-with-lease`.
 3. Merge only a branch that passes the ancestor check and whose CI ran on that rebased head.
@@ -46,20 +46,20 @@ report it to the coordinator if it needs a design decision). Never ship it as a 
 
 ## Confirm it is released
 
-The merge pushes to `main`, and the `CI` run on that push builds the Windows zip and replaces the `dev`
+The merge pushes to `develop`, and the `CI` run on that push builds the Windows zip and replaces the `dev`
 pre-release.
 
-1. Find that run (`gh run list --workflow CI --branch main --limit 3`) and watch it to the end
+1. Find that run (`gh run list --workflow CI --branch develop --limit 3`) and watch it to the end
    (`gh run watch <id> --exit-status`). Red: fix it in a new PR the same way, and report.
 2. Check the release points at the merged commit and has the Velopack files:
    `gh release view dev --json tagName,targetCommitish,assets` (the tag's commit is
    `gh api repos/KifoPL/couch-debrief/git/ref/tags/dev`), and the assets include
    `CouchDebrief-dev-Setup.exe`, `CouchDebrief-dev-Portable.zip` and `releases.dev.json`.
-3. Then the `done` skill's clean-up: fast-forward local `main`, remove the worktree, delete the merged
+3. Then the `done` skill's clean-up: fast-forward local `develop`, remove the worktree, delete the merged
    branch with `git branch -d`, `git pull --ff-only` in the main checkout.
 
 ## Report (your final message)
 
-What shipped, PR link, merged SHA, the `CI` run on main and the `dev` release (tag commit, asset name),
+What shipped, PR link, merged SHA, the `CI` run on develop and the `dev` release (tag commit, asset name),
 tests run (exact filters), the rebases you did (or that the branch was already up to date at PR creation
 and at merge), clean-up done, and what was not verified.
