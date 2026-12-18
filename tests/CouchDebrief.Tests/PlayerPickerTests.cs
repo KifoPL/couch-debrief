@@ -9,7 +9,7 @@ namespace CouchDebrief.Tests;
 public class PlayerPickerTests
 {
     const string Steam = "76561198041325977";
-    const string EpicId = "504fc7d4c9f74970bec147ac3538299a";
+    const string EpicId = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
     const string Kestrel = "epic:" + EpicId;
 
     static readonly PlayerIdentity.Candidate KestrelC = new(Kestrel, "Kestrel", "Epic", 14, 15);
@@ -53,14 +53,14 @@ public class PlayerPickerTests
                 PlayerStats = new object[]
                 {
                     new { Name = "Kestrel", OnlineID = "0", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Epic" } },
-                    new { Name = "WideLightning83", OnlineID = "2535428914178669", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Dingo" } },
+                    new { Name = "SoftThunder27", OnlineID = "2535400000000001", Platform = new { kind = "OnlinePlatform", value = "OnlinePlatform_Dingo" } },
                     new { Name = "Sundown", OnlineID = "0", bBot = true },
                 },
             },
             objects = Array.Empty<string>(),
         });
 
-        Assert.Equal([("name:Kestrel", "Kestrel", "Epic"), ("2535428914178669", "WideLightning83", "Xbox")], PlayerIdentity.Players(replay));
+        Assert.Equal([("name:Kestrel", "Kestrel", "Epic"), ("2535400000000001", "SoftThunder27", "Xbox")], PlayerIdentity.Players(replay));
     }
 
     [Theory]

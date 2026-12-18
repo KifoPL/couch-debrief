@@ -1,0 +1,37 @@
+﻿name: Bug
+description: Something is broken or John got a number wrong.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you got instead.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The zip name (for example CouchDebrief-0.1.0-dev.20261218.30-win-x64.zip) or the commit you built.
+    validations:
+      required: true
+  - type: dropdown
+    id: store
+    attributes:
+      label: Where you play
+      options: [Steam, Epic]
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      placeholder: Windows 11 24H2
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or a replay
+      description: >
+        Drag files here. A replay holds the names of everyone in the match, so only attach one if that can be public.
+        Never paste your AI key.
