@@ -232,4 +232,24 @@ public class ModesTests
         Assert.NotEqual("0 min", vm.Today);
         Assert.DoesNotContain("days off", vm.Coach);
     }
+
+    [Fact]
+    public void With_few_games_in_a_mode_John_names_it_but_a_2v2_only_player_hears_todays_line()
+    {
+        var few = TwoVsTwoLongAgo(Game(Now.AddDays(-1), true, teamSize: 1));
+        var vm = new MainViewModel(new Settings()) { History = few, Clock = () => Now };
+        vm.Refresh();
+        Assert.Equal(1, vm.Mode);
+        Assert.Equal("Only one 1v1 game in. Save a few more and I'll start judging your 1v1 properly.", vm.Coach);
+
+        var only2 = GameHistory.InMemory();
+        only2.Add(Game(Now.AddDays(-1), true), Now.ToUniversalTime());
+        var today = new MainViewModel(new Settings()) { History = only2, Clock = () => Now };
+        today.Refresh();
+        Assert.False(today.ShowModePills);
+        Assert.Equal("Only 1 game in. Save a few more and I'll start judging properly.", today.Coach); // exactly as before
+
+        Assert.Equal("Only three 3v3 games in. Save a few more and I'll start judging your 3v3 properly.",
+            CoachLine.For([.. Enumerable.Range(1, 3).Select(i => Game(Now.AddDays(-i), true, teamSize: 3))], [], Dashboard.Build([], [], DashboardPeriod.All, Now), false, Now, "3v3").Text);
+    }
 }
