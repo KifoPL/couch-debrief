@@ -72,6 +72,27 @@ public class ReplayWatchTests
     }
 
     [Fact]
+    public void Each_new_folder_starts_its_scan_and_cancels_the_previous_one()
+    {
+        var (watch, _) = Make(() => false);
+        var started = new List<(string Folder, CancellationToken Token)>();
+        watch.Started += (g, ct) => started.Add((g.ReplayFolder, ct));
+
+        watch.Watch(Game("a"));
+        watch.Watch(Game("a")); // same folder: no second scan
+        Assert.Single(started);
+        Assert.False(started[0].Token.IsCancellationRequested);
+
+        watch.Watch(Game("b"));
+        Assert.Equal(["a", "b"], started.Select(s => s.Folder));
+        Assert.True(started[0].Token.IsCancellationRequested);
+        Assert.False(started[1].Token.IsCancellationRequested);
+
+        watch.Dispose();
+        Assert.True(started[1].Token.IsCancellationRequested);
+    }
+
+    [Fact]
     public void Missing_folder_does_not_throw()
     {
         var (watch, _) = Make(() => true);

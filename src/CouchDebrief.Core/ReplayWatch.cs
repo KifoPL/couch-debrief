@@ -17,12 +17,17 @@ public sealed class ReplayWatch(TimeSpan interval, CancellationToken appToken, F
     public event Action<bool>? GameRunningChanged;
     public event Action<string>? ReplaySaved;
 
+    /// <summary>
+    /// Raised for each newly watched game, with a token cancelled when the game is swapped again, so work tied
+    /// to the folder (the scan of older replays) stops with it.
+    /// </summary>
+    public event Action<GameDefinition, CancellationToken>? Started;
+
     /// <summary>Starts watching <paramref name="game"/>; returns false when it is already the one watched.</summary>
     public bool Watch(GameDefinition game)
     {
         if (game == Game) return false;
-        _cts?.Cancel();
-        _cts?.Dispose();
+        _cts?.Cancel(); // not disposed: a scan still finishing may hold its token
         Game = game;
 
         var watcher = _create(game);
@@ -38,6 +43,7 @@ public sealed class ReplayWatch(TimeSpan interval, CancellationToken appToken, F
         _current = watcher;
         _cts = CancellationTokenSource.CreateLinkedTokenSource(appToken);
         _ = RunAsync(watcher, _cts.Token);
+        Started?.Invoke(game, _cts.Token);
         return true;
     }
 
