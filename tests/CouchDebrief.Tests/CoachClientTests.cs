@@ -212,6 +212,9 @@ public class CoachClientTests
     [InlineData("rate_limit", "user_global_rate_limited", null, TakeState.RateLimited)]
     [InlineData("capacity", "flex_capacity_unavailable", null, TakeState.Failed)]
     [InlineData(null, null, "The pipe is broken.", TakeState.Failed)]
+    [InlineData(null, null, "Unauthenticated request", TakeState.BadKey)]
+    [InlineData(null, null, "Could not load the authentication module.", TakeState.Failed)]
+    [InlineData(null, null, "Reauthentication cache is corrupt.", TakeState.Failed)]
     public void Copilot_errors_map_to_take_states(string? type, string? code, string? message, TakeState expected) =>
         Assert.Equal(expected, CopilotCoach.Classify(type, code, null, message).Kind);
 
