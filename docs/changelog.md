@@ -9,6 +9,21 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.1.0-alpha.2] - 2026-12-18
+
+A fix-up alpha: John stops harping on double commits and talks about what actually stood out in your game, and a
+leftover copy of the app can no longer mess up your saved stats.
+
+### Changed
+- John now gets the dashboard's "Fix this next" stat and whatever stood out most against your usual game, and skips
+  stats that were about normal (#49).
+
+### Fixed
+- Double commits are only counted when both of you actually go for the ball and it gets played, and one play counts
+  once. Your saved games are re-read with the new rule, so the numbers drop to something believable (#49).
+- Only one copy of Couch Debrief runs at a time: starting it again brings the open window to the front, and an older
+  copy can no longer overwrite newer game history (#51).
+
 ## [0.1.0-alpha.1] - 2026-12-18
 
 The first alpha of Couch Debrief. John waits in the tray for Rocket League, picks up every replay you save and gives
