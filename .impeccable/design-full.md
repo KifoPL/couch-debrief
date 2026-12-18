@@ -87,13 +87,12 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 
 ## Motion
 
-- Product rules: 150 to 250 ms, exponential ease-out, no overshoot, nothing decorative.
-- John blinks every 3 to 7 s while the window is visible, a 140 ms snap to the blink pose, only on open-eyed moods (smug, watching, unimpressed).
+- Product rules: 150 to 250 ms, exponential ease-out, no overshoot, nothing decorative, nothing loops.
+- The one exception is John himself (the dashboard header, 168 x 126): real character animation, approved in issue #12. He plays the clips of `docs/design-mockups/animate-john-prototype/anim/` (rig, `clips.json`, GIFs) through `src/CouchDebrief.App/John/`: idle he sits and breathes, blinks, glances around, follows the cursor with his eyes, dozes off after a while and wakes with a start when the cursor goes over him; watching, taking notes, roasting (per coach tone) and proud are reactions with anticipation, squash and stretch, follow-through and an in, loop and out. Never a cut or a crossfade between faces; where a clip jumps, the pose blends over 220 ms.
+- John animates only while the window is shown; with Windows animations off he holds the still pose of his state and nothing loops. The tray icon swaps faces on state changes and never animates.
 - The Tonight strip arrives with a fade + 8 px rise over 200 ms; John's session summary settles into his bubble with the take animation.
-- Mood changes snap for now; a lerp between poses (see docs/john-expressions.md) can come later.
 - Settings: own window, sections with a label each, sticky Save/Cancel bar.
 
 ## Not yet decided
 
-- Motion beyond the blink: gaze drift and lerped expression changes on events. Use exponential ease-outs, no overshoot, and one authored moment per event.
 - Light theme: tokens exist only for dark.
