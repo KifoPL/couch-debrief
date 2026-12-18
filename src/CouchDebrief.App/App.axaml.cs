@@ -39,9 +39,8 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
             desktop.Exit += (_, _) => _cts.Cancel();
 
-            // shortcut: a changed replay folder applies after restart; restart the watcher when that gets annoying
             var game = RocketLeague.RocketLeague.Definition(settings.ReplayFolderOverride);
-            var watcher = new GameWatcher(game);
+            var watcher = new ReplayWatch(TimeSpan.FromSeconds(5), _cts.Token);
             watcher.GameRunningChanged += running => Dispatcher.UIThread.Post(() =>
             {
                 if (running) _playLog.Begin(DateTime.Now); else _playLog.Stop(DateTime.Now);
@@ -55,7 +54,13 @@ public partial class App : Application
                 return true;
             }, TimeSpan.FromMinutes(1));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
-            _ = watcher.RunAsync(TimeSpan.FromSeconds(5), _cts.Token);
+            watcher.Watch(game);
+            // A replay folder changed in Settings swaps the watcher; same folder keeps it.
+            _vm.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainViewModel.Settings))
+                    watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
+            };
             _ = Task.Run(() => BackfillAsync(game, history, _cts.Token));
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
