@@ -141,4 +141,55 @@ public class BaselineTests
         Assert.Equal("Clean win.", store.Game("a.replay")!.Take);
         Assert.Equal("One win.", Assert.Single(store.Sessions()).Summary);
     }
+
+    static string TempDebriefs() => Path.Combine(Path.GetTempPath(), "cd-debriefs", Guid.NewGuid().ToString("N"), "debriefs.json");
+
+    /// <summary>H1: the file store gives back what it saved through a new instance, keyed per player; a corrupt file loads empty.</summary>
+    [Fact]
+    public void The_file_store_round_trips_per_player_and_survives_a_corrupt_file()
+    {
+        var path = TempDebriefs();
+        var store = FileDebriefStore.Load("me", path);
+        var game = new GameDebrief("a.replay", Now, "W", "Clean win.");
+        var session = new SessionDebrief(Now.AddMinutes(-41), Now, ["a.replay"], 1, 0, "One win.");
+        store.Save(game);
+        store.Save(session);
+        store.Save(session with { Summary = "One win, again." }); // same start: replaces
+
+        var back = FileDebriefStore.Load("me", path);
+        Assert.Equal(game, back.Game("A.REPLAY"));
+        var s = Assert.Single(back.Sessions());
+        Assert.Equal(("One win, again.", session.Start), (s.Summary, s.Start));
+        Assert.Equal(session.Files, s.Files);
+
+        Assert.Null(FileDebriefStore.Load("someone-else", path).Game("a.replay"));
+        Assert.Empty(FileDebriefStore.Load("someone-else", path).Sessions());
+
+        File.WriteAllText(path, "{ \"Version\": 1, \"Games\": [");
+        Assert.Empty(FileDebriefStore.Load("me", path).Sessions());
+        File.WriteAllText(path, "{ \"Version\": 1, \"PlayerId\": \"me\", \"Games\": null, \"Sessions\": null }");
+        var nulls = FileDebriefStore.Load("me", path);
+        Assert.Null(nulls.Game("a.replay"));
+        Assert.Empty(nulls.Sessions());
+        Assert.Empty(FileDebriefStore.Load("me", TempDebriefs()).Sessions()); // no file yet
+    }
+
+    /// <summary>H10: a new player pick empties the file and hands it to the new player.</summary>
+    [Fact]
+    public void Setting_another_player_clears_the_file_store()
+    {
+        var path = TempDebriefs();
+        var store = FileDebriefStore.Load("me", path);
+        store.Save(new GameDebrief("a.replay", Now, "W", "Clean win."));
+        store.Save(new SessionDebrief(Now.AddMinutes(-41), Now, ["a.replay"], 1, 0, "One win."));
+        store.SetPlayer("me"); // same player: kept
+        Assert.NotNull(FileDebriefStore.Load("me", path).Game("a.replay"));
+
+        store.SetPlayer("someone-else");
+        Assert.Null(store.Game("a.replay"));
+        var reloaded = FileDebriefStore.Load("someone-else", path);
+        Assert.Null(reloaded.Game("a.replay"));
+        Assert.Empty(reloaded.Sessions());
+        Assert.Empty(FileDebriefStore.Load("me", path).Sessions());
+    }
 }

@@ -15,6 +15,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [ObservableProperty] public partial bool IsWin { get; set; }
     /// <summary>The replay is still being read; John is taking notes from the moment it lands.</summary>
     [ObservableProperty] public partial bool Reading { get; set; }
+    /// <summary>The same match saved again under another name: shown once, quiet, never counted or sent to the coach.</summary>
+    [ObservableProperty] public partial bool Duplicate { get; set; }
 
     /// <summary>When the replay was saved; the take holds John's bubble for a while after this.</summary>
     public DateTime Saved { get; init; }
@@ -113,7 +115,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary), nameof(SessionHeader))]
     public partial bool GameRunning { get; set; }
 
     public ObservableCollection<ReplayEntry> Replays { get; } = [];
@@ -124,7 +126,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public bool ShowSession => HasReplays || HasGames;
     public bool NeedsKey => string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
 
-    public string Status => (GameRunning, Replays.Count) switch
+    public string Status => (GameRunning, Replays.Count(r => !r.Duplicate)) switch
     {
         // a replay saved after the game closed: he has the notepad out, so the line says so
         (false, _) when Latest is { Reading: true } or { TakeState: TakeState.Pending } => $"{Settings.CoachFirst} is taking notes.",
@@ -132,6 +134,12 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         (true, 0) => $"{Settings.CoachFirst} is watching. Save a replay and he'll have notes.",
         (true, var n) => $"{n} {(n == 1 ? "replay" : "replays")} this session. {Settings.CoachFirst} is taking notes.",
     };
+
+    /// <summary>The session on screen came back from disk at launch, not from this run.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StripTake), nameof(HasStripTake))]
+    public partial bool Restored { get; private set; }
+    partial void OnRestoredChanged(bool value) => NotifyHero();
 
     // ---- Dashboard ----
 
@@ -298,16 +306,16 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void NotifyHero()
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
-                     nameof(HeroAction), nameof(HeroHasAction)])
+                     nameof(HeroAction), nameof(HeroHasAction), nameof(StripTake), nameof(HasStripTake)])
             OnPropertyChanged(n);
     }
 
     /// <summary>John says his take on the newest game, for 45 minutes after it was saved.</summary>
     public bool HeroTakes => !HeroSession && Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
     /// <summary>After the game closes, John's bubble belongs to the session summary until it starts again.</summary>
-    public bool HeroSession => HasSummary;
+    public bool HeroSession => HasSummary && !Restored;
     /// <summary>The newest game's verdict chip shows under John's note until the summary takes over.</summary>
-    public bool HeroVerdict => !HeroSession && Latest is { HasVs: true };
+    public bool HeroVerdict => !HeroSession && !Restored && Latest is { HasVs: true };
     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
@@ -336,7 +344,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         _ => HeroSums ? SessionMood : Mood.ToString().ToLowerInvariant(),
     };
     public string HeroNote => HeroSession
-        ? SummaryState is TakeState.Ready or TakeState.None ? $"Tonight: {SummaryRecord}." : SummaryNote
+        ? SummaryState is TakeState.Ready or TakeState.None ? $"{When}: {SummaryRecord}." : SummaryNote
         : Latest is { } l
         ? l.TakeState switch
         {
@@ -440,6 +448,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public Task OnPlayerChanged(CancellationToken ct = default)
     {
         _generation++;
+        Restored = false; // a restored session was the old player's
         var tonight = Replays.Reverse().Where(r => r.Path is not null).ToList(); // oldest first
         foreach (var r in Replays) r.Asks++;
         _summaryAsks++;
@@ -468,6 +477,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     Task Add(string path, DateTime now, CancellationToken ct, bool askTake = true)
     {
         var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path, Reading = Analyze is not null };
+        Restored = false;
         Replays.Insert(0, entry);
         Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
@@ -495,6 +505,22 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             entry.Game = game;
             await Task.Run(History.Save, ct);
             if (generation != _generation) return;
+            if (History.EarlierCopy(game) is { } first)
+            {
+                // Saved twice (e.g. again from match history): the first copy counts, like rl_analyze.py.
+                entry.Game = null;
+                entry.IsWin = false;
+                entry.Duplicate = true;
+                entry.Reading = false; // nothing left to read or ask: the notepad goes away with it
+                entry.Title = "Saved twice";
+                var at = Dashboard.PlayedAt(first);
+                var when = at is not { } t ? "" : t.Date == Clock().Date ? $"{t:HH:mm} " : $"{t.ToString("ddd", CultureInfo.InvariantCulture)} {t:HH:mm} ";
+                entry.Details = $"Same match as your {when}{(first.Result == "W" ? "win" : "loss")}. Counted once.";
+                if (Latest == entry) Latest = Replays.FirstOrDefault(r => r != entry && r.Game is not null);
+                OnPropertyChanged(nameof(Status));
+                NotifyHero();
+                return;
+            }
             entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();
             analysed = true;
@@ -552,7 +578,26 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     bool _summaryWaits;
 
     public bool HasSummary => Summary is not null && !GameRunning;
-    public string SummaryTitle => Summary is { Games: 1 } ? "Tonight's game" : "Tonight";
+    public string SummaryTitle => Summary is { Games: 1 } ? $"{When}'s game" : When;
+
+    /// <summary>The session in time words: Tonight (it started today), Last night (yesterday), else the weekday.</summary>
+    public string When
+    {
+        get
+        {
+            var start = SessionStart ?? Clock();
+            var days = (Clock().Date - start.Date).Days;
+            return days <= 0 ? "Tonight" : days == 1 ? "Last night" : start.ToString("dddd", CultureInfo.InvariantCulture);
+        }
+    }
+    string WhenOf => When is "Tonight" or "Last night" ? When.ToLowerInvariant() : When;
+
+    /// <summary>"This session" while it is today's; a restored older one says when it was.</summary>
+    public string SessionHeader => GameRunning || When == "Tonight" ? "This session" : $"{When}'s session";
+
+    /// <summary>After a restart John's summary sits in the strip as a quote, his bubble goes back to his usual line.</summary>
+    public string StripTake => Restored && SummaryState == TakeState.Ready ? $"“{SummaryTake}”" : "";
+    public bool HasStripTake => StripTake.Length > 0;
     public string SummaryRecord => Summary is { } s ? $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}" : "";
     public IReadOnlyList<ResultDot> SummaryDots => [.. SessionGames().Select(g => new ResultDot(g.Result == "W"))];
     /// <summary>John's face for the summary: proud with more wins, unimpressed with more losses, smug when even.</summary>
@@ -567,10 +612,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             var groups = new[] { s.InWins, s.InLosses }.OfType<GameVsUsual>().ToList();
             var pick = groups.Where(g => g.Standout is not null).MaxBy(g => Math.Abs(g.Standout!.Gap!.Value));
             if (pick?.Standout is { } st)
-                return $"{st.Label} in tonight's {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
+                return $"{st.Label} in {WhenOf}'s {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
             return groups.Any(g => g.FirstOfKind)
-                ? "Not enough history to compare yet. Tonight sets the bar."
-                : "Tonight looked like your usual games. Nothing stands out.";
+                ? $"Not enough history to compare yet. {When} sets the bar."
+                : $"{When} looked like your usual games. Nothing stands out.";
         }
     }
 
@@ -579,9 +624,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>This session's analysed games, oldest first.</summary>
     IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
 
+    /// <summary>When the running game process started (App reads it from the process); null when unknown.</summary>
+    public Func<DateTime?> GameStartedAt { get; init; } = () => null;
+
     void StartSession()
     {
-        SessionStart = Clock();
+        Restored = false;
+        SessionStart = GameStartedAt() ?? Clock();
         _summaryAsks++;
         Summary = null;
         SummaryTake = "";
@@ -589,8 +638,57 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         _summaryWaits = false;
         Replays.Clear();
         Latest = null;
+        // The app (re)started while Rocket League was already running: pick up the games saved since it started.
+        if (SessionStart < Clock().AddMinutes(-1)) Fill(History.Games().Where(g => Dashboard.PlayedAt(g) >= SessionStart));
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
+        OnPropertyChanged(nameof(SessionHeader));
+    }
+
+    /// <summary>Puts already-analysed games back on the session list, newest first, with their takes and verdicts.</summary>
+    void Fill(IEnumerable<RocketLeagueMetrics> games)
+    {
+        var all = History.Games();
+        foreach (var g in games.OrderBy(g => Dashboard.PlayedAt(g)))
+        {
+            var at = Dashboard.PlayedAt(g) ?? Clock();
+            var e = new ReplayEntry(at.ToString("HH:mm"), GameNotes.Headline(g))
+            {
+                Saved = at, Game = g, Details = GameNotes.Details(g), IsWin = g.Result == "W",
+                Vs = Baseline.Compare(g, [.. all.Where(h => Dashboard.PlayedAt(h) <= at)]),
+            };
+            if (Debriefs.Game(g.File)?.Take is { } take) { e.Take = take; e.TakeState = TakeState.Ready; }
+            Replays.Insert(0, e);
+        }
+        Latest = Replays.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// At launch with the game closed: brings back the last session as it was left, its games, their takes and the summary,
+    /// until Rocket League starts again. Games missing from the history (another player, a cleared cache) are left out.
+    /// </summary>
+    public void Restore()
+    {
+        if (GameRunning || Debriefs.Sessions().LastOrDefault() is not { } last) return;
+        var all = History.Games();
+        var games = all.Where(g => last.Files.Contains(g.File, StringComparer.OrdinalIgnoreCase)).ToList();
+        if (games.Count == 0) return;
+        SessionStart = last.Start;
+        _sessionEnd = last.End;
+        Fill(games);
+        // Played time as the summary had it: the play log's session around its end, else the games' own lengths.
+        var played = PlaySessions.LastOrDefault(p => p.Start <= last.End && p.End >= last.End.AddMinutes(-5)) is { End.Ticks: > 0 } p
+            ? p.Length : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
+        Summary = Baseline.Session(games, [.. all.Where(g => Dashboard.PlayedAt(g) < last.Start)], played);
+        SummaryTake = last.Summary ?? "";
+        SetSummary(last.Summary is not null ? TakeState.Ready : NeedsKey ? TakeState.NoKey : TakeState.None);
+        Restored = true;
+        OnPropertyChanged(nameof(HasReplays));
+        OnPropertyChanged(nameof(ShowSession));
+        OnPropertyChanged(nameof(SessionHeader));
+        OnPropertyChanged(nameof(SummaryTitle));
+        OnPropertyChanged(nameof(SummaryLine));
+        NotifyHero();
     }
 
     /// <summary>

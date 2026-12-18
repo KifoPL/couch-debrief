@@ -1,0 +1,916 @@
+diff --git a/src/CouchDebrief.App/App.axaml.cs b/src/CouchDebrief.App/App.axaml.cs
+index 8f9c257..e3d5be9 100644
+--- a/src/CouchDebrief.App/App.axaml.cs
++++ b/src/CouchDebrief.App/App.axaml.cs
+@@ -17,6 +17,7 @@ public partial class App : Application
+     MainViewModel? _vm;
+     PlayLog? _playLog;
+     SettingsWindow? _settingsWindow;
++    bool _proto;
+     SettingsViewModel? _settingsVm;
+     // The scan of older replays: the folder it reads, cancelled by a folder swap or a new player pick.
+     (GameDefinition Game, CancellationToken FolderToken)? _watched;
+@@ -29,7 +30,22 @@ public partial class App : Application
+ 
+     public override void OnFrameworkInitializationCompleted()
+     {
+-        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
++        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime protoDesktop && Prototype.HistoryRestartsHarness.Enabled)
++        {
++            // PROTOTYPE (history-restarts): scratch files in %TEMP%, fixture games and a fake coach; no watcher, real replays, settings or AI.
++            _proto = true;
++            var window = new MainWindow();
++            Prototype.HistoryRestartsHarness? harness = null;
++            harness = new(ShowSettings, next => { _vm = next; window.DataContext = next; });
++            _vm = harness.Launch(Environment.GetEnvironmentVariable("PROTO_VARIANT") is "A" or "a" ? "A" : "B");
++            window.DataContext = _vm;
++            window.ProtoKey = k => _vm is { } vm && harness.Key(vm, k);
++            protoDesktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
++            protoDesktop.MainWindow = window;
++            window.Closing += (_, e) => { if (!e.IsProgrammatic) protoDesktop.Shutdown(); };
++            window.Show();
++        }
++        else if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+         {
+             var settings = Settings.Load();
+             StartupRegistration.Apply(settings.StartWithWindows);
+@@ -42,11 +58,13 @@ public partial class App : Application
+                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
+                     RocketLeague.Baseline.Compare(game, _vm.History.Games())),
+                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
+-                // shortcut: in memory, so takes and summaries are lost on restart; issue #4 swaps in a file-backed store here
+-                Debriefs = new RocketLeague.InMemoryDebriefStore(),
++                Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
++                GameStartedAt = () => System.Diagnostics.Process.GetProcessesByName("RocketLeague")
++                    .Select(p => { try { return (DateTime?)p.StartTime; } catch (Exception) { return null; } }).Min(),
+             };
+             _vm.PlaySessions = _playLog.Sessions;
+             _vm.Refresh();
++            _vm.Restore(); // the last session, its takes and summary, until Rocket League starts again
+             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown; // closing the window only hides to tray
+             desktop.Exit += (_, _) => _cts.Cancel();
+ 
+@@ -92,6 +110,7 @@ public partial class App : Application
+             {
+                 if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
+                 _vm.History.SetPlayer(found);
++                _vm.Debriefs.SetPlayer(found);
+                 _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
+                 _vm.Settings.Save();
+                 _ = LoadPlayersAsync(); // an open Settings window shows who was found
+@@ -161,6 +180,7 @@ public partial class App : Application
+             }
+             ct.ThrowIfCancellationRequested(); // a pick meanwhile cancelled this scan: leave the history to the new one
+             history.SetPlayer(id);
++            _vm.Debriefs.SetPlayer(id);
+ 
+             var added = 0;
+             foreach (var f in files.Where(f => !history.Knows(f.Name)))
+@@ -207,13 +227,17 @@ public partial class App : Application
+         _settingsWindow = new SettingsWindow { DataContext = vm };
+         vm.Saved += saved =>
+         {
+-            saved.Save();
+-            StartupRegistration.Apply(saved.StartWithWindows);
++            if (!_proto)
++            {
++                saved.Save();
++                StartupRegistration.Apply(saved.StartWithWindows);
++            }
+             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
+             if (newPlayer)
+             {
+                 _scan?.Cancel(); // the old player's scan stops before the history is cleared
+                 _vm.History.SetPlayer(saved.PlayerId!);
++                _vm.Debriefs.SetPlayer(saved.PlayerId!); // takes and summaries were the old player's
+             }
+             _vm.Settings = saved; // a new folder swaps the watcher, which scans it
+             if (newPlayer)
+diff --git a/src/CouchDebrief.App/Prototype/HistoryRestartsHarness.cs b/src/CouchDebrief.App/Prototype/HistoryRestartsHarness.cs
+new file mode 100644
+index 0000000..f285691
+--- /dev/null
++++ b/src/CouchDebrief.App/Prototype/HistoryRestartsHarness.cs
+@@ -0,0 +1,113 @@
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.Core;
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.App.Prototype;
++
++/// <summary>
++/// PROTOTYPE (history-restarts): fixture games on scratch files in %TEMP%, a fake coach, no watcher, no real replays,
++/// settings or AI. Keys: ←/→ variant, R restart the app (rebuild from disk), N next morning + restart, G game start/close,
++/// S save a replay, D save the last game again (duplicate). PROTO_FAIL=1 makes the summary fail.
++/// </summary>
++public sealed class HistoryRestartsHarness
++{
++    public static bool Enabled => Environment.GetEnvironmentVariable("PROTO_HISTORY") == "1";
++
++    static readonly DateTime Start = new(2026, 12, 17, 19, 49, 0);
++    readonly string _dir = Path.Combine(Path.GetTempPath(), "cd-history-restarts-proto");
++    readonly Action _settings;
++    readonly Action<MainViewModel> _swap;
++    DateTime _now = Start;
++    DateTime _gameStart = Start;
++    int _saved;
++    RocketLeagueMetrics? _last;
++    readonly Dictionary<string, RocketLeagueMetrics> _pending = [];
++
++    public HistoryRestartsHarness(Action settings, Action<MainViewModel> swap)
++    {
++        _settings = settings; _swap = swap;
++        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
++        Directory.CreateDirectory(_dir);
++        var h = GameHistory.Load("me", Path.Combine(_dir, "history.json"));
++        for (var i = 0; i < 18; i++)
++        {
++            var win = i % 5 is 0 or 2 or 3;
++            var at = Start.AddDays(-1 - (i / 3) * 2).AddHours(-1 - (i % 3) * 0.15);
++            h.Add(Game(at, win, win ? 3 + i % 2 : 5 + i % 3, win ? 1 : 2), at.ToUniversalTime());
++        }
++        h.Save();
++    }
++
++    static RocketLeagueMetrics Game(DateTime at, bool win, double dc, double missed, string tag = "") => new()
++    {
++        File = $"{at:yyyyMMddHHmmss}{(win ? "W" : "L")}{tag}.replay", Date = at.ToString("yyyy-MM-dd HH-mm-ss"), Map = "Stadium_P", Me = "me",
++        Result = win ? "W" : "L", Score = win ? "3-1" : "1-3", LengthSeconds = 300, TeamSize = 2, MyTeam = 0, Conceded = [],
++        Players = new Dictionary<string, IReadOnlyDictionary<string, double>>
++        {
++            ["me"] = new Dictionary<string, double>
++            {
++                ["team"] = 0, ["minutes"] = 5, ["goals"] = win ? 2 : 0.5, ["shots"] = 2, ["saves"] = 1, ["shot_attempts"] = 2 + missed,
++                ["missed_shots"] = missed, ["double_commits"] = dc, ["dc_behind"] = dc / 2, ["pct_zero_boost"] = win ? 9 : 13,
++            },
++            ["mate"] = new Dictionary<string, double> { ["team"] = 0, ["minutes"] = 5 },
++            [$"opp-{at:MMddHHmm}a"] = new Dictionary<string, double> { ["team"] = 1, ["minutes"] = 5 },
++            [$"opp-{at:MMddHHmm}b"] = new Dictionary<string, double> { ["team"] = 1, ["minutes"] = 5 },
++        },
++    };
++
++    public MainViewModel Launch(string variant = "A", bool running = false)
++    {
++        var vm = new MainViewModel(new Settings { AiModel = "proto", AiKeyProtected = "proto" })
++        {
++            ProtoMode = true, OpenSettings = _settings, Variant = variant, Clock = () => _now,
++            History = GameHistory.Load("me", Path.Combine(_dir, "history.json")),
++            Debriefs = FileDebriefStore.Load("me", Path.Combine(_dir, "debriefs.json")),
++            GameStartedAt = () => _gameStart,
++            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>(_pending[p]),
++            AskCoach = async (g, ct) =>
++            {
++                await Task.Delay(900, ct);
++                return g.Result == "W" ? "A win, with fewer double commits than your usual win. Keep calling it early." : "Down a goal, the second man waits. Two of these were you going together.";
++            },
++            AskSession = async (s, ct) =>
++            {
++                await Task.Delay(1500, ct);
++                if (Environment.GetEnvironmentVariable("PROTO_FAIL") == "1") throw new HttpRequestException("proto");
++                return $"{s.Wins} {(s.Wins == 1 ? "win" : "wins")}, {s.Losses} {(s.Losses == 1 ? "loss" : "losses")}. Your losses still had more double commits than your wins. Call it early.";
++            },
++        };
++        vm.PlaySessions = [new(_gameStart, _now)];
++        vm.Refresh();
++        vm.Restore();
++        vm.GameRunning = running;
++        return vm;
++    }
++
++    public bool Key(MainViewModel vm, Avalonia.Input.Key key)
++    {
++        switch (key)
++        {
++            case Avalonia.Input.Key.Left or Avalonia.Input.Key.Right: vm.NextVariantCommand.Execute(null); return true;
++            case Avalonia.Input.Key.R: _swap(Launch(vm.Variant, vm.GameRunning)); return true;
++            case Avalonia.Input.Key.N: _now = _now.Date.AddDays(1).AddHours(9); _swap(Launch(vm.Variant, false)); return true;
++            case Avalonia.Input.Key.G:
++                if (!vm.GameRunning) _gameStart = _now;
++                vm.PlaySessions = [new(_gameStart, _now)];
++                vm.GameRunning = !vm.GameRunning;
++                return true;
++            case Avalonia.Input.Key.S:
++                _now = _now.AddMinutes(8);
++                _last = Game(_now, _saved % 3 == 1, 4 + _saved % 3, 1 + _saved % 4, $"s{_saved++}");
++                _pending[_last.File] = _last;
++                _ = vm.OnReplaySaved(_last.File);
++                return true;
++            case Avalonia.Input.Key.D when _last is not null:
++                _now = _now.AddMinutes(1);
++                var copy = _last with { File = $"copy{_saved++}.replay", LengthSeconds = 303 };
++                _pending[copy.File] = copy;
++                _ = vm.OnReplaySaved(copy.File);
++                return true;
++        }
++        return false;
++    }
++}
+diff --git a/src/CouchDebrief.App/ViewModels/MainViewModel.cs b/src/CouchDebrief.App/ViewModels/MainViewModel.cs
+index 23edbaa..dedc743 100644
+--- a/src/CouchDebrief.App/ViewModels/MainViewModel.cs
++++ b/src/CouchDebrief.App/ViewModels/MainViewModel.cs
+@@ -13,6 +13,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
+     [ObservableProperty] public partial string Title { get; set; } = title;
+     [ObservableProperty] public partial string Details { get; set; } = "Reading the replay…";
+     [ObservableProperty] public partial bool IsWin { get; set; }
++    /// <summary>The same match saved again under another name: shown once, quiet, never counted or sent to the coach.</summary>
++    [ObservableProperty] public partial bool Duplicate { get; set; }
+ 
+     /// <summary>When the replay was saved; the take holds John's bubble for a while after this.</summary>
+     public DateTime Saved { get; init; }
+@@ -108,7 +110,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     }
+ 
+     [ObservableProperty]
+-    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary))]
++    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary), nameof(SessionHeader))]
+     public partial bool GameRunning { get; set; }
+ 
+     public ObservableCollection<ReplayEntry> Replays { get; } = [];
+@@ -119,13 +121,29 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     public bool ShowSession => HasReplays || HasGames;
+     public bool NeedsKey => string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
+ 
+-    public string Status => (GameRunning, Replays.Count) switch
++    public string Status => (GameRunning, Replays.Count(r => !r.Duplicate)) switch
+     {
+         (false, _) => $"{Settings.CoachFirst} is on the couch until Rocket League starts.",
+         (true, 0) => $"{Settings.CoachFirst} is watching. Save a replay and he'll have notes.",
+         (true, var n) => $"{n} {(n == 1 ? "replay" : "replays")} this session. {Settings.CoachFirst} is taking notes.",
+     };
+ 
++    // ---- PROTOTYPE (history-restarts): A brings the whole session back, B puts John back on his usual line ----
++
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(IsB))]
++    public partial string Variant { get; set; } = Environment.GetEnvironmentVariable("PROTO_VARIANT") is "B" or "b" ? "B" : "A";
++    public bool IsB => Variant == "B";
++    partial void OnVariantChanged(string value) { OnPropertyChanged(nameof(StripTake)); OnPropertyChanged(nameof(HasStripTake)); NotifyHero(); }
++    public bool ProtoMode { get; init; }
++    [RelayCommand] void NextVariant() => Variant = Variant == "A" ? "B" : "A";
++
++    /// <summary>The session on screen came back from disk at launch, not from this run.</summary>
++    [ObservableProperty]
++    [NotifyPropertyChangedFor(nameof(StripTake), nameof(HasStripTake))]
++    public partial bool Restored { get; private set; }
++    partial void OnRestoredChanged(bool value) => NotifyHero();
++
+     // ---- Dashboard ----
+ 
+     [ObservableProperty]
+@@ -293,16 +311,16 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     void NotifyHero()
+     {
+         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(CanBlink), nameof(HeroLine), nameof(HeroArt), nameof(HeroNote), nameof(HeroPending),
+-                     nameof(HeroAction), nameof(HeroHasAction)])
++                     nameof(HeroAction), nameof(HeroHasAction), nameof(StripTake), nameof(HasStripTake)])
+             OnPropertyChanged(n);
+     }
+ 
+     /// <summary>John says his take on the newest game, for 45 minutes after it was saved.</summary>
+     public bool HeroTakes => !HeroSession && Latest is { HasTake: true } l && Clock() - l.Saved < TakeHold;
+     /// <summary>After the game closes, John's bubble belongs to the session summary until it starts again.</summary>
+-    public bool HeroSession => HasSummary;
++    public bool HeroSession => HasSummary && !(IsB && Restored);
+     /// <summary>The newest game's verdict chip shows under John's note until the summary takes over.</summary>
+-    public bool HeroVerdict => !HeroSession && Latest is { HasVs: true };
++    public bool HeroVerdict => !HeroSession && !Restored && Latest is { HasVs: true };
+     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
+     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
+     public bool HeroSpeaks => HeroSums || HeroTakes;
+@@ -311,7 +329,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     public string HeroArt => HeroSums ? $"/Assets/john/couch-{SessionMood}.svg"
+         : HeroTakes ? $"/Assets/john/couch-{(Latest!.IsWin ? "proud" : "unimpressed")}.svg" : MoodArt;
+     public string HeroNote => HeroSession
+-        ? SummaryState is TakeState.Ready or TakeState.None ? $"Tonight: {SummaryRecord}." : SummaryNote
++        ? SummaryState is TakeState.Ready or TakeState.None ? $"{When}: {SummaryRecord}." : SummaryNote
+         : Latest is { } l
+         ? l.TakeState switch
+         {
+@@ -415,6 +433,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     public Task OnPlayerChanged(CancellationToken ct = default)
+     {
+         _generation++;
++        Restored = false; // a restored session was the old player's
+         var tonight = Replays.Reverse().Where(r => r.Path is not null).ToList(); // oldest first
+         foreach (var r in Replays) r.Asks++;
+         _summaryAsks++;
+@@ -443,6 +462,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     Task Add(string path, DateTime now, CancellationToken ct, bool askTake = true)
+     {
+         var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path };
++        Restored = false;
+         Replays.Insert(0, entry);
+         Latest = entry;
+         OnPropertyChanged(nameof(HasReplays));
+@@ -470,6 +490,21 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+             entry.Game = game;
+             await Task.Run(History.Save, ct);
+             if (generation != _generation) return;
++            if (History.EarlierCopy(game) is { } first)
++            {
++                // Saved twice (e.g. again from match history): the first copy counts, like rl_analyze.py.
++                entry.Game = null;
++                entry.IsWin = false;
++                entry.Duplicate = true;
++                entry.Title = "Saved twice";
++                var at = Dashboard.PlayedAt(first);
++                var when = at is not { } t ? "" : t.Date == Clock().Date ? $"{t:HH:mm} " : $"{t:ddd HH:mm} ";
++                entry.Details = $"Same match as your {when}{(first.Result == "W" ? "win" : "loss")}. Counted once.";
++                if (Latest == entry) Latest = Replays.FirstOrDefault(r => r != entry && r.Game is not null);
++                OnPropertyChanged(nameof(Status));
++                NotifyHero();
++                return;
++            }
+             entry.Vs = Baseline.Compare(game, History.Games());
+             Refresh();
+             analysed = true;
+@@ -521,7 +556,26 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     bool _summaryWaits;
+ 
+     public bool HasSummary => Summary is not null && !GameRunning;
+-    public string SummaryTitle => Summary is { Games: 1 } ? "Tonight's game" : "Tonight";
++    public string SummaryTitle => Summary is { Games: 1 } ? $"{When}'s game" : When;
++
++    /// <summary>The session in time words: Tonight (it started today), Last night (yesterday), else the weekday.</summary>
++    public string When
++    {
++        get
++        {
++            var start = SessionStart ?? Clock();
++            var days = (Clock().Date - start.Date).Days;
++            return days <= 0 ? "Tonight" : days == 1 ? "Last night" : start.ToString("dddd", CultureInfo.InvariantCulture);
++        }
++    }
++    string WhenOf => When is "Tonight" or "Last night" ? When.ToLowerInvariant() : When;
++
++    /// <summary>"This session" while it is today's; a restored older one says when it was.</summary>
++    public string SessionHeader => GameRunning || When == "Tonight" ? "This session" : $"{When}'s session";
++
++    /// <summary>B: after a restart John's summary sits in the strip as a quote, his bubble goes back to his usual line.</summary>
++    public string StripTake => IsB && Restored && SummaryState == TakeState.Ready ? $"“{SummaryTake}”" : "";
++    public bool HasStripTake => StripTake.Length > 0;
+     public string SummaryRecord => Summary is { } s ? $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}" : "";
+     public IReadOnlyList<ResultDot> SummaryDots => [.. SessionGames().Select(g => new ResultDot(g.Result == "W"))];
+     /// <summary>John's face for the summary: proud with more wins, unimpressed with more losses, smug when even.</summary>
+@@ -536,10 +590,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+             var groups = new[] { s.InWins, s.InLosses }.OfType<GameVsUsual>().ToList();
+             var pick = groups.Where(g => g.Standout is not null).MaxBy(g => Math.Abs(g.Standout!.Gap!.Value));
+             if (pick?.Standout is { } st)
+-                return $"{st.Label} in tonight's {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
++                return $"{st.Label} in {WhenOf}'s {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
+             return groups.Any(g => g.FirstOfKind)
+-                ? "Not enough history to compare yet. Tonight sets the bar."
+-                : "Tonight looked like your usual games. Nothing stands out.";
++                ? $"Not enough history to compare yet. {When} sets the bar."
++                : $"{When} looked like your usual games. Nothing stands out.";
+         }
+     }
+ 
+@@ -548,9 +602,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+     /// <summary>This session's analysed games, oldest first.</summary>
+     IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+ 
++    /// <summary>When the running game process started (App reads it from the process); null when unknown.</summary>
++    public Func<DateTime?> GameStartedAt { get; init; } = () => null;
++
+     void StartSession()
+     {
+-        SessionStart = Clock();
++        Restored = false;
++        SessionStart = GameStartedAt() ?? Clock();
+         _summaryAsks++;
+         Summary = null;
+         SummaryTake = "";
+@@ -558,8 +616,57 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
+         _summaryWaits = false;
+         Replays.Clear();
+         Latest = null;
++        // The app (re)started while Rocket League was already running: pick up the games saved since it started.
++        if (SessionStart < Clock().AddMinutes(-1)) Fill(History.Games().Where(g => Dashboard.PlayedAt(g) >= SessionStart));
+         OnPropertyChanged(nameof(HasReplays));
+         OnPropertyChanged(nameof(ShowSession));
++        OnPropertyChanged(nameof(SessionHeader));
++    }
++
++    /// <summary>Puts already-analysed games back on the session list, newest first, with their takes and verdicts.</summary>
++    void Fill(IEnumerable<RocketLeagueMetrics> games)
++    {
++        var all = History.Games();
++        foreach (var g in games.OrderBy(g => Dashboard.PlayedAt(g)))
++        {
++            var at = Dashboard.PlayedAt(g) ?? Clock();
++            var e = new ReplayEntry(at.ToString("HH:mm"), GameNotes.Headline(g))
++            {
++                Saved = at, Game = g, Details = GameNotes.Details(g), IsWin = g.Result == "W",
++                Vs = Baseline.Compare(g, [.. all.Where(h => Dashboard.PlayedAt(h) <= at)]),
++            };
++            if (Debriefs.Game(g.File)?.Take is { } take) { e.Take = take; e.TakeState = TakeState.Ready; }
++            Replays.Insert(0, e);
++        }
++        Latest = Replays.FirstOrDefault();
++    }
++
++    /// <summary>
++    /// At launch with the game closed: brings back the last session as it was left, its games, their takes and the summary,
++    /// until Rocket League starts again. Games missing from the history (another player, a cleared cache) are left out.
++    /// </summary>
++    public void Restore()
++    {
++        if (GameRunning || Debriefs.Sessions().LastOrDefault() is not { } last) return;
++        var all = History.Games();
++        var games = all.Where(g => last.Files.Contains(g.File, StringComparer.OrdinalIgnoreCase)).ToList();
++        if (games.Count == 0) return;
++        SessionStart = last.Start;
++        _sessionEnd = last.End;
++        Fill(games);
++        // Played time as the summary had it: the play log's session around its end, else the games' own lengths.
++        var played = PlaySessions.LastOrDefault(p => p.Start <= last.End && p.End >= last.End.AddMinutes(-5)) is { End.Ticks: > 0 } p
++            ? p.Length : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
++        Summary = Baseline.Session(games, [.. all.Where(g => Dashboard.PlayedAt(g) < last.Start)], played);
++        SummaryTake = last.Summary ?? "";
++        SetSummary(last.Summary is not null ? TakeState.Ready : NeedsKey ? TakeState.NoKey : TakeState.None);
++        Restored = true;
++        OnPropertyChanged(nameof(HasReplays));
++        OnPropertyChanged(nameof(ShowSession));
++        OnPropertyChanged(nameof(SessionHeader));
++        OnPropertyChanged(nameof(SummaryTitle));
++        OnPropertyChanged(nameof(SummaryLine));
++        NotifyHero();
+     }
+ 
+     /// <summary>
+diff --git a/src/CouchDebrief.App/Views/MainWindow.axaml b/src/CouchDebrief.App/Views/MainWindow.axaml
+index d3a1e75..b2e91bd 100644
+--- a/src/CouchDebrief.App/Views/MainWindow.axaml
++++ b/src/CouchDebrief.App/Views/MainWindow.axaml
+@@ -47,6 +47,15 @@
+                 </Animation>
+             </Style.Animations>
+         </Style>
++        <!-- A match saved twice stays on the list as one quiet line: counted once, no take. -->
++        <Style Selector="Border.cushion.dupe">
++            <Setter Property="Background" Value="Transparent" />
++            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
++            <Setter Property="BorderThickness" Value="1" />
++        </Style>
++        <Style Selector="Border.cushion.dupe TextBlock">
++            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
++        </Style>
+         <!-- Verdict chip: an arrow and a word, so it never rests on colour; teal only confirms "better". -->
+         <Style Selector="Border.verdict">
+             <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
+@@ -146,6 +155,8 @@
+                     <StackPanel Grid.Column="1" Spacing="3">
+                         <TextBlock Classes="label" Text="{Binding SummaryTitle}" />
+                         <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryLine}" />
++                        <!-- B: after a restart John's summary waits here, his bubble is back on his usual line. -->
++                        <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding HasStripTake}" Text="{Binding StripTake}" />
+                     </StackPanel>
+                 </Grid>
+             </Border>
+@@ -368,7 +379,7 @@
+             </StackPanel>
+ 
+             <StackPanel Spacing="10" IsVisible="{Binding ShowSession}">
+-                <TextBlock Classes="label" Text="This session" />
++                <TextBlock Classes="label" Text="{Binding SessionHeader}" />
+                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyHint}" IsVisible="{Binding !HasReplays}" />
+ 
+                 <ItemsControl ItemsSource="{Binding Replays}" IsVisible="{Binding HasReplays}">
+@@ -377,7 +388,7 @@
+                     </ItemsControl.ItemsPanel>
+                     <ItemsControl.ItemTemplate>
+                         <DataTemplate x:DataType="vm:ReplayEntry">
+-                            <Border Classes="cushion" Padding="16,12">
++                            <Border Classes="cushion" Padding="16,12" Classes.dupe="{Binding Duplicate}">
+                                 <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                                     <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
+                                     <TextBlock Grid.Column="1" FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Title}"
+diff --git a/src/CouchDebrief.App/Views/MainWindow.axaml.cs b/src/CouchDebrief.App/Views/MainWindow.axaml.cs
+index 00135f9..a5d9753 100644
+--- a/src/CouchDebrief.App/Views/MainWindow.axaml.cs
++++ b/src/CouchDebrief.App/Views/MainWindow.axaml.cs
+@@ -12,11 +12,15 @@ public partial class MainWindow : Window
+ 
+     /// <summary>Off in headless screenshots, so a frame never catches a take mid-fade.</summary>
+     public static bool Motion { get; set; } = true;
++    public Func<Avalonia.Input.Key, bool>? ProtoKey { get; set; }
+ 
+     public MainWindow()
+     {
+         InitializeComponent();
+         if (Motion) Scroll.Classes.Add("motion");
++        // PROTOTYPE (history-restarts): harness keys when running with PROTO_HISTORY=1.
++        AddHandler(KeyDownEvent, (_, e) => { if (ProtoKey?.Invoke(e.Key) == true) e.Handled = true; },
++            Avalonia.Interactivity.RoutingStrategies.Tunnel);
+         _blink.Tick += async (_, _) =>
+         {
+             _blink.Interval = TimeSpan.FromSeconds(3 + _random.NextDouble() * 4);
+diff --git a/src/CouchDebrief.RocketLeague/DebriefStore.cs b/src/CouchDebrief.RocketLeague/DebriefStore.cs
+index 35c837e..ce0cea5 100644
+--- a/src/CouchDebrief.RocketLeague/DebriefStore.cs
++++ b/src/CouchDebrief.RocketLeague/DebriefStore.cs
+@@ -16,6 +16,8 @@ public interface IDebriefStore
+     void Save(SessionDebrief session);
+     GameDebrief? Game(string file);
+     IReadOnlyList<SessionDebrief> Sessions();
++    /// <summary>Sets who is being coached; words kept for someone else are dropped (same rule as <see cref="GameHistory.SetPlayer"/>).</summary>
++    void SetPlayer(string playerId);
+ }
+ 
+ public sealed class InMemoryDebriefStore : IDebriefStore
+@@ -38,4 +40,96 @@ public sealed class InMemoryDebriefStore : IDebriefStore
+     public GameDebrief? Game(string file) { lock (_lock) return _games.GetValueOrDefault(file); }
+ 
+     public IReadOnlyList<SessionDebrief> Sessions() { lock (_lock) return [.. _sessions.OrderBy(s => s.Start)]; }
++
++    string? _player;
++    public void SetPlayer(string playerId)
++    {
++        lock (_lock)
++        {
++            if (_player is { } old && old != playerId) { _games.Clear(); _sessions.Clear(); }
++            _player = playerId;
++        }
++    }
++}
++
++/// <summary>
++/// The coach's words on disk (debriefs.json next to history.json), so the last session, its summary and each game's take
++/// come back after a restart. Same JSON + temp-file write as <see cref="GameHistory"/>; a file for another player starts fresh.
++/// A failed write only costs the words of this run.
++/// </summary>
++public sealed class FileDebriefStore : IDebriefStore
++{
++    sealed class Store
++    {
++        public int Version { get; set; } = 1;
++        public string? PlayerId { get; set; }
++        public Dictionary<string, GameDebrief> Games { get; set; } = new(StringComparer.OrdinalIgnoreCase);
++        public List<SessionDebrief> Sessions { get; set; } = [];
++    }
++
++    readonly string _path;
++    readonly Store _store;
++    readonly Lock _lock = new();
++
++    FileDebriefStore(string path, Store store) { _path = path; _store = store; }
++
++    public static string DefaultPath => Path.Combine(Path.GetDirectoryName(GameHistory.DefaultPath)!, "debriefs.json");
++
++    public static FileDebriefStore Load(string? playerId, string? path = null)
++    {
++        path ??= DefaultPath;
++        try
++        {
++            if (File.Exists(path) && System.Text.Json.JsonSerializer.Deserialize<Store>(File.ReadAllText(path)) is { Version: 1 } s
++                && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
++            {
++                s.Games = new(s.Games, StringComparer.OrdinalIgnoreCase);
++                return new(path, s);
++            }
++        }
++        catch (System.Text.Json.JsonException) { }
++        return new(path, new Store { PlayerId = playerId });
++    }
++
++    public void Save(GameDebrief game) { lock (_lock) _store.Games[game.File] = game; Write(); }
++
++    public void Save(SessionDebrief session)
++    {
++        lock (_lock)
++        {
++            _store.Sessions.RemoveAll(s => s.Start == session.Start);
++            _store.Sessions.Add(session);
++        }
++        Write();
++    }
++
++    public GameDebrief? Game(string file) { lock (_lock) return _store.Games.GetValueOrDefault(file); }
++
++    public IReadOnlyList<SessionDebrief> Sessions() { lock (_lock) return [.. _store.Sessions.OrderBy(s => s.Start)]; }
++
++    public void SetPlayer(string playerId)
++    {
++        bool changed;
++        lock (_lock)
++        {
++            changed = _store.PlayerId != playerId;
++            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Sessions.Clear(); }
++            _store.PlayerId = playerId;
++        }
++        if (changed) Write();
++    }
++
++    void Write()
++    {
++        string text;
++        lock (_lock) text = System.Text.Json.JsonSerializer.Serialize(_store);
++        try
++        {
++            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
++            var tmp = _path + ".tmp";
++            File.WriteAllText(tmp, text);
++            File.Move(tmp, _path, overwrite: true);
++        }
++        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
++    }
+ }
+diff --git a/src/CouchDebrief.RocketLeague/GameHistory.cs b/src/CouchDebrief.RocketLeague/GameHistory.cs
+index 6a73ef8..c244058 100644
+--- a/src/CouchDebrief.RocketLeague/GameHistory.cs
++++ b/src/CouchDebrief.RocketLeague/GameHistory.cs
+@@ -82,6 +82,17 @@ public sealed class GameHistory
+         }
+     }
+ 
++    /// <summary>The copy of this match written before it under another file name, if it was saved twice; that copy is the one that counts.</summary>
++    public RocketLeagueMetrics? EarlierCopy(RocketLeagueMetrics game)
++    {
++        lock (_lock)
++        {
++            var written = _store.Games.FirstOrDefault(e => e.Game.File == game.File)?.Written ?? DateTime.MaxValue;
++            return _store.Games.Where(e => e.Game.File != game.File && e.Written <= written && ReplaySet.SameMatch(e.Game, game))
++                .OrderBy(e => e.Written).Select(e => e.Game).FirstOrDefault();
++        }
++    }
++
+     public void Skip(string file, string? player = null)
+     {
+         lock (_lock)
+diff --git a/src/CouchDebrief.RocketLeague/ReplaySet.cs b/src/CouchDebrief.RocketLeague/ReplaySet.cs
+index eabf892..592e91b 100644
+--- a/src/CouchDebrief.RocketLeague/ReplaySet.cs
++++ b/src/CouchDebrief.RocketLeague/ReplaySet.cs
+@@ -65,8 +65,7 @@ public static class ReplaySet
+         // by a few seconds between the copies, so allow 30 s.
+         var unique = new List<RocketLeagueMetrics>();
+         foreach (var g in games.OrderBy(g => g.Written).Select(g => g.Game))
+-            if (!unique.Any(u => u.Score == g.Score && Math.Abs(u.LengthSeconds - g.LengthSeconds) <= 30
+-                                 && u.Players.Count == g.Players.Count && u.Players.Keys.All(g.Players.ContainsKey)))
++            if (!unique.Any(u => SameMatch(u, g)))
+                 unique.Add(g);
+ 
+         var kept = unique.OrderBy(g => g.Date, StringComparer.Ordinal)
+@@ -77,6 +76,11 @@ public static class ReplaySet
+         return last > 0 && last < kept.Count ? kept.GetRange(kept.Count - last.Value, last.Value) : kept;
+     }
+ 
++    /// <summary>The same match saved twice: same players and score, recorded length within 30 s (rl_analyze.py's rule).</summary>
++    public static bool SameMatch(RocketLeagueMetrics a, RocketLeagueMetrics b) =>
++        a.Score == b.Score && Math.Abs(a.LengthSeconds - b.LengthSeconds) <= 30
++        && a.Players.Count == b.Players.Count && a.Players.Keys.All(b.Players.ContainsKey);
++
+     public static ReplaySummary Summarize(IReadOnlyList<RocketLeagueMetrics> games)
+     {
+         var wins = games.Where(g => g.Result == "W").ToList();
+diff --git a/tests/CouchDebrief.Tests/PrototypeHistoryRestartsStages.cs b/tests/CouchDebrief.Tests/PrototypeHistoryRestartsStages.cs
+new file mode 100644
+index 0000000..e188636
+--- /dev/null
++++ b/tests/CouchDebrief.Tests/PrototypeHistoryRestartsStages.cs
+@@ -0,0 +1,243 @@
++using Avalonia.Headless;
++using Avalonia.Threading;
++using CouchDebrief.App.ViewModels;
++using CouchDebrief.App.Views;
++using CouchDebrief.Core;
++using CouchDebrief.RocketLeague;
++
++namespace CouchDebrief.Tests;
++
++/// <summary>PROTOTYPE (history-restarts, issue #4): every stage of a restart, a mid-session restart and a duplicate save, per variant.</summary>
++public class PrototypeHistoryRestartsStages
++{
++    static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);
++    const string SummaryText = "One win, two losses. Your losses had fewer double commits than usual, but you shot like the net owed you money. Set it up first.";
++
++    static readonly (RocketLeagueMetrics Game, string Take)[] Tonight =
++    [
++        (DashboardFixture.Game(new(2026, 12, 17, 20, 7, 0), win: false, dc: 4, missed: 2),
++            "Four double commits is two fewer than your usual loss. Still a loss. Down a goal, the second man waits."),
++        (DashboardFixture.Game(new(2026, 12, 17, 20, 16, 0), win: true, dc: 6, goals: 2),
++            "You won with six double commits, nearly double your usual win. Lucky. Call it early: mine or yours."),
++        (DashboardFixture.Game(new(2026, 12, 17, 20, 24, 0), win: false, dc: 5, missed: 6),
++            "Six missed shots, your usual loss has two. Take the touch to set it up before you shoot."),
++    ];
++
++    sealed class Run(string dir)
++    {
++        public DateTime Clock = Now;
++        public string History => Path.Combine(dir, "history.json");
++        public string Debriefs => Path.Combine(dir, "debriefs.json");
++        public readonly List<string> Asked = [];
++    }
++
++    static Run NewRun()
++    {
++        var dir = Path.Combine(Path.GetTempPath(), "cd-history-restarts", Guid.NewGuid().ToString("N"));
++        Directory.CreateDirectory(dir);
++        var run = new Run(dir);
++        var h = GameHistory.Load("me", run.History);
++        foreach (var g in DashboardFixture.HistoryWithPast(Now).Games()) h.Add(g, Dashboard.PlayedAt(g)!.Value.ToUniversalTime());
++        h.Save();
++        return run;
++    }
++
++    /// <summary>The app as App.axaml.cs builds it on launch, on the run's files, fixture games and a fake coach.</summary>
++    static MainViewModel Launch(Run run, string variant, bool running, bool key = true, DateTime? gameStartedAt = null,
++        Func<string, RocketLeagueMetrics>? games = null, bool summaryFails = false)
++    {
++        var vm = new MainViewModel(key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings())
++        {
++            History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
++            Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
++            Analyze = (p, _) => Task.FromResult<RocketLeagueMetrics?>((games ?? (x => Tonight[int.Parse(x)].Game))(p)),
++            AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
++            AskSession = (_, _) => summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText),
++            Variant = variant,
++        };
++        vm.Refresh();
++        vm.Restore();
++        vm.GameRunning = running;
++        Dispatcher.UIThread.RunJobs();
++        return vm;
++    }
++
++    static void Save(Run run, MainViewModel vm, string path, DateTime at)
++    {
++        run.Clock = at;
++        var t = vm.OnReplaySaved(path);
++        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
++        run.Clock = Now;
++        vm.Refresh();
++    }
++
++    static void Close(MainViewModel vm)
++    {
++        vm.GameRunning = false;
++        Dispatcher.UIThread.RunJobs();
++    }
++
++    /// <summary>Tonight's three games played and the game closed, with or without a key.</summary>
++    static Run PlayedTonight(bool key = true, bool summaryFails = false)
++    {
++        var run = NewRun();
++        var vm = Launch(run, "B", running: true, key: key, summaryFails: summaryFails);
++        for (var i = 0; i < 3; i++) Save(run, vm, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
++        Close(vm);
++        return run;
++    }
++
++    static readonly (string Size, double Width, bool Full)[] Sizes =
++        [("960x680", 960, false), ("720x680", 720, false), ("960-full", 960, true), ("720-full", 720, true)];
++
++    static void Shoot(MainViewModel vm, string variant, string name)
++    {
++        foreach (var (size, width, full) in Sizes)
++        {
++            var w = ScreenshotTests.OpenWindow(() => new MainWindow { DataContext = vm }, width, 680, full, $"{variant} {name} {size}");
++            var frame = w.CaptureRenderedFrame();
++            Assert.NotNull(frame);
++            if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { } dir)
++            {
++                Directory.CreateDirectory(dir);
++                using var f = File.Create(Path.Combine(dir, $"{name}-{size}.png"));
++                frame!.Save(f, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
++            }
++            w.Close();
++        }
++    }
++
++    static Task Stage(Action body) => ScreenshotTests.Dispatch(() =>
++    {
++        MainWindow.Motion = false;
++        try { body(); }
++        finally { MainWindow.Motion = true; }
++    });
++
++    [Theory]
++    [InlineData("B")]
++    public Task Restart_brings_the_last_session_back(string v) => Stage(() =>
++    {
++        var run = PlayedTonight();
++
++        // 01: the same night, a minute after quitting and starting the app again.
++        run.Clock = Now.AddMinutes(20);
++        var same = Launch(run, v, running: false);
++        Assert.True(same.Restored);
++        Assert.Equal(3, same.Replays.Count);
++        Assert.Equal(TakeState.Ready, same.SummaryState);
++        Assert.Equal(SummaryText, same.SummaryTake);
++        Assert.Equal(Tonight[2].Take, same.Replays[0].Take);
++        Assert.Equal(v == "A", same.HeroSession);
++        Shoot(same, v, "restart-01-same-night");
++
++        // 02: the next morning: time words move to "Last night".
++        run.Clock = Now.Date.AddDays(1).AddHours(9);
++        var morning = Launch(run, v, running: false);
++        Assert.Equal("Last night", morning.When);
++        Assert.Equal("Last night's session", morning.SessionHeader);
++        Shoot(morning, v, "restart-02-next-morning");
++
++        // 03: three days later.
++        run.Clock = Now.Date.AddDays(3).AddHours(18);
++        Shoot(Launch(run, v, running: false), v, "restart-03-days-later");
++
++        // 04: Rocket League starts again: the old session gives way to a fresh one.
++        run.Clock = Now.Date.AddDays(1).AddHours(19);
++        var again = Launch(run, v, running: false);
++        again.GameRunning = true;
++        Dispatcher.UIThread.RunJobs();
++        Assert.False(again.Restored);
++        Assert.Empty(again.Replays);
++        Assert.False(again.HasSummary);
++        Shoot(again, v, "restart-04-game-starts-again");
++    });
++
++    [Theory]
++    [InlineData("B")]
++    public Task Restart_without_a_summary_line(string v) => Stage(() =>
++    {
++        // 05: no key that night: numbers come back, John's line can't.
++        var run = PlayedTonight(key: false);
++        run.Clock = Now.Date.AddDays(1).AddHours(9);
++        var vm = Launch(run, v, running: false, key: false);
++        Assert.Equal(TakeState.NoKey, vm.SummaryState);
++        Shoot(vm, v, "restart-05-no-key");
++
++        // 06: the AI failed that night, a key is set now.
++        var failed = PlayedTonight(summaryFails: true);
++        failed.Clock = Now.Date.AddDays(1).AddHours(9);
++        var vm2 = Launch(failed, v, running: false);
++        Assert.Equal(TakeState.None, vm2.SummaryState);
++        Shoot(vm2, v, "restart-06-summary-had-failed");
++    });
++
++    /// <summary>The app restarts while Rocket League keeps running: the session picks up from when the game started.</summary>
++    [Fact]
++    public Task Restart_mid_session_resumes_it() => Stage(() =>
++    {
++        var run = NewRun();
++        var started = Now.AddMinutes(-41);
++        var first = Launch(run, "B", running: true, gameStartedAt: started);
++        for (var i = 0; i < 2; i++) Save(run, first, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
++        Shoot(first, "B", "resume-01-two-games");
++
++        run.Clock = Now.AddMinutes(-7);
++        var back = Launch(run, "B", running: true, gameStartedAt: started);
++        Assert.Equal(2, back.Replays.Count);
++        Assert.Equal(Tonight[1].Take, back.Replays[0].Take);
++        Shoot(back, "B", "resume-02-after-restart");
++
++        Save(run, back, "2", Dashboard.PlayedAt(Tonight[2].Game)!.Value);
++        Close(back);
++        Assert.Equal(3, back.Summary!.Games);
++        Shoot(back, "B", "resume-03-closed");
++    });
++
++    /// <summary>Picking another player in Settings drops the old player's restored session and clears the debrief store.</summary>
++    [Fact]
++    public Task Player_pick_clears_the_debriefs() => Stage(() =>
++    {
++        var run = PlayedTonight();
++        run.Clock = Now.Date.AddDays(1).AddHours(9);
++        var vm = Launch(run, "B", running: false);
++        Assert.True(vm.Restored);
++        vm.History.SetPlayer("someone-else");
++        vm.Debriefs.SetPlayer("someone-else");
++        var t = vm.OnPlayerChanged();
++        while (!t.IsCompleted) Dispatcher.UIThread.RunJobs();
++        Assert.False(vm.Restored);
++        Assert.Empty(vm.Replays);
++        Assert.False(vm.HasSummary);
++        Assert.Empty(FileDebriefStore.Load("someone-else", run.Debriefs).Sessions());
++        Assert.Empty(FileDebriefStore.Load("me", run.Debriefs).Sessions()); // the file now belongs to the new player
++    });
++
++    /// <summary>The same match saved again under another name: one quiet line, no take, counted once.</summary>
++    [Fact]
++    public Task Duplicate_save_counts_once() => Stage(() =>
++    {
++        var run = NewRun();
++        var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay", LengthSeconds = Tonight[0].Game.LengthSeconds + 3 };
++        var vm = Launch(run, "B", running: true, games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
++        Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
++        Save(run, vm, "1", Dashboard.PlayedAt(Tonight[1].Game)!.Value);
++        Save(run, vm, "copy", Now.AddMinutes(-2));
++        Assert.True(vm.Replays[0].Duplicate);
++        Assert.Equal(2, run.Asked.Count);
++        Assert.Equal(vm.Replays[1], vm.Latest);
++        Shoot(vm, "B", "duplicate-01-saved-twice");
++
++        Close(vm);
++        Assert.Equal((1, 1), (vm.Summary!.Wins, vm.Summary.Losses));
++        Shoot(vm, "B", "duplicate-02-closed");
++    });
++}
++
++public partial class ScreenshotTests
++{
++    internal static Avalonia.Controls.Window OpenWindow(Func<Avalonia.Controls.Window> make, double width, double height, bool full, string what) =>
++        Open(make, width, height, full, what);
++
++    internal static Task Dispatch(Action body) => Session.Dispatch(body, CancellationToken.None);
++}
