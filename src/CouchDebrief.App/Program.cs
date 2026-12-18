@@ -15,6 +15,10 @@ sealed class Program
         var velopack = Velopack.VelopackApp.Build();
         if (OperatingSystem.IsWindows()) velopack.OnBeforeUninstallFastCallback(_ => StartupRegistration.Apply(false)); // uninstall drops the Run key
         velopack.Run();
+#if !DEBUG
+        // A run from source may sit next to the installed copy; GameHistory keeps an older one from saving over newer numbers.
+        if (!SingleInstance.Claim()) return;
+#endif
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 

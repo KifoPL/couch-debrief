@@ -33,7 +33,12 @@ public class PythonParityTests
 
     // Whiff detection was tuned after the port (it trusted the touch counter, which older replays lack and newer ones
     // send late), so rl_analyze.py no longer gives the same whiff numbers. Every other metric must still match.
-    static readonly HashSet<string> Tuned = ["whiffs", "whiff_def", "whiff_off"];
+    // Double commits were tightened the same way: rl_analyze.py counted any moment both cars were near the ball.
+    static readonly HashSet<string> Tuned =
+    [
+        "whiffs", "whiff_def", "whiff_off", "double_commits", "dc_strict", "dcs_def", "dcs_behind", "dc_def", "dc_mid", "dc_off",
+        "dc_ahead", "dc_tied", "dc_behind", "dc_kickoff",
+    ];
 
     static IEnumerable<string> Paths(string dir) => Replays.Select(r => Path.Combine(dir, r + ".replay"));
     static string Dir => Environment.GetEnvironmentVariable("RL_REPLAY_DIR")!;

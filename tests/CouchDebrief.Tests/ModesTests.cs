@@ -29,10 +29,11 @@ public class ModesTests
     [Fact]
     public void A_double_commit_with_the_second_teammate_counts()
     {
-        // I and my SECOND teammate both close on a ball in our defensive third; the first teammate is up field.
+        // I and my SECOND teammate both go flat out for a ball in our defensive third and it gets hit; the first teammate is up field.
         var replay = ThreeVsThree()
             .Ball(0, -3000, z: 17).Car(1, 0, -4500).Car(2, 0, 2000).Car(3, 1000, -4500).Car(4, 0, 4000).Car(5, 500, 4000).Car(6, -500, 4000).Frame(0, delta: 0)
-            .Car(1, -300, -3000, vx: 500).Car(3, 300, -3000, vx: -500).Frame(0.1).Frame(0.2).Frame(0.3).Build();
+            .Car(1, -300, -3000, vx: 1200).Car(3, 300, -3000, vx: -1200).Frame(0.1)
+            .Ball(0, -3000, z: 17, vy: 2000).Frame(0.2).Frame(0.3).Build();
 
         var me = Me(ReplayAnalyzer.Analyze(replay, "a", FakeReplay.Me)!);
 

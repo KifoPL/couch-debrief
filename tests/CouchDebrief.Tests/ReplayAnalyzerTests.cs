@@ -5,29 +5,69 @@ namespace CouchDebrief.Tests;
 public class ReplayAnalyzerTests
 {
     [Fact]
-    public void Double_commit_counts_once_per_episode_and_strict_needs_both_closing()
+    public void Double_commit_needs_both_going_for_a_ball_that_gets_played_and_counts_once_per_play()
+    {
+        // Team 0 defends -y, so a ball at y = -3000 is in their defensive third. The ball's velocity jumping is a touch.
+        var replay = new FakeReplay().Player(1, "me", 0).Player(2, "mate", 0)
+            .Ball(0, -3000, z: 17).Car(1, 0, -4500).Car(2, 1000, -4500).Frame(0, delta: 0)
+            // play 1, right after the kickoff: we both drive at it and it gets hit. One double commit, not strict.
+            .Car(1, -300, -3000, vx: 800).Car(2, 300, -3000, vx: -800).Frame(0.1)
+            .Ball(0, -3000, z: 17, vy: 2000).Frame(0.2)
+            // my mate drifts out and back within 1.5 s and it is hit again: still the same play, not counted again
+            .Car(2, 2000, -3000, vx: -800).Frame(0.4)
+            .Car(2, 300, -3000, vx: -800).Frame(0.6)
+            .Ball(0, -3000, z: 17).Frame(0.7)
+            .Car(1, 0, -4500, vx: 0).Car(2, 2000, -4500, vx: 0).Frame(1.0)
+            // play 2: the ball is hit while my mate is next to it but not going for it (rotating past): no double commit
+            .Car(1, -300, -3000, vx: 800).Car(2, 300, -3000).Frame(5.0)
+            .Ball(0, -3000, z: 17, vy: 2000).Frame(5.1)
+            .Car(1, 0, -4500, vx: 0).Car(2, 2000, -4500, vx: 0).Frame(5.2)
+            // play 3: both flat out at it; nothing until the ball is played, then one strict double commit
+            .Car(1, -300, -3000, vx: 1200).Car(2, 300, -3000, vx: -1200).Frame(8.0)
+            .Frame(8.1)
+            .Ball(0, -3000, z: 17).Frame(8.2)
+            .Build();
+
+        var me = ReplayAnalyzer.Analyze(replay, "fake.replay", FakeReplay.Me)!.Players["me"];
+
+        Assert.Equal(2, me["double_commits"]);
+        Assert.Equal(1, me["dc_strict"]);
+        Assert.Equal((2, 0, 0), (me["dc_def"], me["dc_mid"], me["dc_off"]));
+        Assert.Equal(1, me["dcs_def"]);
+        Assert.Equal((0, 2, 0), (me["dc_ahead"], me["dc_tied"], me["dc_behind"]));
+        Assert.Equal(1, me["dc_kickoff"]);
+    }
+
+    [Fact]
+    public void Two_cars_next_to_an_untouched_ball_are_no_double_commit()
+    {
+        var replay = new FakeReplay().Player(1, "me", 0).Player(2, "mate", 0)
+            .Ball(0, -3000, z: 17).Car(1, 0, -4500).Car(2, 1000, -4500).Frame(0, delta: 0)
+            .Car(1, -300, -3000, vx: 800).Car(2, 300, -3000, vx: -800).Frame(4.0)
+            .Frame(4.1).Frame(4.2)
+            .Build();
+
+        var me = ReplayAnalyzer.Analyze(replay, "fake.replay", FakeReplay.Me)!.Players["me"];
+
+        Assert.Equal(0, me["double_commits"]);
+        Assert.Equal(0, me["dc_strict"]);
+    }
+
+    [Fact]
+    public void Per_second_metrics_still_follow_the_cars()
     {
         // Team 0 defends -y, so a ball at y = -3000 is in their defensive third.
         var replay = new FakeReplay().Player(1, "me", 0).Player(2, "mate", 0)
             .Ball(0, -3000, z: 17).Car(1, 0, -4500).Car(2, 1000, -4500).Frame(0, delta: 0)
-            // both within 600 uu, but only I am driving at the ball: loose, not strict
             .Car(1, -300, -3000, vx: 500).Car(2, 300, -3000).Frame(0.1)
-            // now my mate closes too: strict, once, however long it lasts
             .Car(2, 300, -3000, vx: -500).Frame(0.2)
             .Frame(0.3)
-            // mate leaves, then we both go again after the kickoff window
             .Car(2, 2000, -3000, vx: -500).Frame(0.4)
             .Car(2, 300, -3000, vx: -500).Frame(5)
             .Build();
 
         var me = ReplayAnalyzer.Analyze(replay, "fake.replay", FakeReplay.Me)!.Players["me"];
 
-        Assert.Equal(2, me["double_commits"]);
-        Assert.Equal(2, me["dc_strict"]);
-        Assert.Equal((2, 0, 0), (me["dc_def"], me["dc_mid"], me["dc_off"]));
-        Assert.Equal(2, me["dcs_def"]);
-        Assert.Equal((0, 2, 0), (me["dc_ahead"], me["dc_tied"], me["dc_behind"]));
-        Assert.Equal(1, me["dc_kickoff"]);
         Assert.Equal(300, me["avg_dist_ball"]);
         Assert.Equal(940, me["avg_mate_dist"]);   // 600 uu in four frames, 2300 in one
         Assert.Equal(0, me["pct_last_man"]);
