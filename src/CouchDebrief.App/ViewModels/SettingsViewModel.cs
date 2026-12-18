@@ -22,6 +22,7 @@ public partial class SettingsViewModel : ViewModelBase
         AiModel = settings.AiModel;
         HasStoredKey = !string.IsNullOrEmpty(settings.AiKeyProtected);
         Tone = settings.CoachTone;
+        InitProvider(settings);
     }
 
     /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
@@ -82,6 +83,7 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     void Save()
     {
+        if (BlockSave()) return;
         if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http"))
         {
             Error = "The AI endpoint needs to be a full URL, like https://openrouter.ai/api/v1.";

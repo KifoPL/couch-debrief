@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using CouchDebrief.App;
@@ -54,6 +54,34 @@ public class CoachClientTests
         Assert.Equal("system", messages[0].GetProperty("role").GetString());
         Assert.Contains("John Debrief", messages[0].GetProperty("content").GetString());
         Assert.Equal("user", messages[1].GetProperty("role").GetString());
+    }
+
+    [Theory]
+    [InlineData("https://api.openai.com/v1", "gpt-6-luna", "max_completion_tokens", 1024, false, "none")]
+    [InlineData("https://api.anthropic.com/v1", "claude-haiku-5-5", "max_tokens", 1024, false, null)]
+    [InlineData("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite", "max_tokens", 1024, true, null)]
+    [InlineData("https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", "max_tokens", 1024, true, "low")]
+    [InlineData("https://openrouter.ai/api/v1", "some/model", "max_tokens", 120, true, null)] // Custom: the request as before
+    public async Task Each_provider_gets_a_request_it_accepts(string url, string model, string tokenField, int tokens, bool temperature, string? effort)
+    {
+        var endpoint = new Endpoint(_ => Reply("Fine."));
+        using var http = new HttpClient(endpoint);
+        await CoachClient.AskAsync(http, Configured with { AiBaseUrl = url, AiModel = model }, "sk-test", Game, default);
+
+        using var json = JsonDocument.Parse(Assert.Single(endpoint.Seen).Body);
+        var root = json.RootElement;
+        Assert.Equal(tokens, root.GetProperty(tokenField).GetInt32());
+        Assert.Equal(tokenField == "max_tokens", root.TryGetProperty("max_tokens", out _));
+        Assert.Equal(temperature, root.TryGetProperty("temperature", out _));
+        Assert.Equal(effort, root.TryGetProperty("reasoning_effort", out var e) ? e.GetString() : null);
+    }
+
+    [Fact]
+    public async Task Geminis_400_for_a_bad_key_is_a_bad_key_and_other_400s_fail()
+    {
+        const string badKey = """[{"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT","details":[{"reason":"API_KEY_INVALID"}]}}]""";
+        Assert.Equal(TakeState.BadKey, (await Fails(new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent(badKey) })).Kind);
+        Assert.Equal(TakeState.Failed, (await Fails(new HttpResponseMessage(HttpStatusCode.BadRequest) { Content = new StringContent("""{"error":{"message":"bad model"}}""") })).Kind);
     }
 
     [Theory]

@@ -293,6 +293,39 @@ public partial class ScreenshotTests
         }
     }, CancellationToken.None);
 
+    /// <summary>The AI provider pills: one named group, each pick shows its fields and nothing is cut off at either width.</summary>
+    [Theory]
+    [InlineData("fresh")]
+    [InlineData("gemini")]
+    [InlineData("anthropic-wrong-key")]
+    [InlineData("custom")]
+    [InlineData("saved-openai-switched")]
+    public Task Settings_provider_pills_render(string stage) => Session.Dispatch(() =>
+    {
+        foreach (var (size, width) in new[] { ("600", 600.0), ("480", 480.0) })
+        {
+            var vm = new SettingsViewModel(stage == "saved-openai-switched"
+                ? new Settings { ReplayFolderOverride = FakeReplayFolder, AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" }
+                : new Settings { ReplayFolderOverride = FakeReplayFolder });
+            switch (stage)
+            {
+                case "gemini": vm.IsGemini = true; break;
+                case "anthropic-wrong-key": vm.IsAnthropic = true; vm.NewApiKey = "AIza-test-key-not-real-0000000000"; break;
+                case "custom": vm.IsCustom = true; break;
+                case "saved-openai-switched": vm.IsGemini = true; vm.SaveCommand.Execute(null); break;
+            }
+            var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, true, $"provider {stage} {size}");
+            var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
+            Assert.Equal(["OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
+            Assert.Equal("Where your key is from", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)pills[0].GetVisualParent()!));
+            var endpointShown = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>()
+                .Any(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Endpoint" && t.IsEffectivelyVisible);
+            Assert.Equal(stage == "custom", endpointShown);
+            Keep(w, $"settings-provider-{stage}-{size}");
+            w.Close();
+        }
+    }, CancellationToken.None);
+
     [Fact]
     public Task Settings_header_previews_the_picked_tone_before_save() => Session.Dispatch(() =>
     {
