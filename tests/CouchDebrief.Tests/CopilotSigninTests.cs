@@ -305,6 +305,25 @@ public class CopilotSigninTests
     }
 
     [Fact]
+    public void Cancelling_a_retry_after_another_account_had_no_plan_shows_the_saved_account()
+    {
+        var (vm, gh) = Fresh(Saved);
+        vm.SignInCommand.Execute(null);
+        gh.GiveCode(); gh.Approve();
+        gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "other-account"));
+        Assert.Equal(CopilotState.NoPlan, vm.State);
+        var retry = new FakeGitHub();
+        retry.Wire(vm);
+        vm.SignInCommand.Execute(null); // "Try again"
+        retry.GiveCode();
+        vm.CancelSignInCommand.Execute(null);
+        Assert.Equal(CopilotState.SignedIn, vm.State);
+        // Save keeps example-player's token, so it must keep that login with it, not the account GitHub turned down.
+        Assert.Equal(("saved-token", "example-player"), (SaveOf(vm)?.CopilotTokenProtected, SaveOf(vm)?.CopilotLogin));
+        Assert.Equal("example-player", vm.CopilotLogin);
+    }
+
+    [Fact]
     public void Cancelling_a_sign_in_after_sign_out_keeps_the_sign_out()
     {
         var (vm, gh) = Fresh(Saved);

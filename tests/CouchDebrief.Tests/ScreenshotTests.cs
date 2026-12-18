@@ -11,7 +11,11 @@ namespace CouchDebrief.Tests;
 /// <summary>Renders the real windows headlessly. Set SCREENSHOT_DIR to keep the PNGs for a look.</summary>
 public partial class ScreenshotTests
 {
-    internal static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp));
+    /// <summary>One headless app for every UI test. Per-test isolation resets the UI dispatcher before each test, and whichever
+    /// thread asks for it next becomes the UI thread. A window from the test before still finishes its last frame on the thread
+    /// pool and posts back to the UI thread, so now and then that pool thread won the race and the next test failed with
+    /// "a different thread owns it". Kept for the whole run, the dispatcher stays on the session thread.</summary>
+    internal static readonly HeadlessUnitTestSession Session = HeadlessUnitTestSession.StartNew(typeof(TestApp), AvaloniaTestIsolationLevel.PerAssembly);
 
     class TestApp : CouchDebrief.App.App
     {

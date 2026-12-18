@@ -126,7 +126,8 @@ public static class CopilotCoach
     {
         var m = message ?? "";
         if (type is "authentication" or "authorization" or "policy" || code is "no_account" || m.Contains("401") || m.Contains("403")
-            || m.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase) || m.Contains("authenticat", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase) || m.Contains("not authenticated", StringComparison.OrdinalIgnoreCase)
+            || m.Contains("unauthenticated", StringComparison.OrdinalIgnoreCase)
             || m.Contains("Forbidden", StringComparison.OrdinalIgnoreCase))
             return new CoachTakeException(TakeState.BadKey);
         if (type is "quota" or "session_limits" || code is "ai_credit_soft_cap_exhausted" || m.Contains("402"))

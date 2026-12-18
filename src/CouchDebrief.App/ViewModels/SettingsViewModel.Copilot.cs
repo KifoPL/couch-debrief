@@ -42,6 +42,7 @@ public partial class SettingsViewModel
     /// <summary>"Getting a code…" shows only after this, so a fast reply doesn't flicker the button.</summary>
     public TimeSpan PendingLabelDelay { get; init; } = TimeSpan.FromMilliseconds(180);
     CancellationTokenSource? _signIn;
+    string? _turnedDown; // the account GitHub just said has no plan; never the saved one
     bool _signedOut; // Sign out pressed and not undone; a sign-in started since doesn't change that until it succeeds
 
     void InitCopilot(Settings settings)
@@ -110,7 +111,7 @@ public partial class SettingsViewModel
 
     public string? CopilotError => State switch
     {
-        CopilotState.NoPlan => $"{CopilotLogin ?? "This account"} has no Copilot plan on GitHub.",
+        CopilotState.NoPlan => $"{_turnedDown ?? "This account"} has no Copilot plan on GitHub.",
         CopilotState.Expired => "The code expired before it was entered.",
         CopilotState.Denied => "Sign-in was cancelled on GitHub.",
         CopilotState.Offline => "Couldn't reach GitHub. Check your connection.",
@@ -155,7 +156,7 @@ public partial class SettingsViewModel
         // A sign-in cancelled or restarted meanwhile ends quietly: its late answer must not change (or crash) anything.
         catch (Exception e) when (_signIn == cts)
         {
-            if (e is CopilotSignInException { Login: { } login }) CopilotLogin = login;
+            _turnedDown = (e as CopilotSignInException)?.Login;
             State = e switch
             {
                 CopilotSignInException s => s.State,
