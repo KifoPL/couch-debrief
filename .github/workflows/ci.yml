@@ -25,6 +25,14 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet tool restore
 
+      # Microsoft.Copilot.SDK downloads the Copilot runtime (~118 MB) into obj on a clean build. The SDK version in the
+      # csproj pins the runtime version, so the csproj's hash keys the cache.
+      - name: Cache the Copilot runtime download
+        uses: actions/cache@v6
+        with:
+          path: src/CouchDebrief.App/obj/Release/net10.0/win-x64/copilot-cli
+          key: copilot-cli-win-x64-${{ hashFiles('src/CouchDebrief.App/CouchDebrief.App.csproj') }}
+
       - name: Build and test
         if: github.event_name == 'pull_request'
         run: dotnet cake --target=Test --commit=${{ github.sha }}

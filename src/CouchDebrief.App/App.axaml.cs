@@ -14,6 +14,8 @@ public partial class App : Application
 {
     readonly CancellationTokenSource _cts = new();
     readonly System.Net.Http.HttpClient _http = new();
+    readonly GitHubDeviceFlow _github;
+    readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
     MainViewModel? _vm;
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
@@ -24,6 +26,8 @@ public partial class App : Application
     Task _backfill = Task.CompletedTask;
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
+
+    public App() => _github = new GitHubDeviceFlow(_http);
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -41,8 +45,9 @@ public partial class App : Application
             {
                 OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
-                    RocketLeague.Baseline.Compare(game, _vm.History.Games())),
-                AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct),
+                    RocketLeague.Baseline.Compare(game, _vm.History.Games()), AskCopilot),
+                AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
+                    AskCopilot),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
                 GameStartedAt = RocketLeagueStartedAt,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
@@ -82,6 +87,33 @@ public partial class App : Application
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Asks the player's Copilot plan with the saved token. A token running low is refreshed first and the new pair saved
+    /// (encrypted, like the key); a token GitHub won't refresh reads as signed out.
+    /// </summary>
+    async Task<string> AskCopilot(string system, string user, CancellationToken ct)
+    {
+        CopilotToken token;
+        await _refreshing.WaitAsync(ct);
+        try
+        {
+            token = CopilotToken.FromJson(ApiKeyProtector.Unprotect(_vm!.Settings.CopilotTokenProtected)) ?? throw new CoachTakeException(TakeState.BadKey);
+            if (token.NeedsRefresh(DateTimeOffset.UtcNow))
+            {
+                try { token = await _github.RefreshAsync(token.Refresh!, ct); }
+                catch (CopilotSignInException) { throw new CoachTakeException(TakeState.BadKey); }
+                var saved = ApiKeyProtector.Protect(token.ToJson());
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _vm.Settings = _vm.Settings with { CopilotTokenProtected = saved };
+                    _vm.Settings.Save();
+                });
+            }
+        }
+        finally { _refreshing.Release(); }
+        return await CopilotCoach.AskAsync(token, system, user, ct);
     }
 
     async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
@@ -230,7 +262,12 @@ public partial class App : Application
             _vm.Settings.Save();
         }
         // Save builds on the app's settings of that moment: detection may have found the player since this opened.
-        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings);
+        var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
+        {
+            RequestCode = _github.RequestCodeAsync,
+            AwaitApproval = _github.AwaitApprovalAsync,
+            CheckPlan = CopilotCoach.CheckPlanAsync,
+        };
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
         vm.Saved += saved =>

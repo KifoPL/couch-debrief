@@ -1,0 +1,108 @@
+using CouchDebrief.App.ViewModels;
+using Microsoft.Copilot;
+using Microsoft.Copilot.Rpc;
+using CouchDebrief.RocketLeague;
+
+namespace CouchDebrief.App;
+
+/// <summary>
+/// The coach through the player's own GitHub Copilot plan, with the official Copilot SDK and the runtime bundled next to the app.
+/// The SDK runs as a plain chat: <see cref="CopilotClientMode.Empty"/>, no tools, every permission request denied, model "auto"
+/// (Copilot Free only allows auto). Usage counts against the signed-in player's allowance.
+/// </summary>
+public static class CopilotCoach
+{
+    /// <summary>Where the runtime keeps its data; never the player's own ~/.copilot.</summary>
+    static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CouchDebrief", "copilot");
+
+    /// <summary>
+    /// Asks Copilot with the system and user prompt and returns the reply. <paramref name="token"/> gives the token to use,
+    /// already refreshed when it was running low (each take is one short session, well inside the token's life). Throws
+    /// <see cref="CoachTakeException"/>: a sign-in GitHub turned down is BadKey, a used-up allowance UsedUp, a rate limit RateLimited.
+    /// </summary>
+    public static async Task<string> AskAsync(CopilotToken token, string system, string user, CancellationToken ct)
+    {
+        await using var client = await StartAsync(token.Access, ct);
+        await using var session = await OpenAsync(client, system, ct);
+        return CoachPrompt.Clean(await SendAsync(session, user, ct) ?? "") is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed);
+    }
+
+    /// <summary>Signs the token in and makes one tiny call, so a missing plan shows in Settings rather than on the first game.
+    /// Throws <see cref="CopilotSignInException"/> (NoPlan) when the account can't use Copilot.</summary>
+    public static async Task<CopilotAccount> CheckPlanAsync(CopilotToken token, CancellationToken ct)
+    {
+        await using var client = await StartAsync(token.Access, ct);
+        var auth = await client.GetAuthStatusAsync(ct);
+        if (!auth.IsAuthenticated || auth.Login is not { Length: > 0 } login) throw new CopilotSignInException(CopilotState.Failed);
+        try
+        {
+            await using var session = await OpenAsync(client, "Reply with the single word OK.", ct);
+            await SendAsync(session, "OK?", ct);
+        }
+        // No plan, or an organization policy that blocks Copilot: both read as "no plan". A spent allowance still is a plan.
+        catch (CoachTakeException e) when (e.Kind == TakeState.BadKey) { throw new CopilotSignInException(CopilotState.NoPlan, login); }
+        catch (CoachTakeException e) when (e.Kind == TakeState.UsedUp) { }
+        return new CopilotAccount(login);
+    }
+
+    static async Task<CopilotClient> StartAsync(string accessToken, CancellationToken ct)
+    {
+        var client = new CopilotClient(new CopilotClientOptions
+        {
+            Mode = CopilotClientMode.Empty,
+            Runtime = RuntimeConnection.ForInProcess(Home),
+            GitHub = new ClientGitHubOptions { Token = accessToken, UseLoggedInUser = false }, // false also ignores GH_TOKEN and friends
+        });
+        try { await client.StartAsync(ct); }
+        catch { await client.DisposeAsync(); throw; }
+        return client;
+    }
+
+    static Task<CopilotSession> OpenAsync(CopilotClient client, string system, CancellationToken ct) =>
+        client.CreateSessionAsync(new CreateSessionOptions
+        {
+            Model = "auto",
+            SystemMessage = new SystemMessageConfig { Mode = SystemMessageMode.Replace, Content = system },
+            Tools = new SessionToolOptions { AvailableTools = [] },
+            Permissions = new SessionPermissionOptions { OnRequest = DenyAll },
+        }, ct);
+
+    // No tools are offered, so nothing should ask; anything that does is turned down. The SDK marks this API as evaluation-only.
+#pragma warning disable MCPSDK001
+    static Task<PermissionDecision> DenyAll(PermissionRequest request, PermissionInvocation invocation) =>
+        Task.FromResult(PermissionDecision.Reject("Couch Debrief allows no tools."));
+#pragma warning restore MCPSDK001
+
+    static async Task<string?> SendAsync(CopilotSession session, string prompt, CancellationToken ct)
+    {
+        SessionErrorData? error = null;
+        using var _ = session.On<SessionErrorEvent>(e => error = e.Data);
+        try
+        {
+            var reply = await session.SendAndWaitAsync(new MessageOptions { Prompt = prompt }, TimeSpan.FromSeconds(60), ct);
+            if (error is not null) throw Classify(error.ErrorType, error.ErrorCode, error.RetryAfterSeconds, error.Message);
+            return reply?.Data.Content;
+        }
+        catch (Exception e) when (e is not (OperationCanceledException or CoachTakeException))
+        {
+            throw error is not null ? Classify(error.ErrorType, error.ErrorCode, error.RetryAfterSeconds, error.Message) : Classify(null, null, null, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// What a Copilot error means for the coach. Not signed in, a token GitHub turned down (401) or no access (403) is BadKey,
+    /// "GitHub signed you out"; a spent allowance (quota, HTTP 402, the AI-credit cap) is UsedUp; a rate limit is RateLimited.
+    /// </summary>
+    public static CoachTakeException Classify(string? type, string? code, double? retryAfterSeconds, string? message)
+    {
+        var m = message ?? "";
+        if (type is "authentication" or "authorization" or "policy" || code is "no_account" || m.Contains("401") || m.Contains("403")
+            || m.Contains("Unauthorized", StringComparison.OrdinalIgnoreCase))
+            return new CoachTakeException(TakeState.BadKey);
+        if (type is "quota" or "session_limits" || code is "ai_credit_soft_cap_exhausted" || m.Contains("402"))
+            return new CoachTakeException(TakeState.UsedUp);
+        if (type is "rate_limit")
+            return new CoachTakeException(TakeState.RateLimited, retryAfterSeconds is > 0 and var s ? TimeSpan.FromSeconds(s) : null);
+        return new CoachTakeException(TakeState.Failed);
+    }
+}

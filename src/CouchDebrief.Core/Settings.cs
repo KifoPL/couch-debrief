@@ -25,6 +25,12 @@ public sealed record Settings
     public string AiModel { get; init; } = "";
     /// <summary>API key encrypted for the current Windows user (DPAPI), base64. Never stored in plain text.</summary>
     public string? AiKeyProtected { get; init; }
+    /// <summary>The coach talks through the player's GitHub Copilot plan instead of the endpoint above, which stays saved for switching back.</summary>
+    public bool UseCopilot { get; init; }
+    /// <summary>The GitHub user token from the device flow (with its refresh token and expiry, as JSON), encrypted exactly like <see cref="AiKeyProtected"/>.</summary>
+    public string? CopilotTokenProtected { get; init; }
+    /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
+    public string? CopilotLogin { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
     [JsonConverter(typeof(ToneConverter))]
     public CoachTone CoachTone { get; init; } = CoachTone.Honest;

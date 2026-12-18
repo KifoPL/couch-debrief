@@ -269,4 +269,48 @@ public class CoachTakeTests
         await vm.OnReplaySaved("b.replay");
         Assert.Equal("Take 2 in Savage.", vm.HeroLine);
     }
+
+    static readonly Settings WithCopilot = new() { UseCopilot = true, CopilotLogin = "mika-flips", CopilotTokenProtected = "t" };
+
+    [Fact]
+    public async Task With_copilot_signed_in_no_key_is_needed_and_the_take_is_asked()
+    {
+        var coach = new Coach { Answer = (_, _) => Task.FromResult("Sit back.") };
+        var vm = Vm(coach, WithCopilot);
+        Assert.False(vm.NeedsKey);
+        Assert.True(new MainViewModel(WithCopilot with { CopilotTokenProtected = null }).NeedsKey);
+
+        await vm.OnReplaySaved("a.replay");
+
+        Assert.Equal(1, coach.Calls);
+        Assert.Equal("Sit back.", vm.Latest!.Take);
+    }
+
+    [Fact]
+    public async Task A_copilot_sign_in_github_turned_down_asks_to_sign_in_again()
+    {
+        var opened = 0;
+        var vm = Vm(new Coach { Answer = (_, _) => throw Refused(TakeState.BadKey) }, WithCopilot, openSettings: () => opened++);
+
+        await vm.OnReplaySaved("a.replay");
+
+        Assert.Equal("GitHub signed you out. Sign in again in Settings.", vm.HeroNote);
+        Assert.Equal("Sign in again", vm.HeroAction);
+        vm.RunHeroActionCommand.Execute(null);
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    public async Task A_used_up_copilot_allowance_says_so_and_does_not_retry()
+    {
+        var coach = new Coach { Answer = (_, _) => throw Refused(TakeState.UsedUp) };
+        var vm = Vm(coach, WithCopilot, wait: (_, _) => throw new InvalidOperationException("no countdown"));
+
+        await vm.OnReplaySaved("a.replay");
+
+        Assert.Equal(TakeState.UsedUp, vm.Latest!.TakeState);
+        Assert.Equal("Your Copilot allowance is used up until the 1st.", vm.HeroNote);
+        Assert.False(vm.HeroHasAction);
+        Assert.Equal(1, coach.Calls);
+    }
 }
