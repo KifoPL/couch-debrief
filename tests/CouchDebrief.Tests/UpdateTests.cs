@@ -7,6 +7,7 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.Tests;
 
 /// <summary>The update offer: the check on start, John saying it when his bubble is free, and the Settings Version section.</summary>
+[Collection(HeadlessUi.Name)]
 public class UpdateTests
 {
     static readonly DateTime Now = new(2026, 12, 17, 20, 30, 0);

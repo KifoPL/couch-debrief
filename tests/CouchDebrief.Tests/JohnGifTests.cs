@@ -13,6 +13,7 @@ namespace CouchDebrief.Tests;
 /// #FFF9F2): frame i of a GIF is <c>JOHN.frame(clip, i * 1000 / 30)</c>, so the port renders the same times and compares.
 /// Set SCREENSHOT_DIR to keep side-by-side PNGs.
 /// </summary>
+[Collection(HeadlessUi.Name)]
 public class JohnGifTests(ITestOutputHelper output)
 {
     internal static readonly string Gifs = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/design-mockups/animate-john-prototype/anim/gifs"));
