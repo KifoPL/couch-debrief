@@ -30,7 +30,7 @@ public class PlayerPickerScreenshotTests
         new(Kestrel, "Kestrel", "Epic", 12, 12), new(Nightowl, "nightowl_rl", "Steam", 12, 12), new("76561198112204431", "Marrow", "Steam", 2, 12),
     ];
 
-    static readonly Settings Base = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" };
+    static readonly Settings Base = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder, AiModel = "anthropic/claude-sonnet-5.5", AiKeyProtected = "x" };
 
     static void Shoot(SettingsViewModel vm, string stage)
     {
