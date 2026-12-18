@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Download
+    url: https://couchdebrief.com
+    about: Get the latest build for Windows.

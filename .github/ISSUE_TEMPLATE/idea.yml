@@ -1,0 +1,22 @@
+name: Idea
+description: Something John should notice, say or do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would help your game
+      description: The habit or moment you want coached, or what gets in your way now.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How you picture it working. Rough is fine.
+  - type: input
+    id: rank
+    attributes:
+      label: Rank and playlist
+      description: Optional. Helps judge who it is for.
+      placeholder: Diamond 2, 2v2

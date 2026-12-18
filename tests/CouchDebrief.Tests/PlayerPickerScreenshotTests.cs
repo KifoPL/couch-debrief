@@ -10,7 +10,7 @@ namespace CouchDebrief.Tests;
 /// <summary>The "You" section in every stage of every flow, at 600x720, 480x720 and full height, nothing cut off.</summary>
 public class PlayerPickerScreenshotTests
 {
-    const string Kestrel = "epic:504fc7d4c9f74970bec147ac3538299a"; // Epic, OnlineID 0
+    const string Kestrel = "epic:a1b2c3d4e5f60718293a4b5c6d7e8f90"; // Epic, OnlineID 0
     const string Nightowl = "76561198041325977";                    // Steam duo partner
 
     static readonly PlayerIdentity.Candidate[] Found =
