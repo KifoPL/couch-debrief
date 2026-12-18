@@ -46,7 +46,7 @@ Task("Package").IsDependentOn("Test").Does(() =>
     var exit = StartProcess("dotnet", new ProcessSettings
     {
         Arguments = new ProcessArgumentBuilder().Append("vpk pack --packId CouchDebrief --packTitle").AppendQuoted("Couch Debrief")
-            .Append($"--packVersion {version} --channel {channel} --runtime win-x64 --mainExe CouchDebrief.exe")
+            .Append($"--packVersion {version} --channel {channel} --runtime win-x64 --mainExe CouchDebrief.exe --shortcuts StartMenuRoot")
             .Append("--packDir").AppendQuoted(output.FullPath)
             .Append("--icon").AppendQuoted(MakeAbsolute(File("src/CouchDebrief.App/Assets/couch-debrief.ico")).FullPath)
             .Append("--outputDir").AppendQuoted(artifacts.Combine("releases").FullPath),
