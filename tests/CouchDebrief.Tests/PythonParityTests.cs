@@ -31,6 +31,10 @@ public class PythonParityTests
         "A983569B49218ECDC8299385CD38CFC5", "D5A5B782414412132BBC06A8E478A409",
     ];
 
+    // Whiff detection was tuned after the port (it trusted the touch counter, which older replays lack and newer ones
+    // send late), so rl_analyze.py no longer gives the same whiff numbers. Every other metric must still match.
+    static readonly HashSet<string> Tuned = ["whiffs", "whiff_def", "whiff_off"];
+
     static IEnumerable<string> Paths(string dir) => Replays.Select(r => Path.Combine(dir, r + ".replay"));
     static string Dir => Environment.GetEnvironmentVariable("RL_REPLAY_DIR")!;
     static string Reference(string name) => Path.Combine(Dir, "parity", name);
@@ -71,7 +75,7 @@ public class PythonParityTests
             {
                 var metrics = p.Value.EnumerateObject().ToList();
                 Assert.Equal(metrics.Select(m => m.Name), g.Players[p.Name].Keys);
-                foreach (var m in metrics)
+                foreach (var m in metrics.Where(m => !Tuned.Contains(m.Name)))
                     Assert.True(m.Value.GetDouble() == g.Players[p.Name][m.Name],
                         $"{g.File} {p.Name} {m.Name}: python {m.Value.GetDouble()}, C# {g.Players[p.Name][m.Name]}");
             }
@@ -101,6 +105,7 @@ public class PythonParityTests
         {
             Assert.Equal(line[..22].Trim(), a.Label);
             var printed = line[22..].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray();
+            if (Tuned.Contains(a.Key)) continue;
             double[] ours = [a.Me, a.MeWins, a.MeLosses, a.Lobby];
             for (var i = 0; i < 4; i++)
                 Assert.True(Math.Abs(printed[i] - ours[i]) <= 0.05 + 1e-9, $"{a.Key}[{i}]: python {printed[i]}, C# {ours[i]}");
