@@ -81,7 +81,9 @@ public class UpdateTests
         Velopack.VelopackApp.Build().Run(); // as Main does first
         var updater = new CouchDebrief.App.Updater();
         Assert.False(updater.IsInstalled);
-        Assert.Equal(typeof(CouchDebrief.App.Updater).Assembly.GetName().Version!.ToString(3), updater.Version);
+        var stamped = typeof(CouchDebrief.App.Updater).Assembly
+            .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false).Cast<System.Reflection.AssemblyInformationalVersionAttribute>().Single();
+        Assert.Equal(stamped.InformationalVersion.Split('+')[0], updater.Version); // the build's version, without the commit
     }
 
     [Fact]
