@@ -91,6 +91,7 @@ public partial class App : Application
             };
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
+            SingleInstance.OnStartedAgain(() => Dispatcher.UIThread.Post(ShowMainWindow), _cts.Token);
             _ = _vm.CheckForUpdate(_cts.Token);
         }
         base.OnFrameworkInitializationCompleted();
@@ -255,6 +256,7 @@ public partial class App : Application
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
         desktop.MainWindow ??= new MainWindow { DataContext = _vm };
         desktop.MainWindow.Show();
+        if (desktop.MainWindow.WindowState == WindowState.Minimized) desktop.MainWindow.WindowState = WindowState.Normal;
         desktop.MainWindow.Activate();
     }
 

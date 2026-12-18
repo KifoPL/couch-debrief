@@ -208,4 +208,23 @@ public class DashboardTests
         }
         finally { File.Delete(path); }
     }
+
+    [Fact]
+    public void An_older_app_does_not_save_over_a_newer_history()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"cd-history-{Guid.NewGuid():N}.json");
+        try
+        {
+            const string newer = """{"Version":999,"PlayerId":"me","Games":[],"Skipped":["kept.replay"]}""";
+            File.WriteAllText(path, newer);
+
+            var h = GameHistory.Load("me", path);
+            Assert.False(h.Knows("kept.replay"));
+            h.Add(Game(Now, true), Now.ToUniversalTime());
+            h.Save();
+
+            Assert.Equal(newer, File.ReadAllText(path));
+        }
+        finally { File.Delete(path); }
+    }
 }

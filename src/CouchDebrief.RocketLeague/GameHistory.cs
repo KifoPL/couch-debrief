@@ -38,15 +38,21 @@ public sealed class GameHistory
     /// <summary>An empty history that never touches disk (tests, previews).</summary>
     public static GameHistory InMemory() => new(null, new Store());
 
-    /// <summary>Loads the cache for <paramref name="playerId"/>; a cache for another player or an older analysis starts fresh.</summary>
+    /// <summary>
+    /// Loads the cache for <paramref name="playerId"/>; a cache for another player or an older analysis starts fresh.
+    /// A cache from a newer analysis (a newer copy of the app) is left alone: this copy starts fresh and never saves.
+    /// </summary>
     public static GameHistory Load(string? playerId, string? path = null)
     {
         path ??= DefaultPath;
         try
         {
-            if (File.Exists(path) && JsonSerializer.Deserialize<Store>(File.ReadAllText(path), Json) is { } s
-                && s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
-                return new(path, s);
+            if (File.Exists(path) && JsonSerializer.Deserialize<Store>(File.ReadAllText(path), Json) is { } s)
+            {
+                if (s.Version > CurrentVersion) return new(null, new Store { PlayerId = playerId });
+                if (s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
+                    return new(path, s);
+            }
         }
         catch (JsonException) { }
         return new(path, new Store { PlayerId = playerId });
