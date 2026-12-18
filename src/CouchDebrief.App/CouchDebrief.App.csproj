@@ -15,6 +15,7 @@
     <AvaloniaResource Include="Assets\**" Exclude="Assets\john\anim\**" />
     <!-- John's clips, read by JohnClips without Avalonia's asset loader (so the rig works in plain unit tests). -->
     <EmbeddedResource Include="Assets\john\anim\clips.json" LogicalName="john-clips.json" />
+    <InternalsVisibleTo Include="CouchDebrief.Tests" />
   </ItemGroup>
 
   <!-- The bundled Copilot runtime may be redistributed only with its license: copied from the runtime archive
@@ -46,6 +47,7 @@
     <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.15" />
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <ItemGroup>
