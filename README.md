@@ -29,10 +29,20 @@ an API key. Sign out removes it from this PC; to revoke the app's access too, us
 
 ## Download
 
-Every push to `main` is built by CI and published as the **dev** pre-release on the Releases page:
-a zip with `CouchDebrief.exe` (self-contained, no .NET install needed), `tools\rrrocket.exe` and the GitHub Copilot
-runtime in `runtimes\win-x64\native` (a zip of about 223 MB, about 523 MB unpacked).
-It is not code-signed yet, so SmartScreen warns on first run.
+Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases):
+
+- `CouchDebrief-win-Setup.exe` installs it for your Windows account (no admin), with a Start menu entry and an
+  uninstaller in Apps & features. It checks for a newer release on start and offers "Update and restart".
+- `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `CouchDebrief.exe`.
+
+Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
+so SmartScreen warns on first run.
+
+Every push to `main` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
+`CouchDebrief-dev-Portable.zip`. Dev builds update to newer dev builds only; stable installs never see them.
+
+Releasing: push a tag `vX.Y.Z` and CI publishes that version. Locally, `dotnet tool restore` and
+`dotnet cake --target=Package` pack the same files into `artifacts/releases`.
 
 ## Build
 
