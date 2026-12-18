@@ -38,11 +38,12 @@ Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases
 Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
 so SmartScreen warns on first run.
 
-Every push to `main` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
+Every push to `develop` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
 `CouchDebrief-dev-Portable.zip`. Dev builds update to newer dev builds only; stable installs never see them.
 
-Releasing: push a tag `vX.Y.Z` and CI publishes that version. Locally, `dotnet tool restore` and
-`dotnet cake --target=Package` pack the same files into `artifacts/releases`.
+Releases follow git flow (see [CONTRIBUTING](CONTRIBUTING.md#branches-and-releases)): a `vX.Y.Z` tag on `main`
+makes CI publish that version, and its notes go into [the changelog](docs/changelog.md). Locally,
+`dotnet tool restore` and `dotnet cake --target=Package` pack the same files into `artifacts/releases`.
 
 ## Build
 

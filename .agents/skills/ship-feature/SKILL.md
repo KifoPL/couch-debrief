@@ -4,7 +4,7 @@ description: >
   End-to-end Couch Debrief workflow from a one-paragraph feature idea or bug report to a released build:
   a prototype in the real Avalonia app, headless screenshots of every stage of every interaction, an
   explicit approval gate, then /ponytail implementation with tests and /done shipping until the change is
-  merged to main and in the `dev` release. Each stage runs in its own fresh-context subagent. Use whenever
+  merged to develop and in the `dev` release. Each stage runs in its own fresh-context subagent. Use whenever
   the user describes a new feature, a UI change or a bug in Couch Debrief and wants it designed and shipped
   ("/ship-feature", "add X to the dashboard", "fix this bug end to end", "make John do Y", "zrób to od
   makiety do wydania"), even if they don't name the skill.
@@ -13,7 +13,7 @@ argument-hint: "<feature or bug description, or #issue>"
 
 # Ship feature: idea → prototype → approval → dev release
 
-One description in, one change merged to `main` and published as the rolling `dev` pre-release out. You
+One description in, one change merged to `develop` and published as the rolling `dev` pre-release out. You
 are the **coordinator**: you talk to the user, hold the approval gate and write down decisions. Each stage
 is done by a subagent with a fresh context, so the implementer sees finished decisions and approved
 screenshots, not the long back-and-forth that produced them.
@@ -34,9 +34,11 @@ Track the numbered steps below with the plan tool so the user sees progress.
 `src/CouchDebrief.App` (UI), `src/CouchDebrief.Core` (watcher, settings), `src/CouchDebrief.RocketLeague`
 (rrrocket, metrics), tests in `tests/CouchDebrief.Tests` (xUnit, Avalonia headless). `TreatWarningsAsErrors`
 is on, so a clean build is the lint. Cake (`build.cake`) is the pipeline CI runs: `dotnet tool restore`,
-then `dotnet cake --target=Test` on PRs and `--target=Package` on `main`, which replaces the `dev`
-pre-release with a zip of the build. The default branch is **`main`**; all work goes through a PR from a
-feature branch and is merged by **rebase** (never squash, never a merge commit). Design rules live in
+then `dotnet cake --target=Test` on PRs and `--target=Package` on `develop`, which replaces the `dev`
+pre-release with a zip of the build. The default branch is **`develop`**; all work goes through a PR from a
+feature branch and is merged by **rebase** (never squash, never a merge commit). The repo uses git flow:
+`main` only moves when a release or hotfix lands, and stable versions are cut with the `release` skill, never
+by this one. Design rules live in
 `PRODUCT.md`, `DESIGN.md` and `.impeccable/design-full.md`; the coach's art and moods in
 `docs/john-expressions.md`.
 
@@ -68,8 +70,8 @@ feature branch and is merged by **rebase** (never squash, never a merge commit).
   PR, with a regression test. `SendMessage` it to `implement` (spawn one if none is alive), record it in
   `## Decision` under "Fixed along the way", and let the next `test` round cover it. Never park it as
   "pre-existing" or "a follow-up".
-- **The PR is always up to date with main.** Before the PR is opened, and again right before it is merged,
-  the branch must contain every commit of `origin/main`; if not, it is rebased (never merged), the affected
+- **The PR is always up to date with develop.** Before the PR is opened, and again right before it is merged,
+  the branch must contain every commit of `origin/develop`; if not, it is rebased (never merged), the affected
   checks re-run and the branch force-pushed with lease. The `ship` agent does this; check its report says
   so.
 - **No app left running.** Agents that launch Couch Debrief (`dotnet run`, a built exe) stop that process
@@ -103,19 +105,19 @@ feature branch and is merged by **rebase** (never squash, never a merge commit).
 
 ## Phase 1 — Design
 
-### 0. Start from the latest remote main
+### 0. Start from the latest remote develop
 
 A prototype built on an old base misses recent screens and wastes a round. Before any prototype:
 
-- `git fetch origin main`, then check `git merge-base --is-ancestor origin/main HEAD`.
-- No feature branch yet: create one from `origin/main` (not local `main`) in a linked worktree:
-  `wt switch --create feature/<slug> --base origin/main --no-cd` (Worktrunk; in PowerShell `wt` may be
+- `git fetch origin develop`, then check `git merge-base --is-ancestor origin/develop HEAD`.
+- No feature branch yet: create one from `origin/develop` (not local `develop`) in a linked worktree:
+  `wt switch --create feature/<slug> --base origin/develop --no-cd` (Worktrunk; in PowerShell `wt` may be
   Windows Terminal, so if Worktrunk is missing use
-  `git worktree add -b feature/<slug> ../couch-debrief.<slug> origin/main`). Work in the path it prints.
-- Branch exists but is behind: rebase it onto `origin/main` (never merge main in). Resolve conflicts
+  `git worktree add -b feature/<slug> ../couch-debrief.<slug> origin/develop`). Work in the path it prints.
+- Branch exists but is behind: rebase it onto `origin/develop` (never merge develop in). Resolve conflicts
   before continuing.
 - Main checkout: only `git pull --ff-only`, never edits. If other work is in progress there, leave it.
-- Re-check the ancestor test passes. Note `git rev-parse origin/main` as the **base SHA**.
+- Re-check the ancestor test passes. Note `git rev-parse origin/develop` as the **base SHA**.
 - The request names an issue (`#N`) or one obviously matches (`gh issue list`): read it with
   `gh issue view N` and pass its number on; the PR will close it.
 
@@ -157,13 +159,13 @@ variant, every tweak, every answered open question, anything the user said about
 someone who never saw the chat can build exactly this. Then `SendMessage` `design`: "Approved, finalize"
 (it captures `screens-chosen/`, aligns `brief.md`, drops the other variants' screens).
 
-### 4. Check main again before implementing
+### 4. Check develop again before implementing
 
 Main may have moved while the user reviewed. Before the implementer starts:
 
-- `git fetch origin main`. If `origin/main` equals the base SHA in `brief.md`, continue.
-- Otherwise rebase onto `origin/main` as in step 0 (never merge). Then compare
-  `git log --oneline <base>..origin/main` and `git diff --stat <base>..origin/main` with the affected files
+- `git fetch origin develop`. If `origin/develop` equals the base SHA in `brief.md`, continue.
+- Otherwise rebase onto `origin/develop` as in step 0 (never merge). Then compare
+  `git log --oneline <base>..origin/develop` and `git diff --stat <base>..origin/develop` with the affected files
   and areas in `brief.md`.
 - **Independent changes** (no affected file, view or view model touched): ignore them. Update the base SHA
   in `brief.md` and continue.
@@ -196,8 +198,8 @@ windows at the approved stages.
 ### 7. Ship
 
 Spawn a fresh `ship` agent with the slug, worktree, the test agent's report and the issue number if any.
-It runs `/done`: PR to `main`, CI green, rebase merge, then confirms the `main` CI run published the new
-`dev` release. It rebases onto `origin/main` before opening the PR and before merging whenever main has
+It runs `/done`: PR to `develop`, CI green, rebase merge, then confirms the `develop` CI run published the new
+`dev` release. It rebases onto `origin/develop` before opening the PR and before merging whenever develop has
 moved. The PR body describes the change in text, with the test commands and results.
 
 ### 8. Report
