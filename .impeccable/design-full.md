@@ -54,6 +54,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Quiet button (Settings): transparent pill, Seam border, Paper text, Cushion on hover; same shape as the period pills.
 - Link button: Shell text, underline on hover. Secondary actions such as "Add an AI key" in the empty state.
 - Period pills: Seam outline; checked is filled Shell with Ink text.
+- Mode pills: "2v2 · 3v3 · 1v1", only the modes you have played, in that order, 12 px before the period pills and styled like them. Hidden when there is only one mode. Open on the newest game's mode; everything below them is that mode, except "Played today" and the day bars.
 - Focus: 2 px Paper ring on every custom control.
 - Speech bubble: Cushion fill, no border, radius 18, a 14 px tail pointing at John, Fredoka 22.
 - Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix.

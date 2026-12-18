@@ -33,8 +33,9 @@ public static class CoachPrompt
         };
         if (game.Players.TryGetValue(game.Me, out var me))
             foreach (var k in Metrics)
-                if (me.TryGetValue(k, out var v)) stats[k] = Math.Round(v, 1);
-        stats["teammate_left_early"] = Dashboard.MateLeft(game);
+                if ((ReplaySet.HasTeammates(game.TeamSize) || !ReplaySet.TeammateKeys.Contains(k)) && me.TryGetValue(k, out var v)) stats[k] = Math.Round(v, 1);
+        if (game.TeamSize is 1 or 3) stats["mode"] = ReplaySet.ModeName(game.TeamSize); // 2v2 prompts stay byte for byte as before
+        if (ReplaySet.HasTeammates(game.TeamSize)) stats["teammate_left_early"] = Dashboard.MateLeft(game);
         if (usual is not null)
         {
             stats["usual_games"] = usual.UsualCount;
