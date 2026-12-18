@@ -64,6 +64,8 @@ Found by the test round after implementation; each has a regression test.
 7. Games put back on a resumed session keep their replay path, so a player pick re-reads them for the new player instead of dropping them. A restored (closed) session is still dropped on a pick, as approved. (`HistoryRestartsTests.Player_pick_during_a_resumed_session_reads_its_games_again`)
 8. **Deliberate change from rl_analyze.py:** `ReplaySet.SameMatch` (shared by the dashboard and the live list) also requires both replays to be played within 3 minutes of each other when both carry a date (or exactly the local UTC offset apart, for a copy dated in UTC), so a rematch with the same score against the same friends counts. (`ReplayAnalyzerTests.Same_match_needs_the_same_time_when_both_are_dated`)
 9. The `Process` objects read for Rocket League's start time are disposed (App code, no unit test).
+10. (Before this change.) Every launch rewrote the Windows autostart Run value, so dev and test runs repointed it at their build or deleted it. Now only a difference is written (path and arguments, or present vs absent), and a Debug build never creates, repoints or deletes it. (`StartupRegistrationTests`)
+11. (Before this change.) Dashboard numbers and verdict lines used the machine's decimal separator, so a Polish machine showed "2,4" next to CoachLine's "2.4" in the same English UI. All UI numbers now use InvariantCulture. (`InvariantTextTests`, pl-PL)
 
 ## Open questions (answered in Decision above)
 
