@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
 using static CouchDebrief.Tests.DashboardFixture;
@@ -201,5 +202,34 @@ public class ModesTests
         Assert.Equal("% whole team ahead", ReplaySet.Summarize([three]).Averages.Single(m => m.Key == "pct_both_ahead").Label);
         Assert.Equal("% both ahead of ball", ReplaySet.Summarize([two]).Averages.Single(m => m.Key == "pct_both_ahead").Label);
         Assert.DoesNotContain(ReplaySet.Summarize([one]).Averages, m => ReplaySet.TeammateKeys.Contains(m.Key));
+    }
+
+    // ---- John's line across modes ----
+
+    /// <summary>Six 2v2 games ten days ago and whatever else is passed, saved as played.</summary>
+    static GameHistory TwoVsTwoLongAgo(params RocketLeagueMetrics[] more)
+    {
+        var h = GameHistory.InMemory();
+        for (var i = 0; i < 6; i++)
+        {
+            var at = Now.AddDays(-10).AddMinutes(i * 7);
+            h.Add(Game(at, i % 2 == 0), at.ToUniversalTime());
+        }
+        foreach (var g in more) h.Add(g, Dashboard.PlayedAt(g)!.Value.ToUniversalTime());
+        return h;
+    }
+
+    [Fact]
+    public void A_1v1_played_today_means_no_days_off_on_the_2v2_pill()
+    {
+        var vm = new MainViewModel(new Settings()) { History = TwoVsTwoLongAgo(Game(Now.AddHours(-1), true, teamSize: 1)), Clock = () => Now };
+        vm.Refresh();
+        Assert.Equal(1, vm.Mode);
+
+        vm.PickModeCommand.Execute(2);
+
+        Assert.Equal(2, vm.Mode);
+        Assert.NotEqual("0 min", vm.Today);
+        Assert.DoesNotContain("days off", vm.Coach);
     }
 }
