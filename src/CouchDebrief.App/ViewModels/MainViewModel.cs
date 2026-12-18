@@ -671,7 +671,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Replays.Clear();
         Latest = null;
         // The app (re)started while Rocket League was already running: pick up the games saved since it started.
-        if (SessionStart < Clock().AddMinutes(-1)) Fill(History.Games().Where(g => Dashboard.PlayedAt(g) >= SessionStart));
+        if (SessionStart < Clock().AddMinutes(-1)) Fill(History.AllGames().Where(g => Dashboard.PlayedAt(g) >= SessionStart));
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
         OnPropertyChanged(nameof(SessionHeader));
@@ -680,7 +680,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>Puts already-analysed games back on the session list, newest first, with their takes and verdicts.</summary>
     void Fill(IEnumerable<RocketLeagueMetrics> games)
     {
-        var all = History.Games();
+        var all = History.AllGames();
         foreach (var g in games.OrderBy(g => Dashboard.PlayedAt(g)))
         {
             var at = Dashboard.PlayedAt(g) ?? Clock();
@@ -711,7 +711,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         if (!GameRunning || SessionStart is not { } start) return;
         var listed = Replays.Select(r => r.Game?.File ?? System.IO.Path.GetFileName(r.Path ?? "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var missed = History.Games().Where(g => Dashboard.PlayedAt(g) >= start && !listed.Contains(g.File)).ToList();
+        var missed = History.AllGames().Where(g => Dashboard.PlayedAt(g) >= start && !listed.Contains(g.File)).ToList();
         if (missed.Count == 0) return;
         Fill(missed);
         OnPropertyChanged(nameof(HasReplays));
@@ -729,7 +729,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // Rocket League is already running: its session starts now, rather than the old one showing until the first poll.
         if (GameStartedAt() is not null) { GameRunning = true; return; }
         if (GameRunning || Debriefs.Sessions().LastOrDefault() is not { } last) return;
-        var all = History.Games();
+        var all = History.AllGames();
         var games = all.Where(g => last.Files.Contains(g.File, StringComparer.OrdinalIgnoreCase)).ToList();
         if (games.Count == 0) return;
         SessionStart = last.Start;
