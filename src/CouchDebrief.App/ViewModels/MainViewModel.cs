@@ -432,14 +432,15 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         NotifyHero();
 
         _analysing++; // held while the reads start, so one finishing at once cannot sum up the night early
-        foreach (var old in tonight) _ = Add(old.Path!, old.Saved, ct);
+        // Only the newest game gets John's take again, as when it was saved; older ones are not asked all at once.
+        foreach (var old in tonight) _ = Add(old.Path!, old.Saved, ct, askTake: old == tonight[^1]);
         Settled(ct);
         return Task.CompletedTask;
     }
 
     public Task OnReplaySaved(string path, CancellationToken ct = default) => Add(path, Clock(), ct);
 
-    Task Add(string path, DateTime now, CancellationToken ct)
+    Task Add(string path, DateTime now, CancellationToken ct, bool askTake = true)
     {
         var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path };
         Replays.Insert(0, entry);
@@ -448,10 +449,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         OnPropertyChanged(nameof(ShowSession));
         OnPropertyChanged(nameof(Status));
         NotifyHero();
-        return Analyze is null ? Task.CompletedTask : Fill(entry, path, Analyze, ct);
+        return Analyze is null ? Task.CompletedTask : Fill(entry, path, Analyze, ct, askTake);
     }
 
-    async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct)
+    async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct, bool askTake)
     {
         var generation = _generation; // a pick meanwhile rebuilds tonight and reads this replay again itself
         _analysing++;
@@ -481,7 +482,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             if (generation == _generation) Settled(ct);
         }
-        if (analysed) await AskTake(entry, ct);
+        if (analysed && askTake) await AskTake(entry, ct);
     }
 
     /// <summary>The game closed while replays were still being read: once the last one is in, sum up the whole session.</summary>
