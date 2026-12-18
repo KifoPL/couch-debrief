@@ -243,6 +243,78 @@ public class SessionSummaryTests
         Assert.Equal(TakeState.None, vm.SummaryState);
     }
 
+    /// <summary>Tonight's games, where game 2's analysis only finishes when the test says so.</summary>
+    static (MainViewModel Vm, TaskCompletionSource<RocketLeagueMetrics?> Late) WithLateGame(Coach coach, IDebriefStore? store = null)
+    {
+        var late = new TaskCompletionSource<RocketLeagueMetrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var vm = new MainViewModel(WithKey)
+        {
+            Clock = () => Now, History = DashboardFixture.History(Now.AddDays(-1)),
+            Analyze = (path, _) => path == "2" ? late.Task : Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
+            AskCoach = (_, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
+            GameRunning = true,
+        };
+        return (vm, late);
+    }
+
+    /// <summary>Regression: a replay still being read when the game closed was left out of the summary and its record.</summary>
+    [Fact]
+    public async Task A_game_still_being_read_when_the_game_closes_joins_the_summary_and_john_is_asked_once()
+    {
+        var coach = new Coach();
+        var store = new InMemoryDebriefStore();
+        var (vm, late) = WithLateGame(coach, store);
+        await Save(vm, 0, 1);
+        var reading = vm.OnReplaySaved("2");
+
+        vm.GameRunning = false;
+
+        Assert.Equal((1, 1), (vm.Summary!.Wins, vm.Summary.Losses)); // the numbers so far show at once
+        Assert.Equal(TakeState.Pending, vm.SummaryState);
+        Assert.Empty(coach.Asked); // John waits for the last game
+
+        late.SetResult(Tonight[2]);
+        await reading;
+
+        Assert.Equal((1, 2), (vm.Summary!.Wins, vm.Summary.Losses));
+        Assert.Same(vm.Summary, Assert.Single(coach.Asked));
+        Assert.Equal(TakeState.Ready, vm.SummaryState);
+        Assert.Equal(Tonight.Select(g => g.File), Assert.Single(store.Sessions()).Files);
+    }
+
+    [Fact]
+    public async Task A_session_whose_only_game_is_still_being_read_gets_its_summary_when_it_is_in()
+    {
+        var coach = new Coach();
+        var (vm, late) = WithLateGame(coach);
+        var reading = vm.OnReplaySaved("2");
+
+        vm.GameRunning = false;
+        Assert.Null(vm.Summary);
+
+        late.SetResult(Tonight[2]);
+        await reading;
+
+        Assert.Equal((0, 1), (vm.Summary!.Wins, vm.Summary.Losses));
+        Assert.Single(coach.Asked);
+    }
+
+    [Fact]
+    public async Task A_game_read_after_the_next_session_started_does_not_bring_back_the_old_summary()
+    {
+        var coach = new Coach();
+        var (vm, late) = WithLateGame(coach);
+        var reading = vm.OnReplaySaved("2");
+        vm.GameRunning = false;
+        vm.GameRunning = true;
+
+        late.SetResult(Tonight[2]);
+        await reading;
+
+        Assert.Null(vm.Summary);
+        Assert.Empty(coach.Asked);
+    }
+
     static async Task WaitFor(Func<bool> done)
     {
         for (var i = 0; i < 200 && !done(); i++) await Task.Delay(10);

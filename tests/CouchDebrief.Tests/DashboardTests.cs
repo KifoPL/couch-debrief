@@ -176,6 +176,9 @@ public class DashboardTests
         var line = Line(History(Now).Games(), [new(Now.AddMinutes(-40), Now)], true, Now);
         Assert.Matches(@"^\d+% wins over \d+ games", line);
         Assert.Contains("right below", line);
+        // Regression: it used to say "your losses all look the same", contradicting the losses-vs-wins gap on the card below.
+        Assert.DoesNotContain("look the same", line);
+        Assert.Contains("losses apart from your wins", line);
     }
 
     [Fact]
