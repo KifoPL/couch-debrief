@@ -318,6 +318,23 @@ public class JohnTests
     }
 
     [Fact]
+    public async Task A_replay_read_after_the_game_closed_says_he_is_taking_notes()
+    {
+        var (vm, read, answer) = Vm();
+        Assert.False(vm.GameRunning);
+        var saving = vm.OnReplaySaved("a.replay");
+        Assert.Equal(JohnState.Notes, vm.JohnState);
+        Assert.Equal("John is taking notes.", vm.HeroNote); // was "John is on the couch until Rocket League starts."
+        read.SetResult(DashboardFixture.Game(Now.AddMinutes(-6), false, dc: 4));
+        await Until(() => vm.Latest!.TakeState == TakeState.Pending);
+        Assert.Equal("John is taking notes.", vm.Status);
+        Assert.Equal("John is watching the replay…", vm.HeroNote);
+        answer.SetResult("ok");
+        await saving;
+        Assert.Equal("John is on the couch until Rocket League starts.", vm.Status);
+    }
+
+    [Fact]
     public async Task No_key_or_a_replay_without_you_ends_the_notes_too()
     {
         var (vm, read, _) = Vm(new Settings());
