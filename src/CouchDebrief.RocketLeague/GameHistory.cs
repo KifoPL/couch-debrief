@@ -61,6 +61,13 @@ public sealed class GameHistory
         }
     }
 
+    /// <summary>Who the history is for (a <see cref="PlayerIdentity.Key"/>).</summary>
+    public string? PlayerId { get { lock (_lock) return _store.PlayerId; } }
+
+    /// <summary>The game was read for the player this history is for (games from older caches carry no player and count).
+    /// Nobody set yet (a cache from before detection) counts too.</summary>
+    public bool IsFor(RocketLeagueMetrics game) => game.PlayerId is null || PlayerId is not { } me || game.PlayerId == me;
+
     public bool Knows(string file)
     {
         var name = Path.GetFileName(file);
@@ -72,7 +79,7 @@ public sealed class GameHistory
     {
         lock (_lock)
         {
-            if (game.PlayerId is { } player && player != _store.PlayerId) return false;
+            if (game.PlayerId is not null && _store.PlayerId is not null && game.PlayerId != _store.PlayerId) return false;
             _store.Games.RemoveAll(e => e.Game.File == game.File);
             _store.Games.Add(new(game, written));
             return true;

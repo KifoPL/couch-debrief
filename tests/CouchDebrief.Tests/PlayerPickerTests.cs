@@ -338,6 +338,96 @@ public class PlayerPickerTests
         Assert.Equal("Couldn't find you in this replay.", vm.Replays[0].Details);
     }
 
+    /// <summary>The second read, for the player picked meanwhile, is the game that lands.</summary>
+    [Fact]
+    public async Task A_replay_read_across_a_pick_is_read_again_for_the_new_player()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var gate = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var reads = 0;
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history,
+            Analyze = (_, _) => ++reads == 1 ? gate.Task : Task.FromResult<RocketLeagueMetrics?>(game with { PlayerId = "new" }),
+        };
+
+        var saving = vm.OnReplaySaved("live.replay");
+        history.SetPlayer("new");
+        gate.SetResult(game with { PlayerId = "old" });
+        await saving;
+
+        Assert.Equal(2, reads);
+        Assert.Equal("new", Assert.Single(history.Games()).PlayerId);
+        Assert.Equal("new", vm.Replays[0].Game!.PlayerId);
+    }
+
+    /// <summary>
+    /// A game read for the previous player before the pick stays in tonight's feed, so the session summary counts it
+    /// against the new player's history.
+    /// </summary>
+    [Fact]
+    public async Task A_pick_keeps_the_previous_players_games_out_of_the_session_summary()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history, GameRunning = true, Debriefs = new InMemoryDebriefStore(),
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game with { PlayerId = "old" }),
+        };
+        await vm.OnReplaySaved("live.replay");
+
+        history.SetPlayer("new"); // what App does on a pick saved in Settings
+        vm.GameRunning = false; // the game closes: tonight is summed up
+
+        Assert.True(vm.Summary is null || vm.Summary.Games == 0, $"summary counts {vm.Summary?.Games} game(s) read for the previous player");
+    }
+
+    [Fact]
+    public async Task A_pick_reads_tonights_replays_again_for_the_new_player()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history,
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game with { PlayerId = history.PlayerId }), // read for whoever is current
+        };
+        await vm.OnReplaySaved("live.replay");
+
+        history.SetPlayer("new"); // App, on a saved pick
+        await vm.OnPlayerChanged();
+
+        Assert.Equal("new", vm.Replays[0].Game!.PlayerId);
+        Assert.Equal("new", Assert.Single(history.Games()).PlayerId);
+    }
+
+    [Fact]
+    public async Task A_read_that_finds_nobody_across_a_pick_is_read_again()
+    {
+        var history = GameHistory.InMemory();
+        history.SetPlayer("old");
+        var gate = new TaskCompletionSource<RocketLeagueMetrics?>();
+        var reads = 0;
+        var vm = new MainViewModel(new Settings())
+        {
+            History = history,
+            Analyze = (_, _) => ++reads == 1 ? gate.Task
+                : Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true) with { PlayerId = "new" }),
+        };
+
+        var saving = vm.OnReplaySaved("live.replay");
+        history.SetPlayer("new");
+        gate.SetResult(null); // the old player was not in this replay
+        await saving;
+
+        Assert.Equal("new", vm.Replays[0].Game?.PlayerId);
+    }
+
     [Fact]
     public void Not_me_waits_for_the_players_from_the_replays()
     {
