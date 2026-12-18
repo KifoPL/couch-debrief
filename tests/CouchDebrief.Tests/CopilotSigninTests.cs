@@ -20,11 +20,12 @@ public class CopilotSigninTests
         public readonly TaskCompletionSource<CopilotToken> Approval = new();
         public readonly TaskCompletionSource<CopilotAccount> Plan = new();
         public readonly List<string> Opened = [], Copied = [];
+        public CancellationToken Waiting; // the sign-in's token while it polls for approval
 
         public SettingsViewModel Wire(SettingsViewModel vm)
         {
             vm.RequestCode = _ => Code.Task;
-            vm.AwaitApproval = (_, _) => Approval.Task;
+            vm.AwaitApproval = (_, ct) => { Waiting = ct; return Approval.Task; };
             vm.CheckPlan = (_, _) => Plan.Task;
             vm.OpenUrl = Opened.Add;
             vm.CopyText = Copied.Add;
@@ -264,5 +265,54 @@ public class CopilotSigninTests
         var vm = new SettingsViewModel(Saved, () => app);
         app = app with { CopilotTokenProtected = "refreshed-token" }; // a take refreshed it; the old pair no longer works
         Assert.Equal("refreshed-token", SaveOf(vm)!.CopilotTokenProtected);
+    }
+
+    [Theory]
+    [InlineData("noplan")]
+    [InlineData("denied")]
+    [InlineData("cancelled")]
+    public void A_failed_sign_in_keeps_the_saved_account(string how)
+    {
+        var (vm, gh) = Fresh(SavedWithKey);
+        vm.SignInCommand.Execute(null);
+        gh.GiveCode();
+        switch (how)
+        {
+            case "noplan": gh.Approve(); gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "other-account")); break;
+            case "denied": gh.Approval.SetException(new CopilotSignInException(CopilotState.Denied)); break;
+            case "cancelled": vm.CancelSignInCommand.Execute(null); break;
+        }
+        vm.IsOpenAi = true;
+        var saved = SaveOf(vm);
+        Assert.NotNull(saved);
+        Assert.Equal(("saved-token", "example-player"), (saved.CopilotTokenProtected, saved.CopilotLogin));
+        Assert.False(saved.UseCopilot);
+    }
+
+    [Fact]
+    public void Sign_out_then_a_failed_sign_in_still_signs_out_on_save()
+    {
+        var (vm, gh) = Fresh(SavedWithKey);
+        vm.IsCopilotProvider = true;
+        vm.SignOutCommand.Execute(null);
+        vm.SignInCommand.Execute(null);
+        gh.Code.SetException(new HttpRequestException("No such host is known."));
+        vm.IsOpenAi = true;
+        var saved = SaveOf(vm);
+        Assert.NotNull(saved);
+        Assert.Null(saved.CopilotTokenProtected);
+        Assert.Null(saved.CopilotLogin);
+    }
+
+    [Fact]
+    public void Cancelling_a_sign_in_after_sign_out_keeps_the_sign_out()
+    {
+        var (vm, gh) = Fresh(Saved);
+        vm.SignOutCommand.Execute(null);
+        vm.SignInCommand.Execute(null);
+        gh.GiveCode();
+        vm.CancelSignInCommand.Execute(null);
+        Assert.Equal(CopilotState.SignedOut, vm.State);
+        Assert.True(vm.HasPendingSignOut);
     }
 }
