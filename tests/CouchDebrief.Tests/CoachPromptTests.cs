@@ -1,4 +1,5 @@
 using System.Text.Json;
+using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
@@ -31,10 +32,28 @@ public class CoachPromptTests
         var (system, _) = CoachPrompt.Build(DashboardFixture.Game(At, win: true), "John", CoachTone.Honest);
         var rest = system[..^CoachPrompt.ToneBlock(CoachTone.Honest).Length];
 
-        // Every tone shares the persona and rules; a new tone (issue #2) only swaps the last block.
+        // Every tone shares the persona, the rules and the numbers; only the last block changes.
+        var game = DashboardFixture.Game(At, win: true);
+        var user = CoachPrompt.Build(game, "John", CoachTone.Honest).User;
         foreach (var tone in Enum.GetValues<CoachTone>())
-            Assert.Equal(rest + CoachPrompt.ToneBlock(tone), CoachPrompt.Build(DashboardFixture.Game(At, win: true), "John", tone).System);
+        {
+            var prompt = CoachPrompt.Build(game, "John", tone);
+            Assert.Equal(rest + CoachPrompt.ToneBlock(tone), prompt.System);
+            Assert.Equal(user, prompt.User); // the tone never touches the numbers
+        }
         Assert.Contains("You are John Debrief", rest);
+    }
+
+    [Fact]
+    public void Tones_differ_and_none_swears_or_hands_the_model_a_line()
+    {
+        var blocks = Enum.GetValues<CoachTone>().Select(CoachPrompt.ToneBlock).ToList();
+        Assert.Equal(3, blocks.Distinct().Count());
+        foreach (var tone in Enum.GetValues<CoachTone>())
+            Assert.Contains("No swearing", CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John", tone).System);
+        // Attitude only: a quoted example would come back word for word.
+        Assert.All(blocks, b => Assert.DoesNotContain('"', b));
+        Assert.Contains("no catchphrases", CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John").System);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace CouchDebrief.Core;
 
@@ -16,6 +17,9 @@ public sealed record Settings
     public string AiModel { get; init; } = "";
     /// <summary>API key encrypted for the current Windows user (DPAPI), base64. Never stored in plain text.</summary>
     public string? AiKeyProtected { get; init; }
+    /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
+    [JsonConverter(typeof(ToneConverter))]
+    public CoachTone CoachTone { get; init; } = CoachTone.Honest;
 
     public string CoachName => $"{CoachFirst} Debrief";
     public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
@@ -38,4 +42,20 @@ public sealed record Settings
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
     }
+}
+
+/// <summary>Stores the tone as a word; anything it does not know (a newer tone, a number, null) reads as Honest instead of failing the whole file.</summary>
+sealed class ToneConverter : JsonConverter<CoachTone>
+{
+    public override bool HandleNull => true;
+
+    public override CoachTone Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var word = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
+        reader.Skip(); // steps over an object or array; no-op on a single value
+        // Names only: Enum.TryParse would also take "7" or "-1".
+        return Enum.GetValues<CoachTone>().Where(t => t.ToString().Equals(word, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(CoachTone.Honest).First();
+    }
+
+    public override void Write(Utf8JsonWriter writer, CoachTone value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
