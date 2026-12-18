@@ -47,6 +47,37 @@
         <Style Selector="RadioButton.persona TextBlock.desc">
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
+        <!-- Player rows ("Which one is you?") reuse the tone rows' shape; a slimmer row without a portrait. -->
+        <Style Selector="RadioButton.persona.player /template/ Border#card">
+            <Setter Property="Padding" Value="16,10,14,10" />
+        </Style>
+        <Style Selector="RadioButton.persona.player:focus-visible /template/ Border#card">
+            <Setter Property="Padding" Value="15,9,13,9" />
+        </Style>
+        <!-- "Found automatically": a quiet tag, Paper on Seam; never Marigold (that is the fix) or coral (that is action). -->
+        <Style Selector="Border.found">
+            <Setter Property="Background" Value="{StaticResource SeamBrush}" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="7,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Border.found TextBlock">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.who">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="16,10,10,10" />
+        </Style>
+        <Style Selector="ProgressBar.looking">
+            <Setter Property="Foreground" Value="{StaticResource ShellBrush}" />
+            <Setter Property="Background" Value="{StaticResource SeamBrush}" />
+            <Setter Property="MinHeight" Value="3" />
+            <Setter Property="Height" Value="3" />
+        </Style>
     </Window.Styles>
 
     <Grid RowDefinitions="*,Auto">
@@ -68,6 +99,58 @@
                         <TextBlock Classes="muted" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
                     </StackPanel>
                 </Grid>
+
+                <!-- "You": who John coaches, and "That's not me". -->
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="You" />
+                    <Border Classes="who" IsVisible="{Binding IsLooking}">
+                        <StackPanel Spacing="10" Margin="0,2,6,4">
+                            <TextBlock Classes="muted" Text="{Binding LookingLine}" TextWrapping="Wrap" />
+                            <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Looking for you in your replays" />
+                        </StackPanel>
+                    </Border>
+                    <Border Classes="who" IsVisible="{Binding ShowPlayerRow}">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel Spacing="1" VerticalAlignment="Center">
+                                <TextBlock Classes="display" FontSize="17" Text="{Binding PlayerName}" />
+                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PlayerLine}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" Classes="quiet" Content="That's not me" VerticalAlignment="Center"
+                                    Command="{Binding NotMeCommand}" />
+                        </Grid>
+                    </Border>
+                    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsNoReplays}"
+                               Text="{Binding NoReplaysLine}" />
+
+                    <!-- The list opens in place of the row; picking a row closes it. -->
+                    <StackPanel Classes="reveal">
+                        <StackPanel Spacing="8" IsVisible="{Binding PickerOpen}">
+                            <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                            <TextBlock Classes="display" FontSize="17" Text="Which one is you?" />
+                            <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlayerChoice">
+                                        <RadioButton Classes="persona player" GroupName="player" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
+                                                     Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
+                                                     CommandParameter="{Binding}">
+                                            <StackPanel Spacing="1">
+                                                <WrapPanel ItemSpacing="8">
+                                                    <TextBlock Classes="display" FontSize="16" Text="{Binding Name}" />
+                                                    <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
+                                                </WrapPanel>
+                                                <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
+                                            </StackPanel>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="Your coach" />
