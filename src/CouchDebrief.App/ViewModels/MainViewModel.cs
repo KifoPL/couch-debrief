@@ -404,27 +404,43 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         e.TakeState = state;
     }
 
-    /// <summary>A new player was picked in Settings: tonight's replays read for the previous one are read again.</summary>
+    /// <summary>Bumped by a pick in Settings; a replay read started under an older one drops its result.</summary>
+    int _generation;
+
+    /// <summary>
+    /// A new player was picked in Settings: tonight is rebuilt from scratch. Entries, takes and the summary are dropped
+    /// (pending takes and summaries see their ask count move and discard their answer) and tonight's replay files are
+    /// read again for the current player. A pick during those reads starts over the same way.
+    /// </summary>
     public Task OnPlayerChanged(CancellationToken ct = default)
     {
-        if (Analyze is not { } analyze) return Task.CompletedTask;
-        var stale = Replays.Where(r => r.Game is { } g && !History.IsFor(g) && r.Path is not null).ToList();
-        foreach (var r in stale)
-        {
-            r.Game = null;
-            r.Vs = null;
-            r.Title = "New replay";
-            r.Details = "Reading the replay…";
-            SetTake(r, TakeState.None);
-        }
+        _generation++;
+        var tonight = Replays.Reverse().Where(r => r.Path is not null).ToList(); // oldest first
+        foreach (var r in Replays) r.Asks++;
+        _summaryAsks++;
+        Summary = null;
+        SummaryTake = "";
+        SetSummary(TakeState.None);
+        _analysing = 0;
+        _summaryWaits = !GameRunning && tonight.Count > 0; // the game already closed: sum up again once all are read
+        Replays.Clear();
+        Latest = null;
+        OnPropertyChanged(nameof(HasReplays));
+        OnPropertyChanged(nameof(ShowSession));
+        OnPropertyChanged(nameof(Status));
         Refresh();
         NotifyHero();
-        return Task.WhenAll(stale.Select(r => Fill(r, r.Path!, analyze, ct)));
+
+        _analysing++; // held while the reads start, so one finishing at once cannot sum up the night early
+        foreach (var old in tonight) _ = Add(old.Path!, old.Saved, ct);
+        Settled(ct);
+        return Task.CompletedTask;
     }
 
-    public Task OnReplaySaved(string path, CancellationToken ct = default)
+    public Task OnReplaySaved(string path, CancellationToken ct = default) => Add(path, Clock(), ct);
+
+    Task Add(string path, DateTime now, CancellationToken ct)
     {
-        var now = Clock();
         var entry = new ReplayEntry(now.ToString("HH:mm"), "New replay") { Saved = now, Path = path };
         Replays.Insert(0, entry);
         Latest = entry;
@@ -437,15 +453,14 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     async Task Fill(ReplayEntry entry, string path, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> analyze, CancellationToken ct)
     {
+        var generation = _generation; // a pick meanwhile rebuilds tonight and reads this replay again itself
         _analysing++;
         var analysed = false;
         try
         {
             var written = File.Exists(path) ? File.GetLastWriteTimeUtc(path) : Clock().ToUniversalTime();
-            var player = History.PlayerId;
-            var game = await Task.Run(() => analyze(path, ct), ct);
-            // A new player was picked in Settings while this was read: read it again for them, once.
-            if (History.PlayerId != player) game = await Task.Run(() => analyze(path, ct), ct);
+            var game = await analyze(path, ct);
+            if (generation != _generation) return;
             if (game is not null && !History.Add(game, written)) game = null;
             if (game is null) { entry.Details = "Couldn't find you in this replay."; return; }
             entry.Title = GameNotes.Headline(game);
@@ -453,7 +468,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             entry.IsWin = game.Result == "W";
             entry.Game = game;
             await Task.Run(History.Save, ct);
-            if (!History.IsFor(game)) return; // picked away during the save: OnPlayerChanged reads it again
+            if (generation != _generation) return;
             entry.Vs = Baseline.Compare(game, History.Games());
             Refresh();
             analysed = true;
@@ -464,10 +479,15 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         }
         finally
         {
-            // The game closed while replays were still being read: once the last one is in, sum up the whole session.
-            if (--_analysing == 0 && _summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
+            if (generation == _generation) Settled(ct);
         }
         if (analysed) await AskTake(entry, ct);
+    }
+
+    /// <summary>The game closed while replays were still being read: once the last one is in, sum up the whole session.</summary>
+    void Settled(CancellationToken ct)
+    {
+        if (--_analysing == 0 && _summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
     }
 
     // ---- The session: games saved since Rocket League started, summed up when it closes ----
@@ -525,8 +545,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     static string Played(TimeSpan t) => t.TotalMinutes < 60 ? $"{Math.Max(1, (int)t.TotalMinutes)} min" : CoachLine.Duration(t);
 
     /// <summary>This session's analysed games, oldest first.</summary>
-    /// <summary>Tonight's games, only those read for the current player (a pick in Settings changes who that is).</summary>
-    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Where(History.IsFor).Reverse()];
+    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
 
     void StartSession()
     {
