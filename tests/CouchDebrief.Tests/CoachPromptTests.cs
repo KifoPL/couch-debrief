@@ -57,6 +57,40 @@ public class CoachPromptTests
     }
 
     [Fact]
+    public void Prompt_carries_the_dashboard_focus_and_what_stood_out_so_double_commits_do_not_drown_the_rest()
+    {
+        var game = DashboardFixture.Game(At, win: true, dc: 7);
+        var usual = new GameVsUsual(true, 12,
+        [
+            new("double_commits", "Double commits", 7, 7.4, true, false),     // about usual: nothing to say
+            new("missed_shots", "Missed shots", 4, 1, true, false),           // far worse than usual
+        ]);
+        var focus = new WinLossStat("missed_shots", "Missed shots", 0.5, 2.0, true);
+
+        var (system, user) = CoachPrompt.Build(game, "John", usual: usual, focus: focus);
+        using var stats = JsonDocument.Parse(user);
+
+        Assert.Equal("missed_shots", stats.RootElement.GetProperty("stands_out").GetString());
+        var f = stats.RootElement.GetProperty("focus");
+        Assert.Equal("missed_shots", f.GetProperty("stat").GetString());
+        Assert.Equal((0.5, 2.0), (f.GetProperty("per_win").GetDouble(), f.GetProperty("per_loss").GetDouble()));
+        // one double commit count and the one while behind, not four variants of the same thing
+        Assert.False(stats.RootElement.TryGetProperty("dc_strict", out _));
+        Assert.False(stats.RootElement.TryGetProperty("dc_def", out _));
+        Assert.Contains("stands_out", system);
+        Assert.Contains("focus", system);
+        Assert.Contains("close to its usual value", system);
+    }
+
+    [Fact]
+    public void Without_a_baseline_or_focus_the_prompt_names_neither()
+    {
+        using var stats = JsonDocument.Parse(CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John").User);
+        Assert.False(stats.RootElement.TryGetProperty("stands_out", out _));
+        Assert.False(stats.RootElement.TryGetProperty("focus", out _));
+    }
+
+    [Fact]
     public void An_untracked_player_still_gets_result_and_score()
     {
         var game = DashboardFixture.Game(At, win: true) with { Me = "someone else" };

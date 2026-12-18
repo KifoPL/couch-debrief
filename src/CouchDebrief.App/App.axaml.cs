@@ -51,7 +51,7 @@ public partial class App : Application
                 AppVersion = updater.Version,
                 OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
-                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot),
+                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
                     AskCopilot),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
@@ -91,6 +91,7 @@ public partial class App : Application
             };
 
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
+            SingleInstance.OnStartedAgain(() => Dispatcher.UIThread.Post(ShowMainWindow), _cts.Token);
             _ = _vm.CheckForUpdate(_cts.Token);
         }
         base.OnFrameworkInitializationCompleted();
@@ -255,6 +256,7 @@ public partial class App : Application
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
         desktop.MainWindow ??= new MainWindow { DataContext = _vm };
         desktop.MainWindow.Show();
+        if (desktop.MainWindow.WindowState == WindowState.Minimized) desktop.MainWindow.WindowState = WindowState.Normal;
         desktop.MainWindow.Activate();
     }
 
