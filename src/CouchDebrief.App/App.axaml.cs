@@ -266,7 +266,7 @@ public partial class App : Application
         {
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
-            CheckPlan = CopilotCoach.CheckPlanAsync,
+            CheckPlan = (token, ct) => CopilotCoach.CheckPlanAsync(token, ct),
         };
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };

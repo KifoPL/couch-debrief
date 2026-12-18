@@ -56,6 +56,13 @@ public partial class SettingsWindow : Window
         if (DataContext is SettingsViewModel vm) vm.CopyText = text => _ = Clipboard?.SetTextAsync(text);
     }
 
+    /// <summary>Closing the window mid sign-in stops it: no polling GitHub for a window that is gone.</summary>
+    protected override void OnClosed(EventArgs e)
+    {
+        base.OnClosed(e);
+        (DataContext as SettingsViewModel)?.StopSignIn();
+    }
+
     protected override void OnKeyDown(KeyEventArgs e)
     {
         // Esc closes the list without a change (unsure keeps it open: it is the question).

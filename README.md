@@ -31,7 +31,7 @@ an API key. Sign out removes it from this PC; to revoke the app's access too, us
 
 Every push to `main` is built by CI and published as the **dev** pre-release on the Releases page:
 a zip with `CouchDebrief.exe` (self-contained, no .NET install needed), `tools\rrrocket.exe` and the GitHub Copilot
-runtime in `runtimes\win-x64\native` (about 400 MB unpacked).
+runtime in `runtimes\win-x64\native` (a zip of about 223 MB, about 523 MB unpacked).
 It is not code-signed yet, so SmartScreen warns on first run.
 
 ## Build

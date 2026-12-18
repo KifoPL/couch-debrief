@@ -42,6 +42,7 @@ public partial class SettingsViewModel
     /// <summary>"Getting a code…" shows only after this, so a fast reply doesn't flicker the button.</summary>
     public TimeSpan PendingLabelDelay { get; init; } = TimeSpan.FromMilliseconds(180);
     CancellationTokenSource? _signIn;
+    bool _signedOut; // Sign out pressed and not undone; a sign-in started since doesn't change that until it succeeds
 
     void InitCopilot(Settings settings)
     {
@@ -145,6 +146,7 @@ public partial class SettingsViewModel
             State = CopilotState.Checking;
             var account = await CheckPlan(token, cts.Token);
             _copilotToken = token;
+            _signedOut = false;
             CopilotLogin = account.Login;
             CopilotPlan = account.Plan;
             State = CopilotState.SignedIn;
@@ -175,10 +177,17 @@ public partial class SettingsViewModel
     [RelayCommand]
     void CancelSignIn()
     {
+        StopSignIn();
+        PendingSignOut = _signedOut;
+        State = (_copilotToken is not null || _original.CopilotTokenProtected is not null) && CopilotLogin is not null && !_signedOut
+            ? CopilotState.SignedIn : CopilotState.SignedOut;
+    }
+
+    /// <summary>Drops a sign-in still running, so closing the window stops polling GitHub. Leaves the window's state alone.</summary>
+    public void StopSignIn()
+    {
         _signIn?.Cancel();
         _signIn = null;
-        State = (_copilotToken is not null || _original.CopilotTokenProtected is not null) && CopilotLogin is not null && !PendingSignOut
-            ? CopilotState.SignedIn : CopilotState.SignedOut;
     }
 
     [RelayCommand]
@@ -194,14 +203,14 @@ public partial class SettingsViewModel
     [RelayCommand]
     void SignOut()
     {
-        PendingSignOut = true;
+        PendingSignOut = _signedOut = true;
         State = CopilotState.SignedOut;
     }
 
     [RelayCommand]
     void UndoSignOut()
     {
-        PendingSignOut = false;
+        PendingSignOut = _signedOut = false;
         State = CopilotState.SignedIn;
     }
 
@@ -214,10 +223,12 @@ public partial class SettingsViewModel
     }
 
     /// <summary>What Save writes for Copilot: the token encrypted like the API key, the login, and whether Copilot is the pick.
-    /// Without a new sign-in it keeps the app's current token: a take may have refreshed it (and retired the old pair) while this was open.</summary>
+    /// Without a new sign-in it keeps the app's current token: a take may have refreshed it (and retired the old pair) while this was open.
+    /// Only Sign out drops it; a sign-in that failed or was cancelled leaves the saved account as it was.</summary>
     (bool Use, string? Token, string? Login) CopilotToSave(Settings now)
     {
-        if (State != CopilotState.SignedIn || PendingSignOut) return (false, null, null);
+        if (_signedOut) return (false, null, null);
+        if (State != CopilotState.SignedIn) return (false, now.CopilotTokenProtected, now.CopilotLogin);
         return (Provider is { IsCopilot: true }, _copilotToken is not null ? ApiKeyProtector.Protect(_copilotToken.ToJson()) : now.CopilotTokenProtected, CopilotLogin);
     }
 }
