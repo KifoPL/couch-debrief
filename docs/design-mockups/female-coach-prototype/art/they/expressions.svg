@@ -1,0 +1,303 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="800" viewBox="0 0 2048 1024">
+  <g id="john-smug" transform="translate(0,0)">
+    <path id="smug-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="smug-brow-left" transform="translate(186,117) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="smug-brow-right" transform="translate(326,108) rotate(-5)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="smug-body">
+      <path id="smug-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="smug-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="smug-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="smug-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="smug-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="smug-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="smug-stick-left" transform="translate(186,206)">
+    <circle id="smug-well-left" r="54" fill="#FFF9F2"/>
+    <g id="smug-cap-left" transform="translate(10,9) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="smug-lid-left" d="M-60,-60 L60,-60 L60,-7 L53.5,-7 C21.4,-7 -21,-13 -52.4,-13 L-60,-13 Z" fill="#FF5B3A"/>
+    <path id="smug-lowlid-left" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="smug-lidline-left" d="M53.5,-7 C21.4,-7 -21,-13 -52.4,-13" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="smug-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="smug-stick-right" transform="translate(326,206)">
+    <circle id="smug-well-right" r="54" fill="#FFF9F2"/>
+    <g id="smug-cap-right" transform="translate(10,9) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="smug-lid-right" d="M-60,-60 L60,-60 L60,-5 L53.8,-5 C21.5,-5 -21.6,3 -53.9,3 L-60,3 Z" fill="#FF5B3A"/>
+    <path id="smug-lowlid-right" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="smug-lidline-right" d="M53.8,-5 C21.5,-5 -21.6,3 -53.9,3" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="smug-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="smug-mouth" transform="translate(256,300)">
+      <path id="smug-mouth-shadow" transform="translate(0,9)" d="M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="smug-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="1"/>
+      <path id="smug-mouth-shape" d="M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="smug-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-unimpressed" transform="translate(512,0)">
+    <path id="unimpressed-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="unimpressed-brow-left" transform="translate(186,122) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="unimpressed-brow-right" transform="translate(326,122) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="unimpressed-body">
+      <path id="unimpressed-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="unimpressed-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="unimpressed-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="unimpressed-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="unimpressed-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="unimpressed-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="unimpressed-stick-left" transform="translate(186,206)">
+    <circle id="unimpressed-well-left" r="54" fill="#FFF9F2"/>
+    <g id="unimpressed-cap-left" transform="translate(0,6) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="unimpressed-lid-left" d="M-60,-60 L60,-60 L60,-2 L54,-2 C21.6,-2 -21.6,-2 -54,-2 L-60,-2 Z" fill="#FF5B3A"/>
+    <path id="unimpressed-lowlid-left" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="unimpressed-lidline-left" d="M54,-2 C21.6,-2 -21.6,-2 -54,-2" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="unimpressed-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="unimpressed-stick-right" transform="translate(326,206)">
+    <circle id="unimpressed-well-right" r="54" fill="#FFF9F2"/>
+    <g id="unimpressed-cap-right" transform="translate(0,6) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="unimpressed-lid-right" d="M-60,-60 L60,-60 L60,-2 L54,-2 C21.6,-2 -21.6,-2 -54,-2 L-60,-2 Z" fill="#FF5B3A"/>
+    <path id="unimpressed-lowlid-right" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="unimpressed-lidline-right" d="M54,-2 C21.6,-2 -21.6,-2 -54,-2" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="unimpressed-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="unimpressed-mouth" transform="translate(256,300)">
+      <path id="unimpressed-mouth-shadow" transform="translate(0,9)" d="M-30,-1 C-21,-0.7 -12.6,0 0,0 C12.6,0 21,2.1 30,3 C21,3.3 12.6,4 0,4 C-12.6,4 -21,0.5 -30,-1 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="unimpressed-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="unimpressed-mouth-shape" d="M-30,-1 C-21,-0.7 -12.6,0 0,0 C12.6,0 21,2.1 30,3 C21,3.3 12.6,4 0,4 C-12.6,4 -21,0.5 -30,-1 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="unimpressed-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-watching" transform="translate(1024,0)">
+    <path id="watching-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="watching-brow-left" transform="translate(186,113) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="watching-brow-right" transform="translate(326,113) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="watching-body">
+      <path id="watching-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="watching-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="watching-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="watching-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="watching-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="watching-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="watching-stick-left" transform="translate(186,206)">
+    <circle id="watching-well-left" r="54" fill="#FFF9F2"/>
+    <g id="watching-cap-left" transform="translate(19,-3) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="watching-lid-left" d="M-60,-60 L60,-60 L60,-44 L31.3,-44 C12.5,-44 -12.5,-44 -31.3,-44 L-60,-44 Z" fill="#FF5B3A"/>
+    <path id="watching-lowlid-left" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="watching-lidline-left" d="M31.3,-44 C12.5,-44 -12.5,-44 -31.3,-44" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="watching-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="watching-stick-right" transform="translate(326,206)">
+    <circle id="watching-well-right" r="54" fill="#FFF9F2"/>
+    <g id="watching-cap-right" transform="translate(19,-3) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="watching-lid-right" d="M-60,-60 L60,-60 L60,-44 L31.3,-44 C12.5,-44 -12.5,-44 -31.3,-44 L-60,-44 Z" fill="#FF5B3A"/>
+    <path id="watching-lowlid-right" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="watching-lidline-right" d="M31.3,-44 C12.5,-44 -12.5,-44 -31.3,-44" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="watching-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="watching-mouth" transform="translate(256,300)">
+      <path id="watching-mouth-shadow" transform="translate(0,9)" d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="watching-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="watching-mouth-shape" d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="watching-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-blink" transform="translate(1536,0)">
+    <path id="blink-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="blink-brow-left" transform="translate(186,119) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="blink-brow-right" transform="translate(326,119) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="blink-body">
+      <path id="blink-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="blink-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="blink-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="blink-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="blink-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="blink-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="blink-stick-left" transform="translate(186,206)">
+    <circle id="blink-well-left" r="54" fill="#FFF9F2"/>
+    <g id="blink-cap-left" transform="translate(9,5) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="blink-lid-left" d="M-60,-60 L60,-60 L60,10 L53.1,10 C21.2,20 -21.2,20 -53.1,10 L-60,10 Z" fill="#FF5B3A"/>
+    <path id="blink-lowlid-left" d="M-60,60 L60,60 L60,10 L53.1,10 C21.2,20 -21.2,20 -53.1,10 L-60,10 Z" fill="#FF5B3A"/>
+    <path id="blink-lidline-left" d="M53.1,10 C21.2,20 -21.2,20 -53.1,10" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="blink-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="blink-stick-right" transform="translate(326,206)">
+    <circle id="blink-well-right" r="54" fill="#FFF9F2"/>
+    <g id="blink-cap-right" transform="translate(9,5) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="blink-lid-right" d="M-60,-60 L60,-60 L60,10 L53.1,10 C21.2,20 -21.2,20 -53.1,10 L-60,10 Z" fill="#FF5B3A"/>
+    <path id="blink-lowlid-right" d="M-60,60 L60,60 L60,10 L53.1,10 C21.2,20 -21.2,20 -53.1,10 L-60,10 Z" fill="#FF5B3A"/>
+    <path id="blink-lidline-right" d="M53.1,10 C21.2,20 -21.2,20 -53.1,10" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="blink-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="blink-mouth" transform="translate(256,300)">
+      <path id="blink-mouth-shadow" transform="translate(0,9)" d="M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="blink-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="1"/>
+      <path id="blink-mouth-shape" d="M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="blink-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-proud" transform="translate(0,512)">
+    <path id="proud-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="proud-brow-left" transform="translate(186,109) rotate(4)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="proud-brow-right" transform="translate(326,109) rotate(-4)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="proud-body">
+      <path id="proud-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="proud-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="proud-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="proud-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="proud-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="proud-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="proud-stick-left" transform="translate(186,206)">
+    <circle id="proud-well-left" r="54" fill="#FFF9F2"/>
+    <g id="proud-cap-left" transform="translate(0,-8) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="proud-lid-left" d="M-60,-60 L60,-60 L60,-40 L36.3,-40 C14.5,-46 -14.5,-46 -36.3,-40 L-60,-40 Z" fill="#FF5B3A"/>
+    <path id="proud-lowlid-left" d="M-60,60 L60,60 L60,14 L52.2,14 C20.9,-12 -20.9,-12 -52.2,14 L-60,14 Z" fill="#FF5B3A"/>
+    <path id="proud-lidline-left" d="M36.3,-40 C14.5,-46 -14.5,-46 -36.3,-40" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="proud-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="proud-stick-right" transform="translate(326,206)">
+    <circle id="proud-well-right" r="54" fill="#FFF9F2"/>
+    <g id="proud-cap-right" transform="translate(0,-8) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="proud-lid-right" d="M-60,-60 L60,-60 L60,-40 L36.3,-40 C14.5,-46 -14.5,-46 -36.3,-40 L-60,-40 Z" fill="#FF5B3A"/>
+    <path id="proud-lowlid-right" d="M-60,60 L60,60 L60,14 L52.2,14 C20.9,-12 -20.9,-12 -52.2,14 L-60,14 Z" fill="#FF5B3A"/>
+    <path id="proud-lidline-right" d="M36.3,-40 C14.5,-46 -14.5,-46 -36.3,-40" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="proud-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="proud-mouth" transform="translate(256,300)">
+      <path id="proud-mouth-shadow" transform="translate(0,9)" d="M-50,-14 C-30,-10 -14,-9 0,-9 C14,-9 30,-10 50,-14 C46,14 26,32 0,32 C-26,32 -46,14 -50,-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="proud-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="proud-mouth-shape" d="M-50,-14 C-30,-10 -14,-9 0,-9 C14,-9 30,-10 50,-14 C46,14 26,32 0,32 C-26,32 -46,14 -50,-14 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="proud-mouth-teeth" d="M-44,-10 C-28,-7 -14,-6 0,-6 C14,-6 28,-7 44,-10 C40,0 22,6 0,6 C-22,6 -40,0 -44,-10 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-asleep" transform="translate(512,512)">
+    <path id="asleep-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="asleep-brow-left" transform="translate(186,124) rotate(-4)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="asleep-brow-right" transform="translate(326,124) rotate(4)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="asleep-body">
+      <path id="asleep-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="asleep-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="asleep-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="asleep-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="asleep-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="asleep-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="asleep-stick-left" transform="translate(186,206)">
+    <circle id="asleep-well-left" r="54" fill="#FFF9F2"/>
+    <g id="asleep-cap-left" transform="translate(0,10) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="asleep-lid-left" d="M-60,-60 L60,-60 L60,6 L53.7,6 C21.5,20 -21.5,20 -53.7,6 L-60,6 Z" fill="#FF5B3A"/>
+    <path id="asleep-lowlid-left" d="M-60,60 L60,60 L60,6 L53.7,6 C21.5,20 -21.5,20 -53.7,6 L-60,6 Z" fill="#FF5B3A"/>
+    <path id="asleep-lidline-left" d="M53.7,6 C21.5,20 -21.5,20 -53.7,6" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="asleep-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="asleep-stick-right" transform="translate(326,206)">
+    <circle id="asleep-well-right" r="54" fill="#FFF9F2"/>
+    <g id="asleep-cap-right" transform="translate(0,10) scale(1)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="asleep-lid-right" d="M-60,-60 L60,-60 L60,6 L53.7,6 C21.5,20 -21.5,20 -53.7,6 L-60,6 Z" fill="#FF5B3A"/>
+    <path id="asleep-lowlid-right" d="M-60,60 L60,60 L60,6 L53.7,6 C21.5,20 -21.5,20 -53.7,6 L-60,6 Z" fill="#FF5B3A"/>
+    <path id="asleep-lidline-right" d="M53.7,6 C21.5,20 -21.5,20 -53.7,6" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="asleep-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="asleep-mouth" transform="translate(256,300)">
+      <path id="asleep-mouth-shadow" transform="translate(0,9)" d="M-9,4 C-9,-1.5 -5,-6 0,-6 C5,-6 9,-1.5 9,4 C9,9.5 5,14 0,14 C-5,14 -9,9.5 -9,4 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="asleep-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="asleep-mouth-shape" d="M-9,4 C-9,-1.5 -5,-6 0,-6 C5,-6 9,-1.5 9,4 C9,9.5 5,14 0,14 C-5,14 -9,9.5 -9,4 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="asleep-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+  <g id="john-shocked" transform="translate(1024,512)">
+    <path id="shocked-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="shocked-brow-left" transform="translate(186,103) rotate(6)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="shocked-brow-right" transform="translate(326,103) rotate(-6)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="shocked-body">
+      <path id="shocked-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="shocked-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="shocked-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="shocked-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="shocked-freckles-left" fill="#D43D22"><circle cx="136" cy="282" r="5.5"/><circle cx="154" cy="291" r="5.5"/><circle cx="172" cy="282" r="5.5"/></g>
+    <g id="shocked-freckles-right" fill="#D43D22"><circle cx="340" cy="282" r="5.5"/><circle cx="358" cy="291" r="5.5"/><circle cx="376" cy="282" r="5.5"/></g>
+    <g id="shocked-stick-left" transform="translate(186,206)">
+    <circle id="shocked-well-left" r="54" fill="#FFF9F2"/>
+    <g id="shocked-cap-left" transform="translate(0,-2) scale(0.62)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="shocked-lid-left" d="M-60,-60 L60,-60 L60,-58 L0,-58 C0,-58 0,-58 0,-58 L-60,-58 Z" fill="#FF5B3A"/>
+    <path id="shocked-lowlid-left" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="shocked-lidline-left" d="M0,-58 C0,-58 0,-58 0,-58" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="shocked-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="shocked-stick-right" transform="translate(326,206)">
+    <circle id="shocked-well-right" r="54" fill="#FFF9F2"/>
+    <g id="shocked-cap-right" transform="translate(0,-2) scale(0.62)">
+      <circle r="27" fill="#1D1B38"/>
+      <circle r="16" fill="#3B3866"/>
+      <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+    </g>
+    <path id="shocked-lid-right" d="M-60,-60 L60,-60 L60,-58 L0,-58 C0,-58 0,-58 0,-58 L-60,-58 Z" fill="#FF5B3A"/>
+    <path id="shocked-lowlid-right" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+    <path id="shocked-lidline-right" d="M0,-58 C0,-58 0,-58 0,-58" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+    <circle id="shocked-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+  </g>
+    <g id="shocked-mouth" transform="translate(256,300)">
+      <path id="shocked-mouth-shadow" transform="translate(0,9)" d="M-19,6 C-19,-7.8 -10.5,-19 0,-19 C10.5,-19 19,-7.8 19,6 C19,19.8 10.5,31 0,31 C-10.5,31 -19,19.8 -19,6 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="shocked-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="shocked-mouth-shape" d="M-19,6 C-19,-7.8 -10.5,-19 0,-19 C10.5,-19 19,-7.8 19,6 C19,19.8 10.5,31 0,31 C-10.5,31 -19,19.8 -19,6 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="shocked-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+  </g>
+</svg>
