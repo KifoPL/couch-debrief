@@ -9,6 +9,23 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.2.0-alpha.1] - 2026-12-20
+
+Pick who coaches you, and Couch Debrief now stays out of Rocket League's way while you play.
+
+### Added
+- Pick your coach in Settings: John (he/him), Jane (she/her) or Jules (they/them). The art, tray icon and the coach's
+  take all follow your pick, and a name you typed is kept when you switch (#57).
+
+### Changed
+- The app uses about a third less memory with its window open (#55).
+
+### Fixed
+- Couch Debrief uses almost no CPU while Rocket League runs. The coach only animates while the app's window is in
+  front, and replays are processed at low priority (#55).
+- Only an installed copy turns on start with Windows, so a test copy can no longer take over the entry (#56).
+- Screen readers now read the name of every Settings field (#56).
+
 ## [0.1.0-alpha.2] - 2026-12-18
 
 A fix-up alpha: John stops harping on double commits and talks about what actually stood out in your game, and a
