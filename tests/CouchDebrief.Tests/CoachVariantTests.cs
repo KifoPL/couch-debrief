@@ -153,6 +153,18 @@ public sealed class CoachVariantTests : IDisposable
     }
 
     [Fact]
+    public void A_null_name_in_the_settings_file_saves_as_the_coach_default()
+    {
+        var vm = new SettingsViewModel(new Settings { CoachVariant = CoachVariant.They, CoachFirstName = null! });
+        Assert.Equal("", vm.CoachFirstName);
+
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal("Jules Debrief", saved!.CoachName);
+    }
+
+    [Fact]
     public void Settings_open_on_the_saved_coach_and_cancel_keeps_it()
     {
         var vm = new SettingsViewModel(new Settings { CoachVariant = CoachVariant.She, CoachFirstName = "" });

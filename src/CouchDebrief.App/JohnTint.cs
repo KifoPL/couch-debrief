@@ -1,4 +1,3 @@
-using Avalonia.Data.Converters;
 using Avalonia.Platform;
 using CouchDebrief.Core;
 
@@ -29,11 +28,4 @@ public static class JohnTint
         foreach (var (from, to) in Pairs[tone]) svg = svg.Replace(from, to, StringComparison.OrdinalIgnoreCase); // no target is another pair's source
         return Cache[(asset, tone)] = svg;
     }
-
-    /// <summary>MultiBinding: [asset path, CoachTone] → tinted SVG markup for <c>Svg.Source</c>; updates live when either changes.</summary>
-    public static readonly IMultiValueConverter Converter = new FuncMultiValueConverter<object?, string?>(values =>
-    {
-        var v = values.ToList();
-        return v is [string asset, CoachTone tone] ? Load(asset, tone) : null;
-    });
 }
