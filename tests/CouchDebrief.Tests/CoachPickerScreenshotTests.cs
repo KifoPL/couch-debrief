@@ -9,6 +9,7 @@ using CouchDebrief.App.John;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.App.Views;
 using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
@@ -114,6 +115,65 @@ public partial class ScreenshotTests
         }
         Assert.True(vm.IsThey);
         w.Close();
+    }, CancellationToken.None);
+
+    /// <summary>Stage 02 of the approved shots: keyboard focus on Jane's tile, John still picked; the ring is on her tile only.</summary>
+    [Fact]
+    public Task Settings_coach_focus_renders() => Session.Dispatch(() =>
+    {
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
+        foreach (var (size, width) in new[] { ("600x720", 600.0), ("480x720", 480.0) })
+        {
+            var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, false, $"coach focus {size}");
+            var tiles = CoachTiles(w);
+            Assert.True(tiles[1].Focus(NavigationMethod.Tab));
+            w.UpdateLayout();
+            var rings = tiles.Select(t => t.GetVisualDescendants().OfType<Border>().First(b => b.Name == "card").BorderThickness.Left).ToArray();
+            Assert.Equal([1.0, 2.0, 1.0], rings);
+            Assert.True(vm.IsHe);
+            Keep(w, $"settings-coach-02-focus-she-{size}");
+            w.Close();
+        }
+    }, CancellationToken.None);
+
+    /// <summary>Stage 02 of the dashboard shots: the saved coach's take on a game, drawn as that coach in the roast clip.</summary>
+    [Theory]
+    [InlineData(CoachVariant.He)]
+    [InlineData(CoachVariant.She)]
+    [InlineData(CoachVariant.They)]
+    public Task Dashboard_take_shows_the_saved_coach(CoachVariant variant) => Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try
+        {
+            var now = new DateTime(2026, 12, 17, 20, 30, 0);
+            var clock = now;
+            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x", CoachVariant = variant, CoachFirstName = "" })
+            {
+                History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
+                PlaySessions = [new(now.AddMinutes(-41), now)],
+                Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
+                AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+            };
+            for (var i = 0; i < Tonight.Length; i++)
+            {
+                clock = Dashboard.PlayedAt(Tonight[i].Game)!.Value;
+                var saving = vm.OnReplaySaved(i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                while (!saving.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            }
+            clock = now;
+            vm.Refresh();
+            Assert.True(vm.HeroTakes);
+            foreach (var (size, width) in new[] { ("960x680", 960.0), ("720x680", 720.0) })
+            {
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"take {variant} {size}");
+                Assert.Equal(variant, HeaderJohn(w).Variant);
+                Assert.Equal(vm.JohnReaction, HeaderJohn(w).Reaction);
+                Keep(w, $"main-coach-{variant.ToString().ToLowerInvariant()}-02-take-{size}");
+                w.Close();
+            }
+        }
+        finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
     /// <summary>The tone portraits are the picked coach's drawings in their own colours whatever tone is picked; only the coach is tinted.</summary>
