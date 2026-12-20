@@ -3,12 +3,19 @@ using System.Text.Json.Serialization;
 
 namespace CouchDebrief.Core;
 
+/// <remarks>
+/// A property with a default other than the type's own uses <c>set</c>, not <c>init</c>: the compile-time JSON reader
+/// (Native AOT) fills a missing init-only property with the type's default, so an older file would lose these defaults.
+/// </remarks>
 public sealed record Settings
 {
-    /// <summary>The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name.</summary>
-    public string CoachFirstName { get; init; } = "John";
+    /// <summary>
+    /// The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name. Empty (the default) means the
+    /// picked coach's own name (<see cref="Coaches.DefaultFirst"/>), so a file without a name follows its coach.
+    /// </summary>
+    public string CoachFirstName { get; set; } = "";
     public string? ReplayFolderOverride { get; init; }
-    public bool StartWithWindows { get; init; } = true;
+    public bool StartWithWindows { get; set; } = true;
     /// <summary>The coached player's key (<c>PlayerIdentity.Key</c>: an online id such as a SteamID64, or "epic:…" for OnlineID-0 players), found from the replays on first use.</summary>
     public string? PlayerId { get; init; }
     /// <summary>The coached player's in-game name, so Settings can show it before any replay is read.</summary>
@@ -21,8 +28,8 @@ public sealed record Settings
     [JsonIgnore] public string? Detected => DetectedPlayerId ?? (PlayerPicked ? null : PlayerId);
 
     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
-    public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";
-    public string AiModel { get; init; } = "";
+    public string AiBaseUrl { get; set; } = "https://openrouter.ai/api/v1";
+    public string AiModel { get; set; } = "";
     /// <summary>API key encrypted for the current Windows user (DPAPI), base64. Never stored in plain text.</summary>
     public string? AiKeyProtected { get; init; }
     /// <summary>The coach talks through the player's GitHub Copilot plan instead of the endpoint above, which stays saved for switching back.</summary>
@@ -32,13 +39,13 @@ public sealed record Settings
     /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
     public string? CopilotLogin { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
-    [JsonConverter(typeof(ToneConverter))]
-    public CoachTone CoachTone { get; init; } = CoachTone.Honest;
+    public CoachTone CoachTone { get; set; } = CoachTone.Honest;
+    /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
+    public CoachVariant CoachVariant { get; set; } = CoachVariant.He;
 
     public string CoachName => $"{CoachFirst} Debrief";
-    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
-
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? Coaches.DefaultFirst(CoachVariant) : CoachFirstName.Trim();
+    [JsonIgnore] public Pronouns CoachPronouns => Coaches.PronounsOf(CoachVariant);
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchDebrief", "settings.json");
@@ -46,7 +53,7 @@ public sealed record Settings
     public static Settings Load(string? path = null)
     {
         path ??= DefaultPath;
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new() : new(); }
+        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : new(); }
         catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
     }
 
@@ -54,22 +61,28 @@ public sealed record Settings
     {
         path ??= DefaultPath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        File.WriteAllText(path, JsonSerializer.Serialize(this, CoreJson.Default.Settings));
     }
 }
 
-/// <summary>Stores the tone as a word; anything it does not know (a newer tone, a number, null) reads as Honest instead of failing the whole file.</summary>
-sealed class ToneConverter : JsonConverter<CoachTone>
+/// <summary>
+/// Stores an enum as its name; anything it does not know (a newer value, a number, null) reads as the fallback instead of
+/// failing the whole file.
+/// </summary>
+abstract class WordConverter<T>(T fallback) : JsonConverter<T> where T : struct, Enum
 {
     public override bool HandleNull => true;
 
-    public override CoachTone Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         var word = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
         reader.Skip(); // steps over an object or array; no-op on a single value
         // Names only: Enum.TryParse would also take "7" or "-1".
-        return Enum.GetValues<CoachTone>().Where(t => t.ToString().Equals(word, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(CoachTone.Honest).First();
+        return Enum.GetValues<T>().Where(t => t.ToString().Equals(word, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(fallback).First();
     }
 
-    public override void Write(Utf8JsonWriter writer, CoachTone value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
+
+sealed class ToneConverter() : WordConverter<CoachTone>(CoachTone.Honest);
+sealed class VariantConverter() : WordConverter<CoachVariant>(CoachVariant.He);

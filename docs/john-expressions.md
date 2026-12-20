@@ -176,3 +176,31 @@ The cable tip, the face and mouth drag and the cursor-following caps are springs
 |---|---|---|
 | hard hat | `engineer-helmet` > `-dome`, `-ridge`, `-shine`, `-brim` | after `mouth`, origin (256, 96); `#FFC531` with `#E59F12` ridge and brim |
 | wrench | `engineer-wrench` > `-handle`, `-handle-shade`, `-hole`, `-head` | last, origin = handle foot (86, 444), rotated -10; steel `#B4BACE`, shade `#7F86A3` |
+
+## Coach variants: Jane (she) and Jules (they)
+
+The player picks the coach in Settings. All three are this drawing with one added part each; nothing else moves (same geometry, pivots, ids, palette and node counts), so the rig, the clips and the tone tint work for every coach. Jane and Jules have their own copies of the app's John files with the same names in `Assets/john/she/` and `Assets/john/they/` (base pose, couch, engineer, tone portraits, icons, `tray/`); a file a coach lacks falls back to John's (`CoachArt`). Default first names and pronouns live in `Coaches` (`CouchDebrief.Core`).
+
+| coach | added part | ids |
+|---|---|---|
+| John (he/him) | none | |
+| Jane (she/her) | three eyelashes per eye on the outer half of the upper lid | `lash-left`, `lash-right` (prefixed like every part: `smug-lash-left`, `engineer-lash-left`) |
+| Jules (they/them) | three freckles per cheek | `freckles-left`, `freckles-right` |
+
+**Lashes**: one path per eye, drawn last inside the stick group, after the rim. Ink `#1D1B38`, stroke 6, round caps, never tinted. Generated from the upper lid triplet like the lids (stick-local, R = 54, `s` = -1 left eye, +1 right eye):
+
+```
+for (X, deg, L) in (20, 8, 17), (34, 30, 20), (47, 52, 18):
+  bx   = s * X
+  by   = y of the upper lid edge (the lidline cubic) at x = bx;
+         past the lid's end: max(-sqrt(R^2 - bx^2), the lid's end height)   (the well's top edge, or the lid where it covers the well)
+  ctrl = (bx + s*sin(0.3*deg)*0.55*L, by - cos(0.3*deg)*0.55*L)
+  tip  = (bx + s*sin(deg)*L,          by - cos(deg)*L)
+  d   += M bx,by Q ctrl tip
+```
+
+`JohnRig` applies it every frame to the animated lid (gaze and blink included), so the lashes ride every clip. Pixel icons: an ink `lash` group at the end of `john` (32 px: two 2-pixel ticks per eye; 16 px: one pixel per eye).
+
+**Freckles**: two static groups between `body` (and the Gentle blush) and `stick-left`, three circles r 5.5 each in the shade colour, so the tone tint recolours them. 512 frame centres: left (136, 282), (154, 291), (172, 282); right (340, 282), (358, 291), (376, 282). They move with the body only. Pixel icons: a shade `freckles` group at the end of `john` (32 px: two pixels per cheek on row 21; 16 px: two per cheek on rows 8 and 9).
+
+`header.svg` and `footer.svg` exist for John only and are website and README art; the app has no footer.

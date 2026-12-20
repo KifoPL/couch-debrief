@@ -4,14 +4,20 @@ namespace CouchDebrief.Core;
 
 /// <summary>
 /// Waits for the game process, and while it runs reports each new replay once its file stops growing.
-/// Polling instead of FileSystemWatcher: the game writes replays in several bursts, and a 5 s poll is plenty.
+/// Light on purpose, so it never costs the game a frame: while the game is closed it looks for the process every
+/// interval (about a millisecond of work); while it runs it does nothing at all until the replay folder changes
+/// (FileSystemWatcher) or the game exits (a wait on the process handle).
 /// </summary>
-public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = null, TimeSpan? settle = null)
+public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = null, Func<CancellationToken, Task>? waitForExit = null,
+    TimeSpan? settle = null)
 {
-    readonly Func<bool> _isRunning = isRunning ?? (() => Process.GetProcessesByName(game.ProcessName).Length > 0);
+    readonly Func<bool> _isRunning = isRunning ?? (() => CountProcesses(game.ProcessName) > 0);
+    readonly Func<CancellationToken, Task> _waitForExit = waitForExit ?? (ct => WaitForExitAsync(game.ProcessName, ct));
     readonly TimeSpan _settle = settle ?? TimeSpan.FromSeconds(5);
     readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
-    bool _wasRunning;
+    readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase); // touched, not yet settled; locked
+    readonly SemaphoreSlim _nudge = new(0);
+    DateTime _sinceUtc = DateTime.MaxValue; // replays made before the game started are not news
 
     public event Action<bool>? GameRunningChanged;
     public event Action<string>? ReplaySaved;
@@ -20,34 +26,111 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
     {
         while (!ct.IsCancellationRequested)
         {
-            Tick(DateTime.UtcNow);
+            while (!_isRunning()) await Task.Delay(interval, ct).ConfigureAwait(false);
+            Started(DateTime.UtcNow);
+            using (var folder = WatchFolder())
+            using (var session = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                var exit = WaitOrPollAsync(interval, ct);
+                while (!exit.IsCompleted)
+                {
+                    bool waiting;
+                    lock (_pending) waiting = _pending.Count > 0;
+                    var nudged = _nudge.WaitAsync(waiting ? _settle : Timeout.InfiniteTimeSpan, session.Token);
+                    await Task.WhenAny(exit, nudged).ConfigureAwait(false);
+                    Flush(DateTime.UtcNow);
+                }
+                session.Cancel(); // the last wait for a change ends with the game
+                await exit.ConfigureAwait(false); // rethrows a cancel
+            }
+            Flush(DateTime.UtcNow.Add(_settle)); // the game is gone: whatever it wrote is done
+            GameRunningChanged?.Invoke(false);
             await Task.Delay(interval, ct).ConfigureAwait(false);
         }
     }
 
-    /// <summary>One poll. Public so tests can drive it without timers.</summary>
-    public void Tick(DateTime nowUtc)
+    /// <summary>The game just started (public so tests can drive it without a process).</summary>
+    public void Started(DateTime nowUtc)
     {
-        var running = _isRunning();
-        if (running != _wasRunning)
-        {
-            _wasRunning = running;
-            if (running) Snapshot(); // replays saved before this session are not news
-            GameRunningChanged?.Invoke(running);
-        }
-        if (!running || !Directory.Exists(game.ReplayFolder)) return;
+        _sinceUtc = nowUtc.AddSeconds(-2); // file times are coarse
+        lock (_pending) _pending.Clear();
+        GameRunningChanged?.Invoke(true);
+    }
 
-        foreach (var file in Directory.EnumerateFiles(game.ReplayFolder, game.ReplayFilter))
+    /// <summary>A file in the replay folder was made or written to.</summary>
+    public void Notice(string path)
+    {
+        lock (_pending) _pending.Add(path);
+        _nudge.Release();
+    }
+
+    /// <summary>Reports the touched replays that stopped growing; the rest wait for the next change or check.</summary>
+    public void Flush(DateTime nowUtc)
+    {
+        string[] touched;
+        lock (_pending) touched = [.. _pending];
+        foreach (var file in touched)
         {
-            if (_seen.Contains(file) || nowUtc - File.GetLastWriteTimeUtc(file) < _settle) continue;
+            var settled = false;
+            try
+            {
+                var info = new FileInfo(file);
+                if (!info.Exists || _seen.Contains(file) || info.CreationTimeUtc < _sinceUtc) { Drop(file); continue; }
+                settled = nowUtc - info.LastWriteTimeUtc >= _settle;
+            }
+            catch (IOException) { } // still locked by the game: try again later
+            catch (UnauthorizedAccessException) { Drop(file); continue; }
+            if (!settled) continue;
+            Drop(file);
             _seen.Add(file);
             ReplaySaved?.Invoke(file);
         }
+
+        void Drop(string file) { lock (_pending) _pending.Remove(file); }
     }
 
-    void Snapshot()
+    FileSystemWatcher? WatchFolder()
     {
-        if (!Directory.Exists(game.ReplayFolder)) return;
-        foreach (var file in Directory.EnumerateFiles(game.ReplayFolder, game.ReplayFilter)) _seen.Add(file);
+        if (!Directory.Exists(game.ReplayFolder)) return null;
+        try
+        {
+            var w = new FileSystemWatcher(game.ReplayFolder, game.ReplayFilter)
+            {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+            };
+            w.Created += (_, e) => Notice(e.FullPath);
+            w.Changed += (_, e) => Notice(e.FullPath);
+            w.Renamed += (_, e) => Notice(e.FullPath);
+            // Too many changes at once overflow the watcher's buffer: look at the whole folder instead.
+            w.Error += (_, _) => { foreach (var f in Directory.EnumerateFiles(game.ReplayFolder, game.ReplayFilter)) Notice(f); };
+            w.EnableRaisingEvents = true;
+            return w;
+        }
+        catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    async Task WaitOrPollAsync(TimeSpan interval, CancellationToken ct)
+    {
+        try { await _waitForExit(ct).ConfigureAwait(false); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            // The process handle could not be opened: fall back to looking now and then.
+            while (_isRunning()) await Task.Delay(interval, ct).ConfigureAwait(false);
+        }
+    }
+
+    static int CountProcesses(string name)
+    {
+        var all = Process.GetProcessesByName(name);
+        foreach (var p in all) p.Dispose();
+        return all.Length;
+    }
+
+    /// <summary>Waits, without polling, until every copy of the game process has exited.</summary>
+    static async Task WaitForExitAsync(string name, CancellationToken ct)
+    {
+        var all = Process.GetProcessesByName(name);
+        try { await Task.WhenAll(all.Select(p => p.WaitForExitAsync(ct))).ConfigureAwait(false); }
+        finally { foreach (var p in all) p.Dispose(); }
     }
 }

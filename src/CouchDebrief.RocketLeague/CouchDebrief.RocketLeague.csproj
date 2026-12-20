@@ -7,6 +7,7 @@
     <RrrocketVersion>0.11.9</RrrocketVersion>
     <RrrocketName>rrrocket-$(RrrocketVersion)-x86_64-pc-windows-msvc</RrrocketName>
     <RrrocketCache>$(BaseIntermediateOutputPath)rrrocket\</RrrocketCache>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
