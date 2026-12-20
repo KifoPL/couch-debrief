@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- John Debrief in a hard hat with a wrench, for the Settings header. Frame and parts follow john.svg / docs/john-expressions.md; ids are prefixed "engineer-". -->
+  <g id="engineer-john" transform="translate(0,-2)">
+    <path id="engineer-cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="engineer-brow-left" transform="translate(186,117) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="engineer-brow-right" transform="translate(326,117) rotate(0)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="engineer-body">
+      <path id="engineer-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="engineer-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="engineer-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="engineer-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="engineer-stick-left" transform="translate(186,206)">
+      <circle id="engineer-well-left" r="54" fill="#FFF9F2"/>
+      <g id="engineer-cap-left" transform="translate(0,3) scale(1)">
+        <circle r="27" fill="#1D1B38"/>
+        <circle r="16" fill="#3B3866"/>
+        <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+      </g>
+      <path id="engineer-lid-left" d="M-60,-60 L60,-60 L60,-32 L43.5,-32 C17.4,-36 -17.4,-36 -43.5,-32 L-60,-32 Z" fill="#FF5B3A"/>
+      <path id="engineer-lowlid-left" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+      <path id="engineer-lidline-left" d="M43.5,-32 C17.4,-36 -17.4,-36 -43.5,-32" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="engineer-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+      <path id="engineer-lash-left" d="M-20,-34.4 Q-20.4,-43.8 -22.4,-51.2 M-34,-33.2 Q-35.7,-44.1 -44,-50.6 M-47,-26.6 Q-49.7,-36.1 -61.2,-37.7" fill="none" stroke="#1D1B38" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g id="engineer-stick-right" transform="translate(326,206)">
+      <circle id="engineer-well-right" r="54" fill="#FFF9F2"/>
+      <g id="engineer-cap-right" transform="translate(0,3) scale(1)">
+        <circle r="27" fill="#1D1B38"/>
+        <circle r="16" fill="#3B3866"/>
+        <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+      </g>
+      <path id="engineer-lid-right" d="M-60,-60 L60,-60 L60,-32 L43.5,-32 C17.4,-36 -17.4,-36 -43.5,-32 L-60,-32 Z" fill="#FF5B3A"/>
+      <path id="engineer-lowlid-right" d="M-60,60 L60,60 L60,60 L0,60 C0,60 0,60 0,60 L-60,60 Z" fill="#FF5B3A"/>
+      <path id="engineer-lidline-right" d="M43.5,-32 C17.4,-36 -17.4,-36 -43.5,-32" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="engineer-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+      <path id="engineer-lash-right" d="M20,-34.4 Q20.4,-43.8 22.4,-51.2 M34,-33.2 Q35.7,-44.1 44,-50.6 M47,-26.6 Q49.7,-36.1 61.2,-37.7" fill="none" stroke="#1D1B38" stroke-width="6" stroke-linecap="round"/>
+    </g>
+    <g id="engineer-mouth" transform="translate(256,300)">
+      <path id="engineer-mouth-shadow" transform="translate(0,9)" d="M-36,-5 C-24,4 -12,8 0,8 C12,8 24,4 36,-5 C28,11 14,19 0,19 C-14,19 -28,11 -36,-5 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="engineer-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="engineer-mouth-shape" d="M-36,-5 C-24,4 -12,8 0,8 C12,8 24,4 36,-5 C28,11 14,19 0,19 C-14,19 -28,11 -36,-5 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+      <path id="engineer-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+    </g>
+    <g id="engineer-helmet" transform="translate(256,96)">
+      <path id="engineer-helmet-dome" d="M-116,-6 C-116,-62 -66,-88 0,-88 C66,-88 116,-62 116,-6 Z" fill="#FFC531"/>
+      <path id="engineer-helmet-ridge" d="M-15,-6 L-15,-84 C-15,-92 15,-92 15,-84 L15,-6 Z" fill="#E59F12"/>
+      <path id="engineer-helmet-shine" d="M-88,-30 C-82,-52 -66,-64 -46,-70" fill="none" stroke="#FFF9F2" stroke-width="9" stroke-linecap="round" stroke-opacity="0.75"/>
+      <rect id="engineer-helmet-brim" x="-142" y="-18" width="284" height="24" rx="12" fill="#E59F12"/>
+    </g>
+    <g id="engineer-wrench" transform="translate(86,444) rotate(-10)">
+      <rect id="engineer-wrench-handle" x="-16" y="-232" width="32" height="232" rx="16" fill="#B4BACE"/>
+      <path id="engineer-wrench-handle-shade" d="M7,-220 L7,-16" fill="none" stroke="#7F86A3" stroke-width="6" stroke-linecap="round"/>
+      <circle id="engineer-wrench-hole" cx="-2" cy="-20" r="6" fill="#7F86A3"/>
+      <path id="engineer-wrench-head" d="M-15,-286.7 L-15,-260 A15,15 0 0 0 15,-260 L15,-286.7 A40,40 0 1 1 -15,-286.7 Z" fill="#B4BACE"/>
+    </g>
+  </g>
+</svg>

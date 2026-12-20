@@ -109,7 +109,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachName), nameof(Status), nameof(NeedsKey), nameof(EmptyHint), nameof(KeyHint))]
-    [NotifyPropertyChangedFor(nameof(Coach))]
+    [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine))]
     public partial Settings Settings { get; set; } = settings;
 
     partial void OnSettingsChanged(Settings value)
@@ -138,7 +138,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // a replay saved after the game closed: he has the notepad out, so the line says so
         (false, _) when Latest is { Reading: true } or { TakeState: TakeState.Pending } => $"{Settings.CoachFirst} is taking notes.",
         (false, _) => $"{Settings.CoachFirst} is on the couch until Rocket League starts.",
-        (true, 0) => $"{Settings.CoachFirst} is watching. Save a replay and he'll have notes.",
+        (true, 0) => $"{Settings.CoachFirst} is watching. Save a replay and {Settings.CoachPronouns.Will} have notes.",
         (true, var n) => $"{n} {(n == 1 ? "replay" : "replays")} this session. {Settings.CoachFirst} is taking notes.",
     };
 
@@ -310,6 +310,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             : new($"{(d > 0 ? "↑" : "↓")} {Math.Abs(d).ToString("0.0", CultureInfo.InvariantCulture)}", d > 0, d < 0);
     }
 
+    public string NoKeyLine =>
+        $"Stats work without one. Use your GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get {Settings.CoachPronouns.Possessive} take on each game.";
     public string KeyHint => $"Add an AI key and {Settings.CoachFirst} talks about each game, not just the numbers.";
 
     public string EmptyHint => GameRunning
