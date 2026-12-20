@@ -9,8 +9,11 @@ namespace CouchDebrief.Core;
 /// </remarks>
 public sealed record Settings
 {
-    /// <summary>The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name.</summary>
-    public string CoachFirstName { get; set; } = "John";
+    /// <summary>
+    /// The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name. Empty (the default) means the
+    /// picked coach's own name (<see cref="Coaches.DefaultFirst"/>), so a file without a name follows its coach.
+    /// </summary>
+    public string CoachFirstName { get; set; } = "";
     public string? ReplayFolderOverride { get; init; }
     public bool StartWithWindows { get; set; } = true;
     /// <summary>The coached player's key (<c>PlayerIdentity.Key</c>: an online id such as a SteamID64, or "epic:…" for OnlineID-0 players), found from the replays on first use.</summary>
