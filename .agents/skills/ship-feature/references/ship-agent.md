@@ -56,7 +56,8 @@ pre-release.
    `gh api repos/KifoPL/couch-debrief/git/ref/tags/dev`), and the assets include
    `CouchDebrief-dev-Setup.exe`, `CouchDebrief-dev-Portable.zip` and `releases.dev.json`.
 3. Then the `done` skill's clean-up: fast-forward local `develop`, remove the worktree, delete the merged
-   branch with `git branch -d`, `git pull --ff-only` in the main checkout.
+   branch locally with `git branch -d` **and on origin** with `git push origin --delete <branch>` (always,
+   right at merge; Michał's standing rule, no need to ask), `git pull --ff-only` in the main checkout.
 
 ## Report (your final message)
 
