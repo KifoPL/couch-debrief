@@ -25,6 +25,9 @@ public static class Rrrocket
         psi.ArgumentList.Add(replayPath);
 
         using var p = Process.Start(psi)!;
+        // Parsing a replay takes a core for a moment, often while the next match loads: the game goes first.
+        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; }
+        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or PlatformNotSupportedException) { }
         var stderr = p.StandardError.ReadToEndAsync(ct);
         var doc = await JsonDocument.ParseAsync(p.StandardOutput.BaseStream, cancellationToken: ct);
         await p.WaitForExitAsync(ct);

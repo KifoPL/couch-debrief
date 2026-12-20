@@ -4,7 +4,7 @@ namespace CouchDebrief.Tests;
 
 public class ReplayWatchTests
 {
-    static readonly TimeSpan Never = TimeSpan.FromHours(1); // tests drive Tick themselves
+    static readonly TimeSpan Never = TimeSpan.FromHours(1); // tests drive Notice and Flush themselves
 
     static GameDefinition Game(string folder) => new("Test", "nope", folder, "*.replay");
 
@@ -13,7 +13,7 @@ public class ReplayWatchTests
         var created = new List<GameWatcher>();
         var watch = new ReplayWatch(Never, CancellationToken.None, g =>
         {
-            var w = new GameWatcher(g, running, TimeSpan.Zero);
+            var w = new GameWatcher(g, running, _ => Task.Delay(Timeout.Infinite), TimeSpan.Zero);
             created.Add(w);
             return w;
         });
@@ -47,12 +47,15 @@ public class ReplayWatchTests
         Assert.Equal(2, created.Count);
         Assert.Same(created[1], watch.Current);
 
-        File.WriteAllText(Path.Combine(oldDir, "a.replay"), "x");
+        var stale = Path.Combine(oldDir, "a.replay");
+        File.WriteAllText(stale, "x");
         var fresh = Path.Combine(newDir, "b.replay");
         File.WriteAllText(fresh, "x");
         var later = DateTime.UtcNow.AddMinutes(1);
-        created[0].Tick(later); // stopped watcher mid-poll
-        created[1].Tick(later);
+        created[0].Notice(stale); // stopped watcher still hearing its folder
+        created[0].Flush(later);
+        created[1].Notice(fresh);
+        created[1].Flush(later);
 
         Assert.Equal([fresh], saved);
     }
@@ -100,8 +103,9 @@ public class ReplayWatchTests
         var missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
 
         Assert.True(watch.Watch(Game(missing)));
-        watch.Current!.Tick(DateTime.UtcNow);
+        watch.Current!.Notice(Path.Combine(missing, "x.replay"));
+        watch.Current!.Flush(DateTime.UtcNow);
         Assert.True(watch.Watch(Game("bad|<>folder")));
-        watch.Current!.Tick(DateTime.UtcNow);
+        watch.Current!.Flush(DateTime.UtcNow);
     }
 }
