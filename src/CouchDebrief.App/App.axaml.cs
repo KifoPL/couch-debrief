@@ -17,6 +17,7 @@ public partial class App : Application
     readonly GitHubDeviceFlow _github;
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
     MainViewModel? _vm;
+    bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
@@ -37,11 +38,12 @@ public partial class App : Application
         {
             MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
             var settings = Settings.Load();
-            StartupRegistration.Apply(settings.StartWithWindows);
+            var updater = new Updater();
+            _installed = updater.IsInstalled;
+            StartupRegistration.Apply(settings.StartWithWindows, _installed);
 
             _playLog = PlayLog.Load();
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
-            var updater = new Updater();
             _vm = new MainViewModel(settings)
             {
                 // Only an installed copy can update; a run from source shows its version and nothing else.
@@ -283,7 +285,7 @@ public partial class App : Application
         vm.Saved += saved =>
         {
             saved.Save();
-            StartupRegistration.Apply(saved.StartWithWindows);
+            StartupRegistration.Apply(saved.StartWithWindows, _installed);
             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
             if (newPlayer)
             {

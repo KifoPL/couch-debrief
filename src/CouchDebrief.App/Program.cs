@@ -13,7 +13,7 @@ sealed class Program
     {
         // First: Velopack starts the exe with hook arguments while installing, updating and uninstalling, and exits here for those.
         var velopack = Velopack.VelopackApp.Build();
-        if (OperatingSystem.IsWindows()) velopack.OnBeforeUninstallFastCallback(_ => StartupRegistration.Apply(false)); // uninstall drops the Run key
+        if (OperatingSystem.IsWindows()) velopack.OnBeforeUninstallFastCallback(_ => StartupRegistration.Apply(false, installed: true)); // uninstall drops the Run key
         velopack.Run();
 #if !DEBUG
         // A run from source may sit next to the installed copy; GameHistory keeps an older one from saving over newer numbers.
