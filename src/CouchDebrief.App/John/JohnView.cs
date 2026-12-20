@@ -12,7 +12,8 @@ namespace CouchDebrief.App.John;
 
 /// <summary>
 /// The header John: plays the clips of <see cref="JohnDirector"/> on the couch scene, with the springs and the eyes following
-/// the cursor while he sits idle. Runs only while its window is shown and not minimised; with motion off (Windows animations
+/// the cursor while he sits idle. Runs only while its window is shown, not minimised and in front (active): a frame timer
+/// behind a game costs it frames, so with Rocket League in front John holds still. With motion off (Windows animations
 /// off, or <see cref="MainWindow.Motion"/> false) it draws the held pose of the current state and never starts a timer.
 /// </summary>
 public sealed class JohnView : Control
@@ -36,7 +37,7 @@ public sealed class JohnView : Control
     double _now, _acc, _lastMove = double.NegativeInfinity, _lastTick;
     Point _cursor;
 
-    /// <summary>The frame timer runs (only while shown, not minimised, with motion on).</summary>
+    /// <summary>The frame timer runs (only while shown, not minimised, in front, with motion on).</summary>
     public bool Animating => _timer.IsEnabled;
     /// <summary>The frame on screen.</summary>
     public JohnFrame? Frame => _frame;
@@ -88,10 +89,10 @@ public sealed class JohnView : Control
 
     void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty) Restart();
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) Restart();
     }
 
-    bool ShouldRun => MainWindow.Motion && _window is { IsVisible: true } w && w.WindowState != WindowState.Minimized;
+    bool ShouldRun => MainWindow.Motion && _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
 
     /// <summary>Back to the start of the current state: on show, on motion changes, and while static on every state change.</summary>
     void Restart()

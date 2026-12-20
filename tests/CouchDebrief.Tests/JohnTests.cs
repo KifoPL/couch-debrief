@@ -361,6 +361,13 @@ public class JohnTests
 
     // ---- the header view ----
 
+    /// <summary>Brings a window to the front, as clicking it would.</summary>
+    static void Front(Window w)
+    {
+        w.Activate();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+    }
+
     static MainViewModel Watching()
     {
         var vm = new MainViewModel(WithKey) { Clock = () => Now, GameRunning = true };
@@ -369,24 +376,28 @@ public class JohnTests
     }
 
     [Fact]
-    public Task Johns_timer_runs_only_while_the_window_is_shown() => ScreenshotTests.Session.Dispatch(() =>
+    public Task Johns_timer_runs_only_while_the_window_is_shown_and_in_front() => ScreenshotTests.Session.Dispatch(() =>
     {
         var vm = Watching();
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         var john = ScreenshotTests.HeaderJohn(w);
         Assert.False(john.Animating); // not shown yet
         w.Show();
+        Assert.False(john.Animating); // shown behind the game: the headless window starts inactive
+        Front(w);
         Assert.True(john.Animating);
         Assert.Equal("watching", john.Director!.Target);
 
         w.WindowState = WindowState.Minimized;
         Assert.False(john.Animating);
         w.WindowState = WindowState.Normal;
+        Front(w);
         Assert.True(john.Animating);
 
         w.Hide(); // closed to the tray
         Assert.False(john.Animating);
         w.Show();
+        Front(w);
         Assert.True(john.Animating);
         w.Close();
         Assert.False(john.Animating);
@@ -399,6 +410,7 @@ public class JohnTests
         vm.Refresh();
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         w.Show();
+        Front(w);
         var john = ScreenshotTests.HeaderJohn(w);
         Assert.True(vm.JohnAsleep); // no games for days
         Assert.Equal(JohnDirector.Act.Sleep, john.Director!.Now);
