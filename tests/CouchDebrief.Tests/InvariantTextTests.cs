@@ -81,20 +81,26 @@ public class StartupRegistrationTests
     [Fact]
     public void Only_a_difference_is_written()
     {
-        Assert.Null(StartupRegistration.Change(true, Command, Exe, debugBuild: false)); // already right: no write
-        Assert.Equal(Command, StartupRegistration.Change(true, null, Exe, debugBuild: false));
-        Assert.Equal(Command, StartupRegistration.Change(true, "\"D:\\old\\CouchDebrief.exe\" --minimized", Exe, debugBuild: false));
-        Assert.Equal(Command, StartupRegistration.Change(true, $"\"{Exe}\"", Exe, debugBuild: false)); // args differ
-        Assert.Equal("", StartupRegistration.Change(false, Command, Exe, debugBuild: false));
-        Assert.Null(StartupRegistration.Change(false, null, Exe, debugBuild: false)); // nothing to delete
-        Assert.Null(StartupRegistration.Change(true, null, null, debugBuild: false)); // no path to point at
+        Assert.Null(StartupRegistration.Change(true, Command, Exe, installed: true)); // already right: no write
+        Assert.Equal(Command, StartupRegistration.Change(true, null, Exe, installed: true));
+        Assert.Equal(Command, StartupRegistration.Change(true, "\"D:\\old\\CouchDebrief.exe\" --minimized", Exe, installed: true));
+        Assert.Equal(Command, StartupRegistration.Change(true, $"\"{Exe}\"", Exe, installed: true)); // args differ
+        Assert.Equal("", StartupRegistration.Change(false, Command, Exe, installed: true));
+        Assert.Null(StartupRegistration.Change(false, null, Exe, installed: true)); // nothing to delete
+        Assert.Null(StartupRegistration.Change(true, null, null, installed: true)); // no path to point at
     }
 
-    /// <summary>A Debug build (dev and test runs) never creates, repoints or deletes the installed app's entry.</summary>
+    /// <summary>
+    /// A copy that is not installed (a run from source, a loose test build) never creates, repoints or deletes the entry.
+    /// A test build in a temp folder once repointed the installed app's entry at itself, and the folder was cleaned up.
+    /// </summary>
     [Theory]
     [InlineData(true, null)]
     [InlineData(true, "\"C:\\Program Files\\CouchDebrief\\CouchDebrief.exe\" --minimized")]
     [InlineData(false, "\"C:\\Program Files\\CouchDebrief\\CouchDebrief.exe\" --minimized")]
-    public void A_debug_build_never_touches_the_entry(bool enabled, string? current) =>
-        Assert.Null(StartupRegistration.Change(enabled, current, @"C:\repo\bin\Debug\CouchDebrief.exe", debugBuild: true));
+    public void A_copy_that_is_not_installed_never_touches_the_entry(bool enabled, string? current)
+    {
+        Assert.Null(StartupRegistration.Change(enabled, current, @"C:\repo\bin\Debug\CouchDebrief.exe", installed: false));
+        Assert.Null(StartupRegistration.Change(enabled, current, @"C:\Users\me\AppData\Local\Temp\aot\CouchDebrief.exe", installed: false));
+    }
 }
