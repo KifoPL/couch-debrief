@@ -163,7 +163,7 @@
 
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="Your coach" />
-                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="John" MaxLength="24" />
+                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="John" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
                     <TextBlock Classes="muted" TextWrapping="Wrap"
                                Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
 
@@ -204,14 +204,14 @@
 
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="Startup" />
-                    <ToggleSwitch IsChecked="{Binding StartWithWindows}"
+                    <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows, in the tray"
                                   OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
                 </StackPanel>
 
                 <StackPanel Spacing="8">
                     <TextBlock Classes="label" Text="Replay folder" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding ReplayFolder}" />
+                        <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
                         <Button Grid.Column="1" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
                     </Grid>
                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="Changes apply after you restart Couch Debrief." />
