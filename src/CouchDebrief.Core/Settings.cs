@@ -37,9 +37,12 @@ public sealed record Settings
     public string? CopilotLogin { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
     public CoachTone CoachTone { get; set; } = CoachTone.Honest;
+    /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
+    public CoachVariant CoachVariant { get; set; } = CoachVariant.He;
 
     public string CoachName => $"{CoachFirst} Debrief";
-    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
+    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? Coaches.DefaultFirst(CoachVariant) : CoachFirstName.Trim();
+    [JsonIgnore] public Pronouns CoachPronouns => Coaches.PronounsOf(CoachVariant);
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchDebrief", "settings.json");
@@ -59,18 +62,24 @@ public sealed record Settings
     }
 }
 
-/// <summary>Stores the tone as a word; anything it does not know (a newer tone, a number, null) reads as Honest instead of failing the whole file.</summary>
-sealed class ToneConverter : JsonConverter<CoachTone>
+/// <summary>
+/// Stores an enum as its name; anything it does not know (a newer value, a number, null) reads as the fallback instead of
+/// failing the whole file.
+/// </summary>
+abstract class WordConverter<T>(T fallback) : JsonConverter<T> where T : struct, Enum
 {
     public override bool HandleNull => true;
 
-    public override CoachTone Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
         var word = reader.TokenType == JsonTokenType.String ? reader.GetString() : null;
         reader.Skip(); // steps over an object or array; no-op on a single value
         // Names only: Enum.TryParse would also take "7" or "-1".
-        return Enum.GetValues<CoachTone>().Where(t => t.ToString().Equals(word, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(CoachTone.Honest).First();
+        return Enum.GetValues<T>().Where(t => t.ToString().Equals(word, StringComparison.OrdinalIgnoreCase)).DefaultIfEmpty(fallback).First();
     }
 
-    public override void Write(Utf8JsonWriter writer, CoachTone value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+    public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
 }
+
+sealed class ToneConverter() : WordConverter<CoachTone>(CoachTone.Honest);
+sealed class VariantConverter() : WordConverter<CoachVariant>(CoachVariant.He);

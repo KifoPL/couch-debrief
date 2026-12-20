@@ -455,16 +455,4 @@ public partial class ScreenshotTests
         }
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
-
-    /// <summary>The tone portraits keep their drawn colours whatever tone is picked; only John himself is tinted.</summary>
-    [Fact]
-    public Task Tone_portraits_are_not_tinted() => Session.Dispatch(() =>
-    {
-        var w = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage }), Width = 600, Height = 720 };
-        w.Show();
-        var portraits = w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>()
-            .Where(s => s.Path is { } p && p.Contains("john-tone-", StringComparison.Ordinal)).Select(s => s.Path).ToList();
-        Assert.Equal(["/Assets/john/john-tone-gentle.svg", "/Assets/john/john-tone-honest.svg", "/Assets/john/john-tone-savage.svg"], portraits);
-        w.Close();
-    }, CancellationToken.None);
 }

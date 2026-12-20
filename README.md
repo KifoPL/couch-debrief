@@ -3,7 +3,7 @@
 Your AI coach, roasting your replays from the couch.
 
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
-Each game gets a short debrief from your coach, **John Debrief** (rename him to whatever you like, the surname stays).
+Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
 
 Status: early. The watcher, tray, replay analysis and dashboard work; with an AI key, John has a take on each game you save.
 
