@@ -1,0 +1,39 @@
+# Brief: coach-resting
+
+**Request:** when the Couch Debrief window is in the background (inactive, hidden to the tray or minimised) and the header coach stops animating, show a static "resting" frame so the user can tell the app is paused, not frozen.
+
+- Type: feature
+- Issue: #61 "Show the coach resting while the window is in the background"
+- Branch: `feature/coach-resting`
+- Base SHA: `0254f8caf33f333560d3336303569f77676f4b4633f86a9cbc0f16f38c9c55f6` (origin/develop)
+- Chosen variant: not decided yet (A or B, see README)
+
+## Affected areas and files
+
+| Area | File | Change |
+|---|---|---|
+| Header coach view | `src/CouchDebrief.App/John/JohnView.cs` | new `Resting` state: set in `Restart()` when the window exists but is not (visible, active, not minimised); builds one resting `JohnFrame` and invalidates once. `Render` draws the pause mark after the rig while resting. Motion off with the window in front keeps the held pose (`JohnDirector.Held`). |
+| Resting pose and mark | new `src/CouchDebrief.App/John/JohnRest.cs` (prototype; may fold into `JohnRig`/`JohnClips`) | the chosen variant's pose (channels from `art/README.md`, `softSmile` mouth) and the pause mark (stage coords, teal `#2E9CA3`, `ZLine`-style pen 8, round caps, path `M-8,-12 L-8,12 M8,-12 L8,12`, z-style transform) |
+| Rig | `src/CouchDebrief.App/John/JohnRig.cs` | read only (Draw, Targets, Lashes, Freckles); optionally the pause mark moves here beside the z's |
+| Director | `src/CouchDebrief.App/John/JohnDirector.cs` | unchanged |
+| Clips | `src/CouchDebrief.App/Assets/john/anim/clips.json` | unchanged (pose is not a clip) |
+| Main window | `src/CouchDebrief.App/Views/MainWindow.axaml(.cs)` | prototype switcher only (`PROTO_VARIANT`, ←/→, R); nothing for production |
+| Tray icon | `src/CouchDebrief.App/John/TrayJohn.cs` | unchanged (out of scope) |
+| Tests | `tests/CouchDebrief.Tests/JohnTests.cs`, `ScreenshotTests*.cs` | new headless tests: focus → background → focus per coach (He/She/They), resting frame never starts the timer; existing `Animating == false` tests still hold. NOTE: headless windows start inactive, so every existing screenshot test that shows `MainWindow` without `Activate()` will now render the resting frame; the implementer must decide per screenshot (activate the window for README shots, or accept the resting coach). |
+| Art | `docs/design-mockups/coach-resting-prototype/art/` | the artist's SVG/PNG reference for A and B, all three coaches |
+
+## Acceptance criteria
+
+1. Window shown but inactive, hidden or minimised → `JohnView.Resting == true`, `Animating == false`, `Director == null`, frame pose equals the chosen resting pose, pause mark drawn.
+2. Window activated again → `Resting == false`, `Animating == true`, `Director.Target` equals the current state's reaction (e.g. a game started while away → `"watching"`).
+3. A state change (reaction, asleep, tone, coach) while in the background keeps the resting frame and never starts the timer.
+4. `MainWindow.Motion == false` with the window in front → held pose of the state, `Resting == false`. In the background with motion off → resting frame.
+5. Zero cost while unfocused: one frame built and drawn on focus loss; no timer, no redraw loop, no transition.
+6. Renders for He/She/They (lashes, freckles) and Gentle/Honest/Savage (shell and shade tint; the mark stays teal).
+
+## Assumptions
+
+- The pause mark is drawn by the view, not a clips.json channel (pose is static, not a clip).
+- "Background" includes inactive, hidden to tray and minimised; the tray icon does not change.
+- No text cue ("paused") anywhere; the sprite carries it.
+- The bubble line and the status line under it do not change while resting.

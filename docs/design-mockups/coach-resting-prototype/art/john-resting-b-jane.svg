@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <g id="resting-b-couch" transform="translate(256,478)">
+    <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect id="resting-b-couch-back" x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
+    <rect id="resting-b-couch-seat" x="-212" y="-98" width="424" height="88" rx="22" fill="#2E9CA3"/>
+    <rect id="resting-b-couch-arm-left" x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+    <rect id="resting-b-couch-arm-right" x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+  </g>
+  <g id="resting-b-cushion-pivot" transform="translate(378,330) rotate(14)">
+    <rect id="resting-b-cushion" x="-46" y="-46" width="92" height="92" rx="22" fill="#FFC531"/>
+  </g>
+  <ellipse id="resting-b-seat-shadow" cx="226" cy="384" rx="128.9" ry="10" fill="#1F7781"/>
+  <g id="resting-b-john" transform="translate(226,264) rotate(-7) scale(0.66) translate(-256,-262)">
+    <g id="resting-b-john-pivot" transform="translate(256,427) rotate(-2) scale(1.0137,0.975) translate(-256,-424)">
+      <path id="resting-b-cable" d="M256,126 C256.6,97.4 263.8,82 289.4,77.6 C319.4,73.2 336.7,89.1 360,78" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <path id="resting-b-brow-left" transform="translate(185,110.8) rotate(3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+      <path id="resting-b-brow-right" transform="translate(325,110.8) rotate(-3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+      <g id="resting-b-body">
+        <path id="resting-b-shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+        <path id="resting-b-dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+        <circle id="resting-b-button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+        <circle id="resting-b-button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+      </g>
+      <g id="resting-b-stick-left" transform="translate(184,205.6) scale(1,1)">
+        <circle id="resting-b-well-left" r="54" fill="#FFF9F2"/>
+        <g id="resting-b-cap-left" transform="translate(0,6) scale(1)">
+          <circle r="27" fill="#1D1B38"/>
+          <circle r="16" fill="#3B3866"/>
+          <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+        </g>
+        <path id="resting-b-lid-left" d="M-60,-60 L60,-60 L60,-22.7 L49,-22.7 C19.6,-26.7 -19.6,-26.7 -49,-22.7 L-60,-22.7 Z" fill="#FF5B3A"/>
+        <path id="resting-b-lowlid-left" d="M-60,60 L60,60 L60,42 L33.9,42 C13.6,32 -13.6,32 -33.9,42 L-60,42 Z" fill="#FF5B3A"/>
+        <path id="resting-b-lidline-left" d="M49,-22.7 C19.6,-26.7 -19.6,-26.7 -49,-22.7" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <circle id="resting-b-rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+        <path id="resting-b-lash-left" d="M-20,-25.2 Q-20.4,-34.6 -22.4,-42.1 M-34,-24.3 Q-35.7,-35.2 -44,-41.7 M-47,-23 Q-49.7,-32.5 -61.2,-34" fill="none" stroke="#1D1B38" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g id="resting-b-stick-right" transform="translate(324,205.6) scale(1,1)">
+        <circle id="resting-b-well-right" r="54" fill="#FFF9F2"/>
+        <g id="resting-b-cap-right" transform="translate(0,6) scale(1)">
+          <circle r="27" fill="#1D1B38"/>
+          <circle r="16" fill="#3B3866"/>
+          <circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/>
+        </g>
+        <path id="resting-b-lid-right" d="M-60,-60 L60,-60 L60,-22.7 L49,-22.7 C19.6,-26.7 -19.6,-26.7 -49,-22.7 L-60,-22.7 Z" fill="#FF5B3A"/>
+        <path id="resting-b-lowlid-right" d="M-60,60 L60,60 L60,42 L33.9,42 C13.6,32 -13.6,32 -33.9,42 L-60,42 Z" fill="#FF5B3A"/>
+        <path id="resting-b-lidline-right" d="M49,-22.7 C19.6,-26.7 -19.6,-26.7 -49,-22.7" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+        <circle id="resting-b-rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+        <path id="resting-b-lash-right" d="M20,-25.2 Q20.4,-34.6 22.4,-42.1 M34,-24.3 Q35.7,-35.2 44,-41.7 M47,-23 Q49.7,-32.5 61.2,-34" fill="none" stroke="#1D1B38" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <g id="resting-b-mouth" transform="translate(253.4,299.6) rotate(0) scale(1.15,1.15)">
+        <path id="resting-b-mouth-shadow" transform="translate(0,9)" d="M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+        <path id="resting-b-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+        <path id="resting-b-mouth-shape" d="M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+        <path id="resting-b-mouth-teeth" d="M0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 C0,0 0,0 0,0 Z" fill="#FFF9F2"/>
+      </g>
+      <g id="resting-b-hand-left" transform="translate(178,350) rotate(-24) scale(1,1)">
+        <path id="resting-b-hand-left-shadow" transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#D43D22"/>
+        <path id="resting-b-hand-left-shape" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#FF5B3A" stroke="#D43D22" stroke-width="5" stroke-linejoin="round"/>
+        <path id="resting-b-hand-left-crease" d="M24,-13 C20,-6 20,2 24,8" fill="none" stroke="#D43D22" stroke-width="5" stroke-linecap="round"/>
+      </g>
+    </g>
+  </g>
+  <path id="resting-b-pause" transform="translate(330,116) rotate(8) scale(1.4)" d="M-8,-12 L-8,12 M8,-12 L8,12" fill="none" stroke="#2E9CA3" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
