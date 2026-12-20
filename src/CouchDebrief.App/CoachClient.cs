@@ -21,7 +21,7 @@ public static class CoachClient
     public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
         GameVsUsual? usual = null, CopilotAsk? copilot = null, WinLossStat? focus = null)
     {
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant);
         return SendAsync(http, settings, key, system, user, copilot, ct);
     }
 
@@ -29,7 +29,7 @@ public static class CoachClient
     public static Task<string> AskSessionAsync(HttpClient http, Settings settings, string? key, SessionVsUsual session, CancellationToken ct,
         CopilotAsk? copilot = null)
     {
-        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone);
+        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
         return SendAsync(http, settings, key, system, user, copilot, ct);
     }
 

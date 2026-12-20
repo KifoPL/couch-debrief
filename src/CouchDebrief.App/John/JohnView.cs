@@ -23,10 +23,13 @@ public sealed class JohnView : Control
     /// <summary>The days-off mood: he starts idle asleep.</summary>
     public static readonly StyledProperty<bool> AsleepProperty = AvaloniaProperty.Register<JohnView, bool>(nameof(Asleep));
     public static readonly StyledProperty<CoachTone> ToneProperty = AvaloniaProperty.Register<JohnView, CoachTone>(nameof(Tone), CoachTone.Honest);
+    /// <summary>Which coach the rig draws: she adds lashes, they freckles; every clip plays the same.</summary>
+    public static readonly StyledProperty<CoachVariant> VariantProperty = AvaloniaProperty.Register<JohnView, CoachVariant>(nameof(Variant));
 
     public string? Reaction { get => GetValue(ReactionProperty); set => SetValue(ReactionProperty, value); }
     public bool Asleep { get => GetValue(AsleepProperty); set => SetValue(AsleepProperty, value); }
     public CoachTone Tone { get => GetValue(ToneProperty); set => SetValue(ToneProperty, value); }
+    public CoachVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     readonly Stopwatch _clock = new();
@@ -52,7 +55,7 @@ public sealed class JohnView : Control
 
     static JohnView()
     {
-        AffectsRender<JohnView>(ToneProperty);
+        AffectsRender<JohnView>(ToneProperty, VariantProperty);
         ReactionProperty.Changed.AddClassHandler<JohnView>((v, _) =>
         {
             if (v._director is { } d) d.Target = v.Reaction;
@@ -192,6 +195,6 @@ public sealed class JohnView : Control
         if (_frame is null || Bounds.Width <= 0) return;
         var (k, dx, dy) = Scale();
         using (context.PushTransform(Matrix.CreateTranslation(-JohnRig.Stage.X, -JohnRig.Stage.Y) * Matrix.CreateScale(k, k) * Matrix.CreateTranslation(dx, dy)))
-            JohnRig.Draw(context, _frame, Tone);
+            JohnRig.Draw(context, _frame, Tone, Variant);
     }
 }
