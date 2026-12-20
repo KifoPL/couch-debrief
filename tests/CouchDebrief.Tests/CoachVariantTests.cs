@@ -33,6 +33,26 @@ public sealed class CoachVariantTests : IDisposable
         Assert.Equal(CoachVariant.They, Settings.Load(_path).CoachVariant);
     }
 
+    [Theory]
+    [InlineData("She", "Jane Debrief", "(she/her)")]
+    [InlineData("They", "Jules Debrief", "(they/them)")]
+    public void A_file_with_a_coach_and_no_name_goes_by_that_coachs_name(string variant, string name, string label)
+    {
+        File.WriteAllText(_path, $$"""{ "CoachVariant": "{{variant}}" }""");
+
+        var s = Settings.Load(_path);
+        Assert.Equal(name, s.CoachName);
+        Assert.StartsWith($"You are {name} {label},", CoachPrompt.Build(DashboardFixture.Game(At, win: false), s.CoachFirst, variant: s.CoachVariant).System);
+        Assert.Equal(name, new SettingsViewModel(s).CoachPreview);
+    }
+
+    [Fact]
+    public void A_file_with_a_typed_name_keeps_it_for_any_coach()
+    {
+        File.WriteAllText(_path, """{ "CoachFirstName": "Agnes", "CoachVariant": "They" }""");
+        Assert.Equal("Agnes Debrief", Settings.Load(_path).CoachName);
+    }
+
     [Fact]
     public void A_file_from_before_the_coaches_loads_as_john()
     {
@@ -41,6 +61,8 @@ public sealed class CoachVariantTests : IDisposable
         var s = Settings.Load(_path);
         Assert.Equal(CoachVariant.He, s.CoachVariant);
         Assert.Equal(CoachTone.Savage, s.CoachTone);
+        File.WriteAllText(_path, "{}"); // no name and no coach: John
+        Assert.Equal("John Debrief", Settings.Load(_path).CoachName);
     }
 
     [Theory]
@@ -68,8 +90,9 @@ public sealed class CoachVariantTests : IDisposable
         Assert.Equal(CoachVariant.He, vm.Variant);
         Assert.True(vm.IsHe);
         Assert.False(vm.IsShe || vm.IsThey);
-        Assert.Equal("John", vm.CoachFirstName);
+        Assert.Equal("", vm.CoachFirstName); // the field shows John as its placeholder
         Assert.Equal("John", vm.NamePlaceholder);
+        Assert.Equal("John Debrief", vm.CoachPreview);
         Assert.Equal(("John", "Jane", "Jules"), (vm.HeName, vm.SheName, vm.TheyName));
 
         Settings? saved = null;
