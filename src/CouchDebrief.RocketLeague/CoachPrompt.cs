@@ -54,7 +54,7 @@ public static class CoachPrompt
                 ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
             };
 
-        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>
@@ -84,7 +84,7 @@ public static class CoachPrompt
             }
             stats[name] = g;
         }
-        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     static string Persona(string coachFirst) =>
@@ -111,3 +111,11 @@ public static class CoachPrompt
         return text[..(cut > 0 ? cut : MaxTake - 1)].TrimEnd(',', ';', ':', ' ') + "…";
     }
 }
+
+/// <summary>The stats the coach reads: a bag of numbers, words and nested bags, as compile-time JSON for Native AOT.</summary>
+[System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, object>))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(double))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(int))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(bool))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
+partial class PromptJson : System.Text.Json.Serialization.JsonSerializerContext;

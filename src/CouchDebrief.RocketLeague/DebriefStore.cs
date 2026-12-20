@@ -58,7 +58,7 @@ public sealed class InMemoryDebriefStore : IDebriefStore
 /// A file that cannot be read (locked) is never overwritten in that run; a corrupt one is kept as debriefs.json.bad first.
 /// A failed write only costs the words of this run.
 /// </summary>
-public sealed class FileDebriefStore : IDebriefStore
+public sealed partial class FileDebriefStore : IDebriefStore
 {
     sealed class Store
     {
@@ -67,6 +67,9 @@ public sealed class FileDebriefStore : IDebriefStore
         public Dictionary<string, GameDebrief?>? Games { get; set; }
         public List<SessionDebrief?>? Sessions { get; set; }
     }
+
+    [System.Text.Json.Serialization.JsonSerializable(typeof(Store))]
+    partial class DebriefJson : System.Text.Json.Serialization.JsonSerializerContext; // compile-time JSON for Native AOT
 
     readonly string _path;
     readonly bool _readOnly;
@@ -99,7 +102,7 @@ public sealed class FileDebriefStore : IDebriefStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true, busy); }
 
         Store? s;
-        try { s = System.Text.Json.JsonSerializer.Deserialize<Store>(text); }
+        try { s = System.Text.Json.JsonSerializer.Deserialize(text, DebriefJson.Default.Store); }
         catch (Exception e) when (e is System.Text.Json.JsonException or NotSupportedException or ArgumentException) { s = null; }
         if (s is not { Version: 1 })
         {
@@ -156,7 +159,7 @@ public sealed class FileDebriefStore : IDebriefStore
         var text = System.Text.Json.JsonSerializer.Serialize(new Store
         {
             PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions],
-        });
+        }, DebriefJson.Default.Store);
         var tmp = _path + ".tmp";
         try
         {

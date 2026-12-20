@@ -1,8 +1,8 @@
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
@@ -43,13 +43,13 @@ public static class CoachClient
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
         // The request fits the provider the endpoint belongs to; Custom gets the same request as always.
         var provider = AiProvider.FromUrl(settings.AiBaseUrl);
-        var body = new Dictionary<string, object> { ["model"] = settings.AiModel, [provider.TokenField] = provider.MaxTokens };
+        var body = new JsonObject { ["model"] = settings.AiModel, [provider.TokenField] = provider.MaxTokens };
         if (provider.Temperature) body["temperature"] = 0.8;
         if (provider.EffortFor(settings.AiModel) is { } effort) body["reasoning_effort"] = effort;
-        body["messages"] = new[] { new { role = "system", content = system }, new { role = "user", content = user } };
+        body["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system }, new JsonObject { ["role"] = "user", ["content"] = user });
         using var request = new HttpRequestMessage(HttpMethod.Post, settings.AiBaseUrl.TrimEnd('/') + "/chat/completions")
         {
-            Content = JsonContent.Create(body),
+            Content = new StringContent(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json"),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         using var response = await http.SendAsync(request, ct);

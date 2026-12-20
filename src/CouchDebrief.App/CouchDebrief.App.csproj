@@ -9,6 +9,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Microsoft.Copilot.SDK downloads the Copilot runtime for this RID at build time (~118 MB, cached in obj) and ships it in runtimes\. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Native AOT: no JIT warm-up and no tiered re-JIT while a game runs, and less memory. Publish needs the C++ build tools. -->
+    <PublishAot>true</PublishAot>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,15 +25,6 @@
   <ItemGroup>
     <None Include="GitHub-Copilot-CLI-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
-
-  <!-- The SDK loads the runtime from <exe folder>\runtimes\win-x64\native by path, so a single-file publish must leave those
-       files next to the exe instead of packing them into it. -->
-  <Target Name="KeepCopilotRuntimeOutOfSingleFile" AfterTargets="ComputeResolvedFilesToPublishList">
-    <ItemGroup>
-      <ResolvedFileToPublish Update="@(ResolvedFileToPublish)" ExcludeFromSingleFile="true"
-                             Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('runtimes\'))" />
-    </ItemGroup>
-  </Target>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />

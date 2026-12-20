@@ -30,7 +30,7 @@ public sealed class PlayLog
         path ??= DefaultPath;
         try
         {
-            var list = File.Exists(path) ? JsonSerializer.Deserialize<List<PlaySession>>(File.ReadAllText(path)) : null;
+            var list = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.ListPlaySession) : null;
             return new(path, list ?? []);
         }
         catch (JsonException) { return new(path, []); }
@@ -57,12 +57,14 @@ public sealed class PlayLog
         _open = false;
     }
 
+    static readonly CoreJson PlainJson = new(new() { WriteIndented = false }); // one line, as before
+
     void Save()
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(_sessions));
+            File.WriteAllText(_path, JsonSerializer.Serialize(_sessions, PlainJson.ListPlaySession));
         }
         catch (IOException) { } // playtime is a nice-to-have; never take the app down over it
     }

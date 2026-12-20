@@ -3,12 +3,16 @@ using System.Text.Json.Serialization;
 
 namespace CouchDebrief.Core;
 
+/// <remarks>
+/// A property with a default other than the type's own uses <c>set</c>, not <c>init</c>: the compile-time JSON reader
+/// (Native AOT) fills a missing init-only property with the type's default, so an older file would lose these defaults.
+/// </remarks>
 public sealed record Settings
 {
     /// <summary>The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name.</summary>
-    public string CoachFirstName { get; init; } = "John";
+    public string CoachFirstName { get; set; } = "John";
     public string? ReplayFolderOverride { get; init; }
-    public bool StartWithWindows { get; init; } = true;
+    public bool StartWithWindows { get; set; } = true;
     /// <summary>The coached player's key (<c>PlayerIdentity.Key</c>: an online id such as a SteamID64, or "epic:…" for OnlineID-0 players), found from the replays on first use.</summary>
     public string? PlayerId { get; init; }
     /// <summary>The coached player's in-game name, so Settings can show it before any replay is read.</summary>
@@ -21,8 +25,8 @@ public sealed record Settings
     [JsonIgnore] public string? Detected => DetectedPlayerId ?? (PlayerPicked ? null : PlayerId);
 
     /// <summary>Any OpenAI-compatible chat completions endpoint (OpenRouter, Anthropic compat, Ollama, LM Studio...).</summary>
-    public string AiBaseUrl { get; init; } = "https://openrouter.ai/api/v1";
-    public string AiModel { get; init; } = "";
+    public string AiBaseUrl { get; set; } = "https://openrouter.ai/api/v1";
+    public string AiModel { get; set; } = "";
     /// <summary>API key encrypted for the current Windows user (DPAPI), base64. Never stored in plain text.</summary>
     public string? AiKeyProtected { get; init; }
     /// <summary>The coach talks through the player's GitHub Copilot plan instead of the endpoint above, which stays saved for switching back.</summary>
@@ -32,13 +36,10 @@ public sealed record Settings
     /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
     public string? CopilotLogin { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
-    [JsonConverter(typeof(ToneConverter))]
-    public CoachTone CoachTone { get; init; } = CoachTone.Honest;
+    public CoachTone CoachTone { get; set; } = CoachTone.Honest;
 
     public string CoachName => $"{CoachFirst} Debrief";
     public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
-
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchDebrief", "settings.json");
@@ -46,7 +47,7 @@ public sealed record Settings
     public static Settings Load(string? path = null)
     {
         path ??= DefaultPath;
-        try { return File.Exists(path) ? JsonSerializer.Deserialize<Settings>(File.ReadAllText(path)) ?? new() : new(); }
+        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : new(); }
         catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
     }
 
@@ -54,7 +55,7 @@ public sealed record Settings
     {
         path ??= DefaultPath;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, Json));
+        File.WriteAllText(path, JsonSerializer.Serialize(this, CoreJson.Default.Settings));
     }
 }
 
