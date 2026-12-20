@@ -9,7 +9,7 @@ namespace CouchDebrief.RocketLeague;
 /// parsed once. Files that could not be used (unreadable, or the player is not in them) are remembered too,
 /// so the backfill does not retry them on every start.
 /// </summary>
-public sealed class GameHistory
+public sealed partial class GameHistory
 {
     public sealed record Entry(RocketLeagueMetrics Game, DateTime Written);
 
@@ -25,7 +25,9 @@ public sealed class GameHistory
     // 2: 3v3 counts every teammate (2v2 numbers unchanged). 3: a double commit needs both going for the ball and a touch.
     const int CurrentVersion = 3;
 
-    static readonly JsonSerializerOptions Json = new() { NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals };
+    [JsonSourceGenerationOptions(NumberHandling = JsonNumberHandling.AllowNamedFloatingPointLiterals)]
+    [JsonSerializable(typeof(Store))]
+    partial class HistoryJson : JsonSerializerContext; // compile-time JSON for Native AOT
 
     readonly string? _path;
     readonly Store _store;
@@ -47,7 +49,7 @@ public sealed class GameHistory
         path ??= DefaultPath;
         try
         {
-            if (File.Exists(path) && JsonSerializer.Deserialize<Store>(File.ReadAllText(path), Json) is { } s)
+            if (File.Exists(path) && JsonSerializer.Deserialize(File.ReadAllText(path), HistoryJson.Default.Store) is { } s)
             {
                 if (s.Version > CurrentVersion) return new(null, new Store { PlayerId = playerId });
                 if (s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
@@ -123,7 +125,7 @@ public sealed class GameHistory
     {
         if (_path is null) return;
         string text;
-        lock (_lock) text = JsonSerializer.Serialize(_store, Json);
+        lock (_lock) text = JsonSerializer.Serialize(_store, HistoryJson.Default.Store);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
