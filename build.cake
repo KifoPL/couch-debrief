@@ -22,7 +22,8 @@ Task("Build").IsDependentOn("Clean").Does(() =>
 Task("Test").IsDependentOn("Build").Does(() =>
     DotNetTest("CouchDebrief.slnx", new DotNetTestSettings { Configuration = configuration, NoBuild = true }));
 
-// A self-contained single-file exe for Windows x64, next to tools\rrrocket.exe, packed by Velopack into
+// A Native AOT exe for Windows x64 (no JIT, starts fast, small and steady memory), next to tools\rrrocket.exe and the
+// native SkiaSharp/HarfBuzz/ANGLE dlls, packed by Velopack into
 // artifacts\releases: CouchDebrief-<channel>-Setup.exe, CouchDebrief-<channel>-Portable.zip and the release files.
 Task("Package").IsDependentOn("Test").Does(() =>
 {
@@ -31,14 +32,16 @@ Task("Package").IsDependentOn("Test").Does(() =>
     {
         Configuration = configuration,
         Runtime = "win-x64",
-        SelfContained = true,
-        PublishSingleFile = true,
+        SelfContained = true, // PublishAot is set in the project
         OutputDirectory = output,
-        MSBuildSettings = Props()
-            .WithProperty("IncludeNativeLibrariesForSelfExtract", "true")
-            .WithProperty("DebugType", "none"),
+        MSBuildSettings = Props().WithProperty("DebugType", "none"),
+        // The AOT linker finds the C++ build tools with vswhere, which is not always on PATH.
+        EnvironmentVariables = new Dictionary<string, string>
+        {
+            ["PATH"] = $"{EnvironmentVariable("PATH")};{EnvironmentVariable("ProgramFiles(x86)")}\\Microsoft Visual Studio\\Installer",
+        },
     });
-    DeleteFiles(GetFiles($"{output}/*.pdb")); // native symbol files from SkiaSharp/HarfBuzz, ~110 MB
+    DeleteFiles(GetFiles($"{output}/*.pdb")); // native symbol files: the exe's (~460 MB) and SkiaSharp/HarfBuzz's (~110 MB)
     // Publish doesn't pick up rrrocket.exe from the referenced project reliably, so copy it from the build output.
     var rrrocket = File($"src/CouchDebrief.RocketLeague/bin/{configuration}/net10.0/tools/rrrocket.exe");
     if (!FileExists(rrrocket)) throw new Exception($"{rrrocket} is missing; the Build task should have downloaded it");
