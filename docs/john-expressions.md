@@ -203,4 +203,4 @@ for (X, deg, L) in (20, 8, 17), (34, 30, 20), (47, 52, 18):
 
 **Freckles**: two static groups between `body` (and the Gentle blush) and `stick-left`, three circles r 5.5 each in the shade colour, so the tone tint recolours them. 512 frame centres: left (136, 282), (154, 291), (172, 282); right (340, 282), (358, 291), (376, 282). They move with the body only. Pixel icons: a shade `freckles` group at the end of `john` (32 px: two pixels per cheek on row 21; 16 px: two per cheek on rows 8 and 9).
 
-`header.svg` and `footer.svg` per coach are website and README art; the app has no footer.
+`header.svg` and `footer.svg` exist for John only and are website and README art; the app has no footer.

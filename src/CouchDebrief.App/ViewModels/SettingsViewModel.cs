@@ -16,7 +16,7 @@ public partial class SettingsViewModel : ViewModelBase
         _current = current;
         InitPlayer(settings);
         Variant = settings.CoachVariant;
-        CoachFirstName = settings.CoachFirstName;
+        CoachFirstName = settings.CoachFirstName ?? "";
         StartWithWindows = settings.StartWithWindows;
         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
         AiBaseUrl = settings.AiBaseUrl;
