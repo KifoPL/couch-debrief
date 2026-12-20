@@ -206,6 +206,7 @@ moved. The PR body describes the change in text, with the test commands and resu
 
 From the ship agent's report, tell the user in a few lines: what shipped, PR link, merged SHA, the `dev`
 release it is in, tests run (exact filters) and what was not verified. Check its report says the worktree
-was removed and the merged branch deleted; if not, do it (`wt remove --foreground --no-delete-branch
-<path>` or `git worktree remove <path>`, then `git branch -d feature/<slug>`), and delete the pending
-status check.
+was removed and the merged branch deleted locally and on origin; if not, do it (`wt remove --foreground
+--no-delete-branch <path>` or `git worktree remove <path>`, then `git branch -d feature/<slug>` and
+`git push origin --delete feature/<slug>`), and delete the pending status check. Merged branches are
+always deleted on merge, local and remote, without asking: Michał's standing rule.
