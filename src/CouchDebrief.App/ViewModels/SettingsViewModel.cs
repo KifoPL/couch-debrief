@@ -15,7 +15,8 @@ public partial class SettingsViewModel : ViewModelBase
         _original = settings;
         _current = current;
         InitPlayer(settings);
-        CoachFirstName = settings.CoachFirst;
+        Variant = settings.CoachVariant;
+        CoachFirstName = settings.CoachFirstName ?? "";
         StartWithWindows = settings.StartWithWindows;
         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
         AiBaseUrl = settings.AiBaseUrl;
@@ -53,7 +54,7 @@ public partial class SettingsViewModel : ViewModelBase
     public MainViewModel? Updates { get; init; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CoachPreview))]
+    [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(HeName), nameof(SheName), nameof(TheyName))]
     public partial string CoachFirstName { get; set; }
 
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
@@ -70,7 +71,7 @@ public partial class SettingsViewModel : ViewModelBase
 
     [ObservableProperty] public partial string? Error { get; set; }
 
-    public string CoachPreview => $"{(string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim())} Debrief";
+    public string CoachPreview => $"{CoachFirst} Debrief";
     public string KeyHint => HasStoredKey
         ? "A key is saved, encrypted for your Windows account. Type a new one to replace it."
         : "Stored encrypted for your Windows account. Without a key you still get the stats.";
@@ -109,6 +110,7 @@ public partial class SettingsViewModel : ViewModelBase
             AiBaseUrl = url.ToString().TrimEnd('/'),
             AiModel = AiModel.Trim(),
             CoachTone = Tone,
+            CoachVariant = Variant,
             AiKeyProtected = NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
                 : HasStoredKey ? _original.AiKeyProtected : null,
             UseCopilot = copilot.Use,

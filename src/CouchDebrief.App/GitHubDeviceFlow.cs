@@ -4,6 +4,9 @@ using CouchDebrief.App.ViewModels;
 
 namespace CouchDebrief.App;
 
+[System.Text.Json.Serialization.JsonSerializable(typeof(CopilotToken))]
+partial class TokenJson : System.Text.Json.Serialization.JsonSerializerContext; // compile-time JSON for Native AOT
+
 /// <summary>
 /// A GitHub user token from the device flow. With "expire user authorization tokens" on, GitHub also hands out a refresh
 /// token and the access token lasts 8 hours; otherwise <see cref="Refresh"/> and <see cref="Expires"/> are null and it lasts until revoked.
@@ -11,13 +14,13 @@ namespace CouchDebrief.App;
 /// </summary>
 public sealed record CopilotToken(string Access, string? Refresh = null, DateTimeOffset? Expires = null)
 {
-    public string ToJson() => JsonSerializer.Serialize(this);
+    public string ToJson() => JsonSerializer.Serialize(this, TokenJson.Default.CopilotToken);
 
     /// <summary>The saved token, or null when there is none or it doesn't read.</summary>
     public static CopilotToken? FromJson(string? json)
     {
         if (string.IsNullOrEmpty(json)) return null;
-        try { return JsonSerializer.Deserialize<CopilotToken>(json) is { Access.Length: > 0 } t ? t : null; }
+        try { return JsonSerializer.Deserialize(json, TokenJson.Default.CopilotToken) is { Access.Length: > 0 } t ? t : null; }
         catch (JsonException) { return null; }
     }
 

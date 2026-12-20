@@ -29,6 +29,13 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal("Agnes", s.CoachFirstName);
     }
 
+    [Fact]
+    public void An_empty_file_keeps_every_default()
+    {
+        File.WriteAllText(_path, "{}");
+        Assert.Equal(new Settings(), Settings.Load(_path));
+    }
+
     [Theory]
     [InlineData("\"Brutal\"")] // a tone from a newer build, or a hand edit
     [InlineData("7")]

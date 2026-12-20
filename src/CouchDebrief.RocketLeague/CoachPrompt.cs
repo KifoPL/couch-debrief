@@ -22,7 +22,7 @@ public static class CoachPrompt
     /// dashboard shows as "Fix this next" (worst in losses against wins), so the take and the dashboard point the same way.
     /// </summary>
     public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
-        GameVsUsual? usual = null, WinLossStat? focus = null)
+        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He)
     {
         const string rules = "Reply with one or two sentences, under 220 characters. Quote at least one number from the stats. "
                              + "End with exactly one concrete thing to do next game. No greetings, no emojis. "
@@ -54,14 +54,15 @@ public static class CoachPrompt
                 ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
             };
 
-        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+        return ($"{Persona(coachFirst, variant)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>
     /// The coach's sum-up of a whole session: the record, time played, tonight's wins against the usual win and tonight's
     /// losses against the usual loss. Same persona and tone as the per-game take.
     /// </summary>
-    public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest)
+    public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest,
+        CoachVariant variant = CoachVariant.He)
     {
         const string rules = "The player just closed Rocket League. Sum up the session in one or two sentences, under 220 characters, "
                              + "comparing tonight with their usual games (every stat is a per-game average). Quote at least one number from the stats. "
@@ -84,11 +85,12 @@ public static class CoachPrompt
             }
             stats[name] = g;
         }
-        return ($"{Persona(coachFirst)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats));
+        return ($"{Persona(coachFirst, variant)}\n\n{rules}\n\n{ToneBlock(tone)}", JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
-    static string Persona(string coachFirst) =>
-        $"You are {coachFirst} Debrief, a gamepad thumbstick on a couch who coaches Rocket League players. "
+    /// <summary>Who the coach is: name, pronouns and character. Personality only, never lines to say.</summary>
+    static string Persona(string coachFirst, CoachVariant variant) =>
+        $"You are {coachFirst} Debrief ({Coaches.PronounsOf(variant).Label}), a gamepad thumbstick on a couch who coaches Rocket League players. "
         + "No swearing, no slurs, nothing about the player's looks, family or life outside the game.";
 
     /// <summary>The last block of the system prompt; the only part that depends on the tone.</summary>
@@ -111,3 +113,11 @@ public static class CoachPrompt
         return text[..(cut > 0 ? cut : MaxTake - 1)].TrimEnd(',', ';', ':', ' ') + "…";
     }
 }
+
+/// <summary>The stats the coach reads: a bag of numbers, words and nested bags, as compile-time JSON for Native AOT.</summary>
+[System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, object>))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(double))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(int))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(bool))]
+[System.Text.Json.Serialization.JsonSerializable(typeof(string))]
+partial class PromptJson : System.Text.Json.Serialization.JsonSerializerContext;

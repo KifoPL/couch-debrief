@@ -60,9 +60,8 @@ public partial class SettingsViewModel
 
     bool _loaded; // the players from the replays are in
 
-    string Coach => string.IsNullOrWhiteSpace(CoachFirstName) ? "John" : CoachFirstName.Trim();
-    public string LookingLine => $"{Coach} is looking for you in your replays…";
-    public string NoReplaysLine => $"Save a replay in Rocket League and {Coach} finds you in it.";
+    public string LookingLine => $"{CoachFirst} is looking for you in your replays…";
+    public string NoReplaysLine => $"Save a replay in Rocket League and {CoachFirst} finds you in it.";
 
     partial void OnCoachFirstNameChanged(string value) { OnPropertyChanged(nameof(LookingLine)); OnPropertyChanged(nameof(NoReplaysLine)); }
 

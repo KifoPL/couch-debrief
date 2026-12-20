@@ -81,9 +81,10 @@
 
             <!-- Hero: John on the couch says his line. His face follows the line; the window title already says the name. -->
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
-                <!-- John on the couch plays the clip of what he is doing (JohnView); his colours follow the coach tone. -->
+                <!-- The coach on the couch plays the clip of what they are doing (JohnView): John, Jane's lashes or Jules's freckles; colours follow the coach tone. -->
                 <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
-                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}" />
+                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}"
+                               Variant="{Binding Settings.CoachVariant}" />
 
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
                     <!-- His usual line, or for 45 minutes after a saved game his take on it. -->
@@ -369,7 +370,7 @@
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI key to talk'}" />
                             <TextBlock Classes="muted" TextWrapping="Wrap"
-                                       Text="Stats work without one. Use your GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get his take on each game." />
+                                       Text="{Binding NoKeyLine}" />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
                                 Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />

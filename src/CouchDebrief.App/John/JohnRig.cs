@@ -201,6 +201,47 @@ public static class JohnRig
         return (yl, yr, xl, xr, new(.4 * xr, yr + sag), new(.4 * xl, yl + sag));
     }
 
+    /// <summary>The lid edge's height at x: the cubic from (xr, yr) to (xl, yl) runs right to left, so x(t) only falls.</summary>
+    static double EdgeY((double Yl, double Yr, double Xl, double Xr, Point C1, Point C2) e, double x)
+    {
+        static double Bez(double a, double b, double c, double d, double t)
+        {
+            var u = 1 - t;
+            return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+        }
+        double lo = 0, hi = 1;
+        for (var i = 0; i < 40; i++)
+        {
+            var mid = (lo + hi) / 2;
+            if (Bez(e.Xr, e.C1.X, e.C2.X, e.Xl, mid) > x) lo = mid; else hi = mid;
+        }
+        return Bez(e.Yr, e.C1.Y, e.C2.Y, e.Yl, (lo + hi) / 2);
+    }
+
+    /// <summary>Each lash: distance out from the eye's centre, lean from upright (degrees), length.</summary>
+    static readonly (double X, double Deg, double L)[] LashSpec = [(20, 8, 17), (34, 30, 20), (47, 52, 18)];
+
+    /// <summary>
+    /// Her three lashes on the outer half of one eye (side -1 left, +1 right), riding the upper lid edge: (base, control, tip)
+    /// per lash, by the rule of the coach art README. Beyond the lid's end they sit on the top edge of the well.
+    /// </summary>
+
+    internal static (Point Base, Point Ctrl, Point Tip)[] Lashes(double yl, double yr, double sag, int side)
+    {
+        const double R = 54;
+        var e = LidEdge(yl, yr, sag);
+        return [.. LashSpec.Select(l =>
+        {
+            var bx = side * l.X;
+            var (endX, endY) = side < 0 ? (e.Xl, e.Yl) : (e.Xr, e.Yr);
+            // past the lid's end: the well's top edge, or the lid's own height where a low lid covers the well there
+            var by = Math.Abs(bx) >= Math.Abs(endX) ? Math.Max(-Math.Sqrt(Math.Max(0, R * R - bx * bx)), endY) : EdgeY(e, bx);
+            double a = l.Deg * Math.PI / 180, a3 = .3 * a;
+            return (new Point(bx, by), new Point(bx + side * Math.Sin(a3) * .55 * l.L, by - Math.Cos(a3) * .55 * l.L),
+                new Point(bx + side * Math.Sin(a) * l.L, by - Math.Cos(a) * l.L));
+        })];
+    }
+
     static StreamGeometry MouthPath(double[] a, int o) => Path(c =>
     {
         c.BeginFigure(new(a[o], a[o + 1]), true);
@@ -212,8 +253,12 @@ public static class JohnRig
         c.EndFigure(true);
     });
 
-    /// <summary>Draws one frame in stage units (the caller maps the stage onto the control).</summary>
-    public static void Draw(DrawingContext ctx, JohnFrame frame, CoachTone tone)
+    /// <summary>Her lashes: ink, never tinted. Their freckles: shade circles (tinted) on both cheeks, static in the body frame.</summary>
+    static readonly IPen LashLine = P(Ink, 6, PenLineCap.Round, PenLineJoin.Round);
+    static readonly Point[] Freckles = [new(136, 282), new(154, 291), new(172, 282), new(340, 282), new(358, 291), new(376, 282)];
+
+    /// <summary>Draws one frame in stage units (the caller maps the stage onto the control). She adds lashes, they freckles.</summary>
+    public static void Draw(DrawingContext ctx, JohnFrame frame, CoachTone tone, CoachVariant variant = CoachVariant.He)
     {
         var v = frame.Pose;
         var st = frame.Springs;
@@ -284,12 +329,14 @@ public static class JohnRig
             ctx.DrawGeometry(shade, P(shade, 6, join: PenLineJoin.Round), Dpad);
             ctx.DrawEllipse(Gold, null, new Point(410, 298), 13, 13);
             ctx.DrawEllipse(Gold, null, new Point(438, 270), 13, 13);
+            if (variant == CoachVariant.They)
+                foreach (var f in Freckles) ctx.DrawEllipse(shade, null, f, 5.5, 5.5);
 
             var blink = v.S("blink");
             var lids = v["lids"];
             var es = v["eyes.s"];
             var rim = P(shade, 9);
-            void Eye(double ecx, (double X, double Y) cap, int o)
+            void Eye(double ecx, (double X, double Y) cap, int o, int side)
             {
                 using var _ = ctx.PushTransform(Xf(Tr(ecx + fx, 206 + fy), Sc(es[0] * (1 + .05 * blink), es[1] * (1 - .09 * blink))));
                 ctx.DrawEllipse(Cream, null, default, 54, 54);
@@ -325,9 +372,19 @@ public static class JohnRig
                     c.EndFigure(false);
                 }));
                 ctx.DrawEllipse(null, rim, default, 57, 57);
+                if (variant != CoachVariant.She) return;
+                ctx.DrawGeometry(null, LashLine, Path(c =>
+                {
+                    foreach (var (at, ctrl, tip) in Lashes(u[0], u[1], u[2], side))
+                    {
+                        c.BeginFigure(at, false);
+                        c.QuadraticBezierTo(ctrl, tip);
+                        c.EndFigure(false);
+                    }
+                }));
             }
-            Eye(186, cl, 0);
-            Eye(326, cr, 6);
+            Eye(186, cl, 0, -1);
+            Eye(326, cr, 6, 1);
 
             var m = v["mouth"];
             var mp = v["mouth.pos"];
