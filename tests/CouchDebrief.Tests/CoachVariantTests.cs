@@ -237,7 +237,7 @@ public sealed class CoachVariantTests : IDisposable
         var settings = new Settings { AiBaseUrl = "https://ai.test/v1", AiModel = "m", CoachVariant = variant, CoachFirstName = "" };
         var game = DashboardFixture.Game(At, win: false);
         var asked = new List<(string System, string User)>();
-        CoachClient.CopilotAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back."); };
+        CoachClient.PlanAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back."); };
         using var http = new HttpClient();
 
         await CoachClient.AskAsync(http, settings with { UseCopilot = true, CopilotTokenProtected = "t" }, null, game, default, copilot: copilot);

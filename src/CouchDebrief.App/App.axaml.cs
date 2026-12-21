@@ -15,6 +15,8 @@ public partial class App : Application
     readonly CancellationTokenSource _cts = new();
     readonly System.Net.Http.HttpClient _http = new();
     readonly GitHubDeviceFlow _github;
+    readonly ChatGptAuth _chatGpt;
+    volatile bool _gptLimit; // the last ChatGPT take hit the plan's limit; Settings says so until a take goes through
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
     MainViewModel? _vm;
     bool _installed; // only an installed copy owns the start-with-Windows entry
@@ -28,7 +30,11 @@ public partial class App : Application
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
-    public App() => _github = new GitHubDeviceFlow(_http);
+    public App()
+    {
+        _github = new GitHubDeviceFlow(_http);
+        _chatGpt = new ChatGptAuth(_http);
+    }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -51,11 +57,13 @@ public partial class App : Application
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
                 ApplyUpdate = updater.ApplyAndRestart,
                 AppVersion = updater.Version,
-                OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
+                OpenSettings = ShowSettings,
+                OpenSettingsOnKey = () => { ShowSettings(); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
-                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus),
+                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus, AskChatGpt),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
-                    AskCopilot),
+                    AskCopilot, AskChatGpt),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
                 GameStartedAt = RocketLeagueStartedAt,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
@@ -124,6 +132,48 @@ public partial class App : Application
         }
         finally { _refreshing.Release(); }
         return await CopilotCoach.AskAsync(token, system, user, ct);
+    }
+
+    /// <summary>
+    /// Asks the player's ChatGPT plan with the saved connection. A token about to run out is refreshed first and the new pair saved
+    /// (encrypted, like the key); a connection OpenAI won't refresh reads as signed out. A take at the plan's limit is remembered for
+    /// Settings; the next one that goes through clears it.
+    /// </summary>
+    async Task<string> AskChatGpt(string system, string user, CancellationToken ct)
+    {
+        ChatGptToken token;
+        await _refreshing.WaitAsync(ct);
+        try
+        {
+            token = ChatGptToken.FromJson(ApiKeyProtector.Unprotect(_vm!.Settings.ChatGptTokenProtected)) ?? throw new CoachTakeException(TakeState.BadKey);
+            if (token.NeedsRefresh(DateTimeOffset.UtcNow))
+            {
+                try { token = await _chatGpt.RefreshAsync(token, ct); }
+                catch (ChatGptSignInException) { throw new CoachTakeException(TakeState.BadKey); }
+                var saved = ApiKeyProtector.Protect(token.ToJson());
+                await Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _vm.Settings = _vm.Settings with { ChatGptTokenProtected = saved };
+                    _vm.Settings.Save();
+                });
+            }
+        }
+        finally { _refreshing.Release(); }
+        try
+        {
+            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct);
+            _gptLimit = false;
+            return take;
+        }
+        catch (CoachTakeException e) when (e.Kind == TakeState.UsedUp) { _gptLimit = true; throw; }
+    }
+
+    /// <summary>Settings' "Continue with ChatGPT": the browser sign-in, then one tiny call so a plan that can't be used in apps shows at once.</summary>
+    async Task<ChatGptAccount> SignInWithChatGpt(ChatGptSignIn request, CancellationToken ct)
+    {
+        var (token, email) = await _chatGpt.SignInAsync(request.Previous, request.Email, request.Consent, request.OpenBrowser, ct);
+        if (token.PlanUsage) await ChatGptCoach.CheckPlanAsync(_http, token.Access, email, ct);
+        return new ChatGptAccount(email, token);
     }
 
     async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
@@ -279,6 +329,8 @@ public partial class App : Application
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
             CheckPlan = (token, ct) => CopilotCoach.CheckPlanAsync(token, ct),
+            SignInWithChatGpt = SignInWithChatGpt,
+            GptLimitReached = _gptLimit && _vm.Settings.UseChatGpt,
         };
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
@@ -286,6 +338,7 @@ public partial class App : Application
         {
             saved.Save();
             StartupRegistration.Apply(saved.StartWithWindows, _installed);
+            if (saved.ChatGptTokenProtected != _vm.Settings.ChatGptTokenProtected) _gptLimit = false; // a new sign-in starts with no limit known
             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
             if (newPlayer)
             {

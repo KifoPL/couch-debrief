@@ -16,29 +16,31 @@ public static class CoachClient
     /// Returns the cleaned take, or throws <see cref="CoachTakeException"/>: 401/403 (or Gemini's 400 naming the key) is a bad key, 429 is rate limited,
     /// a bad status or an empty reply is <see cref="TakeState.Failed"/>. Cancellation (the caller's timeout) passes through.
     /// With <paramref name="usual"/> the prompt also carries the player's usual game with the same result.
-    /// With <see cref="Settings.UseCopilot"/> the prompt goes to <paramref name="copilot"/> (system, user) instead of the endpoint.
+    /// With <see cref="Settings.UseCopilot"/> the prompt goes to <paramref name="copilot"/> (system, user) instead of the endpoint, and with
+    /// <see cref="Settings.UseChatGpt"/> to <paramref name="chatGpt"/>.
     /// </summary>
     public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
-        GameVsUsual? usual = null, CopilotAsk? copilot = null, WinLossStat? focus = null)
+        GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null)
     {
         var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant);
-        return SendAsync(http, settings, key, system, user, copilot, ct);
+        return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
     }
 
     /// <summary>The coach's sum-up of a session against the player's usual games; same errors as <see cref="AskAsync"/>.</summary>
     public static Task<string> AskSessionAsync(HttpClient http, Settings settings, string? key, SessionVsUsual session, CancellationToken ct,
-        CopilotAsk? copilot = null)
+        PlanAsk? copilot = null, PlanAsk? chatGpt = null)
     {
         var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
-        return SendAsync(http, settings, key, system, user, copilot, ct);
+        return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
     }
 
-    /// <summary>Asks the player's Copilot plan (see <see cref="CopilotCoach"/>) with a system and a user prompt.</summary>
-    public delegate Task<string> CopilotAsk(string system, string user, CancellationToken ct);
+    /// <summary>Asks the player's plan (<see cref="CopilotCoach"/> or <see cref="ChatGptCoach"/>) with a system and a user prompt.</summary>
+    public delegate Task<string> PlanAsk(string system, string user, CancellationToken ct);
 
-    static async Task<string> SendAsync(HttpClient http, Settings settings, string? key, string system, string user, CopilotAsk? copilot,
-        CancellationToken ct)
+    static async Task<string> SendAsync(HttpClient http, Settings settings, string? key, string system, string user, PlanAsk? copilot,
+        PlanAsk? chatGpt, CancellationToken ct)
     {
+        if (settings.UseChatGpt) return await (chatGpt ?? throw new CoachTakeException(TakeState.BadKey))(system, user, ct);
         if (settings.UseCopilot) return await (copilot ?? throw new CoachTakeException(TakeState.BadKey))(system, user, ct);
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
         // The request fits the provider the endpoint belongs to; Custom gets the same request as always.
