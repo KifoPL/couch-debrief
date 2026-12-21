@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 108 512 384">
+  <g id="couch" transform="translate(256,478)">
+    <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect id="couch-back" x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
+    <rect id="couch-seat" x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/>
+    <rect id="couch-arm-left" x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+    <rect id="couch-arm-right" x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+  </g>
+  <rect id="cushion" x="-46" y="-46" width="92" height="92" rx="22" transform="translate(378,330) rotate(14)" fill="#FFC531"/>
+  <ellipse id="seat-shadow" cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
+  <g id="john" transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)">
+    <path id="cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="brow-left" transform="translate(185.2,106.8) rotate(3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="brow-right" transform="translate(325.2,105.8) rotate(-3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="body">
+      <path id="shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="stick-left" transform="translate(184.4,207.7)">
+      <circle id="well-left" r="54" fill="#FFF9F2"/>
+      <g id="cap-left" transform="translate(2,21) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+      <path id="lid-left" d="M-60,-60 L60,-60 L60,-39.4 L36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4 L-60,-39.4 Z" fill="#FF5B3A"/>
+      <path id="lowlid-left" d="M-60,60 L60,60 L60,54 L0,54 C0,54 0,54 0,54 L-60,54 Z" fill="#FF5B3A"/>
+      <path id="lidline-left" d="M36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+    </g>
+    <g id="stick-right" transform="translate(324.4,207.7)">
+      <circle id="well-right" r="54" fill="#FFF9F2"/>
+      <g id="cap-right" transform="translate(2,21) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+      <path id="lid-right" d="M-60,-60 L60,-60 L60,-39.4 L36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4 L-60,-39.4 Z" fill="#FF5B3A"/>
+      <path id="lowlid-right" d="M-60,60 L60,60 L60,54 L0,54 C0,54 0,54 0,54 L-60,54 Z" fill="#FF5B3A"/>
+      <path id="lidline-right" d="M36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+    </g>
+    <g id="mouth" transform="translate(253.9,301.7)">
+      <path id="mouth-shadow" transform="translate(0,9)" d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+      <path id="mouth-shape" d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+    </g>
+    <g id="prop-token" transform="translate(256,424) rotate(6) scale(0.34) translate(-256,-256)">
+      <rect id="prop-token-edge" x="56" y="98" width="400" height="352" rx="60" fill="#E59F12"/>
+      <rect id="prop-token-body" x="56" y="66" width="400" height="352" rx="60" fill="#FFC531"/>
+      <rect id="prop-token-label" x="94" y="102" width="324" height="184" rx="30" fill="#FFF9F2"/>
+      <path id="prop-token-play" d="M222,152 L302,194 L222,236 Z" fill="#FF5B3A" stroke="#FF5B3A" stroke-width="18" stroke-linejoin="round"/>
+      <rect id="prop-token-window" x="122" y="316" width="268" height="72" rx="36" fill="#1D1B38"/>
+      <circle id="prop-token-reel-left" cx="160" cy="352" r="21" fill="#FFF9F2"/><circle cx="160" cy="352" r="7" fill="#1D1B38"/>
+      <circle id="prop-token-reel-right" cx="352" cy="352" r="21" fill="#FFF9F2"/><circle cx="352" cy="352" r="7" fill="#1D1B38"/>
+      <rect id="prop-token-tape" x="196" y="344" width="120" height="16" rx="8" fill="#2E9CA3"/>
+    </g>
+    <g id="hand-left" transform="translate(182,430) rotate(14) scale(0.9,0.9)">
+      <path id="hand-left-shadow" transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#D43D22"/>
+      <path id="hand-left-shape" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#FF5B3A" stroke="#D43D22" stroke-width="5" stroke-linejoin="round"/>
+      <path id="hand-left-crease" d="M24,-13 C20,-6 20,2 24,8" fill="none" stroke="#D43D22" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="hand-right" transform="translate(330,436) rotate(-2) scale(-0.9,0.9)">
+      <path id="hand-right-shadow" transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#D43D22"/>
+      <path id="hand-right-shape" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#FF5B3A" stroke="#D43D22" stroke-width="5" stroke-linejoin="round"/>
+      <path id="hand-right-crease" d="M24,-13 C20,-6 20,2 24,8" fill="none" stroke="#D43D22" stroke-width="5" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>
