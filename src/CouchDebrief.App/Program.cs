@@ -15,6 +15,7 @@ sealed class Program
         var velopack = Velopack.VelopackApp.Build();
         if (OperatingSystem.IsWindows()) velopack.OnBeforeUninstallFastCallback(_ => StartupRegistration.Apply(false, installed: true)); // uninstall drops the Run key
         velopack.Run();
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Append(e.ExceptionObject);
 #if !DEBUG
         // A run from source may sit next to the installed copy; GameHistory keeps an older one from saving over newer numbers.
         if (!SingleInstance.Claim()) return;

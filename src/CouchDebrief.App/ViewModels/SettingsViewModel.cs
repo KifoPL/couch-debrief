@@ -90,7 +90,8 @@ public partial class SettingsViewModel : ViewModelBase
     void Save()
     {
         if (BlockSave()) return;
-        if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http"))
+        // Plain http only to this PC (Ollama, LM Studio): anywhere else the key would cross the network readable.
+        if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || !(url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback))
         {
             Error = "The AI endpoint needs to be a full URL, like https://openrouter.ai/api/v1.";
             return;

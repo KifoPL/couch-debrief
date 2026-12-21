@@ -353,6 +353,15 @@ public class ChatGptAuthTests
     }
 
     [Fact]
+    public async Task A_busy_token_endpoint_is_not_a_sign_out()
+    {
+        var (auth, openAi) = Make();
+        openAi.Token = _ => (HttpStatusCode.TooManyRequests, """{"error":"rate_limit_exceeded"}""");
+        var e = await Assert.ThrowsAsync<ChatGptCoach.ApiException>(() => auth.RefreshAsync(new ChatGptToken(Issued, Sub, "a", "r", Now, "openid"), default));
+        Assert.Equal(429, e.Status);
+    }
+
+    [Fact]
     public async Task A_refreshed_id_token_for_another_account_signs_out()
     {
         var (auth, openAi) = Make();

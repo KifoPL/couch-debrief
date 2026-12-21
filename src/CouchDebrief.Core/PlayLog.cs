@@ -15,11 +15,11 @@ public readonly record struct PlaySession(DateTime Start, DateTime End)
 /// </summary>
 public sealed class PlayLog
 {
-    readonly string _path;
+    readonly string? _path; // null: the file could not be read, so this run never writes over it
     readonly List<PlaySession> _sessions;
     bool _open;
 
-    PlayLog(string path, List<PlaySession> sessions) { _path = path; _sessions = sessions; }
+    PlayLog(string? path, List<PlaySession> sessions) { _path = path; _sessions = sessions; }
 
     public IReadOnlyList<PlaySession> Sessions => _sessions;
 
@@ -34,6 +34,7 @@ public sealed class PlayLog
             return new(path, list ?? []);
         }
         catch (JsonException) { return new(path, []); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(null, []); }
     }
 
     public void Begin(DateTime now)
@@ -61,11 +62,8 @@ public sealed class PlayLog
 
     void Save()
     {
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            File.WriteAllText(_path, JsonSerializer.Serialize(_sessions, PlainJson.ListPlaySession));
-        }
-        catch (IOException) { } // playtime is a nice-to-have; never take the app down over it
+        if (_path is null) return;
+        try { AtomicFile.Write(_path, JsonSerializer.Serialize(_sessions, PlainJson.ListPlaySession)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // playtime is a nice-to-have; never take the app down over it
     }
 }

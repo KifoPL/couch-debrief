@@ -63,13 +63,22 @@ public sealed record Settings
         path ??= DefaultPath;
         try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : new(); }
         catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
+        // Held by an antivirus or a sync tool: defaults for this run, the file itself is left as it is.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new() { Unread = true }; }
     }
 
-    public void Save(string? path = null)
+    /// <summary>The file was there but could not be read (held, no access): this run never saves over it, so a key and sign-ins
+    /// it holds survive. Carried along by <c>with</c>.</summary>
+    [JsonIgnore] public bool Unread { get; init; }
+
+    /// <summary>Writes the settings whole or not at all. False when the file can't be written (held, read-only, or it
+    /// could not be read at start): the
+    /// settings still apply for this run.</summary>
+    public bool Save(string? path = null)
     {
-        path ??= DefaultPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, CoreJson.Default.Settings));
+        if (Unread) return false;
+        try { AtomicFile.Write(path ?? DefaultPath, JsonSerializer.Serialize(this, CoreJson.Default.Settings)); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }
 

@@ -56,6 +56,35 @@ public class GameWatcherTests
     }
 
     [Fact]
+    public async Task Sees_the_first_replay_when_the_folder_does_not_exist_yet()
+    {
+        var dir = Path.Combine(Directory.CreateTempSubdirectory().FullName, "Demos"); // the game makes it on the first save
+        var exited = new TaskCompletionSource();
+        var watcher = new GameWatcher(new("Test", "nope", dir, "*.replay"), () => true, _ => exited.Task, TimeSpan.FromMilliseconds(200));
+        var saved = new TaskCompletionSource<string>();
+        watcher.ReplaySaved += p => saved.TrySetResult(p);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var run = watcher.RunAsync(TimeSpan.FromHours(1), cts.Token);
+
+        while (!Directory.Exists(dir)) await Task.Delay(10, cts.Token);
+        var first = Path.Combine(dir, "first.replay");
+        await File.WriteAllTextAsync(first, "x", cts.Token);
+        Assert.Equal(first, await saved.Task.WaitAsync(cts.Token));
+
+        exited.SetResult();
+        cts.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+    }
+
+    [Fact]
+    public void A_rescan_of_a_folder_that_is_gone_does_nothing()
+    {
+        var gone = Path.Combine(Directory.CreateTempSubdirectory().FullName, "unplugged");
+        var watcher = new GameWatcher(new("Test", "nope", gone, "*.replay"), () => true, _ => Task.Delay(Timeout.Infinite));
+        watcher.Rescan(); // threw DirectoryNotFoundException on a thread-pool thread, ending the app
+    }
+
+    [Fact]
     public void Coach_keeps_the_Debrief_surname()
     {
         Assert.Equal("John Debrief", new Settings().CoachName);

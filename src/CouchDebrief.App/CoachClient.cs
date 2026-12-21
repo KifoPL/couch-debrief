@@ -56,12 +56,7 @@ public static class CoachClient
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         using var response = await http.SendAsync(request, ct);
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden) throw new CoachTakeException(TakeState.BadKey);
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
-        {
-            var after = response.Headers.RetryAfter;
-            var wait = after?.Delta ?? (after?.Date is { } at ? at - DateTimeOffset.UtcNow : null);
-            throw new CoachTakeException(TakeState.RateLimited, wait > TimeSpan.Zero ? wait : null);
-        }
+        if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new CoachTakeException(TakeState.RateLimited, RetryAfter(response));
         if (response.StatusCode == HttpStatusCode.BadRequest)
         {
             // Gemini answers a bad key with 400 INVALID_ARGUMENT (a JSON array body), not 401.
@@ -75,5 +70,13 @@ public static class CoachClient
         using var reply = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
         var take = CoachPrompt.Clean(reply.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "");
         return take.Length > 0 ? take : throw new CoachTakeException(TakeState.Failed);
+    }
+
+    /// <summary>How long a 429 asks to wait: Retry-After as seconds or as a date; null when absent or already past.</summary>
+    internal static TimeSpan? RetryAfter(HttpResponseMessage response, DateTimeOffset? now = null)
+    {
+        var after = response.Headers.RetryAfter;
+        var wait = after?.Delta ?? (after?.Date is { } at ? at - (now ?? DateTimeOffset.UtcNow) : null);
+        return wait > TimeSpan.Zero ? wait : null;
     }
 }

@@ -38,7 +38,8 @@ public static class ChatGptCoach
     /// <summary>
     /// The saved connection, refreshed first when it is about to run out; the new pair is saved (encrypted, like the key) through
     /// <paramref name="save"/>, which applies the change to the app's settings of that moment. Throws <see cref="CoachTakeException"/>:
-    /// BadKey when there is no usable connection or OpenAI won't refresh it; NoKey when the refresh no longer grants plan usage (the
+    /// BadKey when there is no usable connection or OpenAI won't refresh it; RateLimited when OpenAI is too busy to refresh it now
+    /// (nothing is saved, so the connection is kept); NoKey when the refresh no longer grants plan usage (the
     /// player turned it off on ChatGPT), after saving plan usage as off, so the main window asks to turn it on again.
     /// </summary>
     public static async Task<ChatGptToken> FreshTokenAsync(Core.Settings settings, Func<ChatGptToken, CancellationToken, Task<ChatGptToken>> refresh,
@@ -48,6 +49,7 @@ public static class ChatGptCoach
         if (!token.NeedsRefresh(now)) return token;
         try { token = await refresh(token, ct); }
         catch (ChatGptSignInException) { throw new CoachTakeException(TakeState.BadKey); }
+        catch (ApiException e) { throw Classify(e); } // a 429: try again later, the saved connection stays
         var saved = ApiKeyProtector.Protect(token.ToJson());
         var plan = token.PlanUsage;
         await save(s => s with { ChatGptTokenProtected = saved, ChatGptPlanUsage = plan });
@@ -145,12 +147,10 @@ public static class ChatGptCoach
 
     static async Task<ApiException> ErrorAsync(HttpResponseMessage response, CancellationToken ct)
     {
-        var after = response.Headers.RetryAfter;
-        var wait = after?.Delta ?? (after?.Date is { } at ? at - DateTimeOffset.UtcNow : null);
         JsonNode? body;
         try { body = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct)); }
         catch (JsonException) { body = null; }
-        return Error((int)response.StatusCode, body, wait > TimeSpan.Zero ? wait : null);
+        return Error((int)response.StatusCode, body, CoachClient.RetryAfter(response));
     }
 
     /// <summary>Digs the code out of <c>{"error": {"code"}}</c>, <c>{"detail": {...}}</c> or OAuth's <c>{"error": "code"}</c>. A plain

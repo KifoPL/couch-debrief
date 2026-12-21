@@ -111,7 +111,8 @@ public sealed class ChatGptAuth(HttpClient http, int port = 1455, Func<DateTimeO
 
     /// <summary>A new token pair for the saved connection; the old refresh token stops working. Throws
     /// <see cref="ChatGptSignInException"/> (SignedOut) when OpenAI won't refresh it, so the player signs in again;
-    /// <see cref="HttpRequestException"/> offline or when OpenAI is down.</summary>
+    /// <see cref="HttpRequestException"/> offline or when OpenAI is down; <see cref="ChatGptCoach.ApiException"/> (429) when it asks to
+    /// wait, with the saved tokens still good.</summary>
     public async Task<ChatGptToken> RefreshAsync(ChatGptToken token, CancellationToken ct)
     {
         if (token.Refresh is null) throw new ChatGptSignInException(ChatGptState.SignedOut);
@@ -256,13 +257,16 @@ public sealed class ChatGptAuth(HttpClient http, int port = 1455, Func<DateTimeO
     }
 
     /// <summary>The token endpoint's JSON on success; null when OpenAI refused (its error code is not needed: every refusal means
-    /// signing in again). Throws <see cref="HttpRequestException"/> offline or on a server error.</summary>
+    /// signing in again). Throws <see cref="HttpRequestException"/> offline or on a server error, <see cref="ChatGptCoach.ApiException"/>
+    /// (429) when OpenAI asks to wait.</summary>
     async Task<JsonDocument?> PostAsync(string url, Dictionary<string, string> form, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = new FormUrlEncodedContent(form) };
         request.Headers.Accept.ParseAdd("application/json");
         using var response = await http.SendAsync(request, ct);
         if ((int)response.StatusCode >= 500) throw new HttpRequestException($"token endpoint: {(int)response.StatusCode}");
+        // Too many requests is not a refusal: the tokens still work later, so this must not read as signed out.
+        if (response.StatusCode == HttpStatusCode.TooManyRequests) throw new ChatGptCoach.ApiException(429, null, CoachClient.RetryAfter(response));
         return response.IsSuccessStatusCode ? await ParseAsync(response, ct) : null;
     }
 
