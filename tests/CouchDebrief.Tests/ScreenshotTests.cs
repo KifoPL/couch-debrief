@@ -242,11 +242,17 @@ public partial class ScreenshotTests
     }, CancellationToken.None);
 
     /// <summary>
-    /// Saves the frame when SCREENSHOT_DIR is set. SCREENSHOT_SCALE (say 2) renders it at that many pixels per point instead,
+    /// Saves the frame when SCREENSHOT_DIR is set, with a main window in front. SCREENSHOT_SCALE (say 2) renders it at that many pixels per point instead,
     /// for the website's high-DPI screenshots.
     /// </summary>
     internal static void Keep(Avalonia.Controls.Window w, string name)
     {
+        // Headless windows start inactive, where the header coach holds his resting still (#61): shots show him in front.
+        if (w is MainWindow { IsActive: false })
+        {
+            w.Activate();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
         var frame = w.CaptureRenderedFrame();
         Assert.NotNull(frame);
         if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { } dir) return;
