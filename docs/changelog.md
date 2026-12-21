@@ -9,6 +9,31 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.3.0] - 2026-12-21
+
+Sign in with ChatGPT to let your plan pay for the coach, share any take, and a smoother first run.
+
+### Added
+- Sign in with ChatGPT under Settings, Your plan: a Plus or Pro plan pays for the coach, no API key needed (#66).
+- Copy a take, or save it as a picture to post, right under it (#78).
+- Check for updates, What's new and Report a problem in Settings and the tray menu (#78).
+- Browse for the replay folder in Settings, with a warning when the folder you typed doesn't exist (#78).
+
+### Changed
+- On first run the app asks whether to start with Windows instead of turning it on by itself (#78).
+- While your saved replays are read the first time, the window shows how far it got (#78).
+- Closing the window tells you once that Couch Debrief is still running in the tray (#78).
+- "Set up the coach" opens Settings right at the coach section, which now comes right after "You" (#78).
+- The coach rests on his couch while the window is in the background, and wakes up when you come back (#64).
+- Windows high contrast and text size are followed, the smallest text is larger, and screen readers announce the coach's take (#78).
+
+### Fixed
+- A damaged saved key or settings file no longer crashes the app; settings are written safely and never overwritten when they can't be read (#78).
+- If Rocket League's Demos folder is missing, the app creates it and keeps watching instead of stopping (#78).
+- A replay that the reader gets stuck on is given up after a minute instead of hanging (#78).
+- Hitting ChatGPT's rate limit no longer signs you out (#78).
+- A crash now leaves a crash.log next to your settings to send with a problem report (#78).
+
 ## [0.2.0] - 2026-12-20
 
 Pick who coaches you, and Couch Debrief now stays out of Rocket League's way while you play.
