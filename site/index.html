@@ -81,11 +81,12 @@
   .tones input:focus-visible + span { outline: 2px solid var(--shell); outline-offset: 2px; }
 
   .take { margin-top: 1.4rem; font-size: clamp(2.4rem, 4.9vw, 4.25rem); line-height: 1.02; letter-spacing: -0.022em; max-width: 16ch; display: grid; }
-  .take span { grid-area: 1 / 1; visibility: hidden; }
-  .take span.on { visibility: visible; }
+  .take > span { grid-area: 1 / 1; visibility: hidden; }
+  .take > span.on { visibility: visible; }
   .take em { font-style: normal; color: var(--shell-shade); }
-  .take span.swap { animation: swap 380ms var(--ease); }
-  @keyframes swap { from { opacity: 0; transform: translateY(8px); filter: blur(4px); } }
+  /* John says it: the words arrive one by one while his mouth moves (script adds .w spans with a delay each) */
+  .take .w { display: inline-block; animation: word 320ms var(--ease) both; animation-delay: var(--d); }
+  @keyframes word { from { opacity: 0; transform: translateY(0.25em); filter: blur(3px); } }
 
   .proof { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem 2.5rem; margin-top: 1.5rem; padding-top: 1.35rem; border-top: 2px dashed #e4d9cb; }
   .proof .n { display: grid; }
@@ -263,7 +264,7 @@
     .bars .b { height: calc(var(--p) * 3.1px); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .take span.swap { animation: none; }
+    .take .w { animation: none; }
     .token, .reader { animation: none !important; }
     .beat, .track::before { transition: none; }
     .token, .strip, .bars .b, .tones span { transition: none; }
@@ -426,15 +427,40 @@
   document.documentElement.classList.add('js');
   // Same number, three deliveries: the tone changes the words and John's face, never the stat.
   // All three takes share one grid cell, so the bubble keeps the height of the longest and nothing jumps.
-  const takes = document.querySelectorAll('.take span');
+  const takes = document.querySelectorAll('.take > span');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Wrap each word of the shown take in a span with a growing delay, and let John talk for as long.
+  const say = span => {
+    if (still) return;
+    let i = 0;
+    const walk = node => {
+      for (const n of [...node.childNodes]) {
+        if (n.nodeType === 3) {
+          const frag = document.createDocumentFragment();
+          for (const part of n.textContent.split(/(\s+)/)) {
+            if (!part) continue;
+            if (/^\s+$/.test(part)) { frag.append(part); continue; }
+            const w = document.createElement('span'); w.className = 'w'; w.style.setProperty('--d', `${i++ * 95}ms`); w.textContent = part; frag.append(w);
+          }
+          n.replaceWith(frag);
+        } else if (!n.classList || !n.classList.contains('w')) walk(n);
+        else { n.style.setProperty('--d', `${i++ * 95}ms`); n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
+      }
+    };
+    walk(span);
+    if (window.johnTalk) window.johnTalk(i * 95 + 260); else pending = i * 95 + 260;
+  };
   for (const r of document.querySelectorAll('.tones input')) {
     r.addEventListener('change', () => {
-      for (const s of takes) { s.classList.toggle('on', s.dataset.tone === r.value); s.classList.remove('swap'); }
-      const on = document.querySelector('.take span.on'); void on.offsetWidth; on.classList.add('swap');
+      for (const s of takes) s.classList.toggle('on', s.dataset.tone === r.value);
       if (window.johnMood) window.johnMood(r.value);
+      say(document.querySelector('.take > span.on'));
     });
   }
-  // Each section plays its one moment when it comes into view.
+  // first take: words start now; John (a deferred script) joins in as soon as he is loaded
+  let pending = 0;
+  say(document.querySelector('.take > span.on'));
+  addEventListener('DOMContentLoaded', () => { if (pending && window.johnTalk) window.johnTalk(pending); });
   // How far the replay token rides along the cable: from its spot to the reading coach (0 when the beats stack).
   const tok = document.querySelector('.token'), rd = document.querySelector('.reader');
   const measure = () => {
