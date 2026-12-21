@@ -64,7 +64,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Border.verdict TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
@@ -83,6 +83,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
                 <!-- The coach on the couch plays the clip of what they are doing (JohnView): John, Jane's lashes or Jules's freckles; colours follow the coach tone. -->
                 <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
+                               AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
                                Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}"
                                Variant="{Binding Settings.CoachVariant}" />
 
@@ -93,6 +94,7 @@
                         <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
                         <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
                             <TextBlock Classes="display bubble" Classes.take="{Binding HeroSpeaks}" FontSize="22" LineHeight="28"
+                                       AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding HeroLine}"
                                        TextWrapping="Wrap" Text="{Binding HeroLine}">
                                 <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
                             </TextBlock>
@@ -137,7 +139,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
                     <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding SummaryDots}">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel MaxWidth="135" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><WrapPanel MaxWidth="145" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ResultDot">
@@ -259,7 +261,7 @@
                                 </StackPanel>
                             </Grid>
                             <StackPanel Spacing="6">
-                                <TextBlock Classes="muted" FontSize="12" Text="Last 10 games, newest on the right" />
+                                <TextBlock Classes="muted" FontSize="13" Text="Last 10 games, newest on the right" />
                                 <ItemsControl ItemsSource="{Binding Recent}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
@@ -293,7 +295,7 @@
                                             <Panel Height="44">
                                                 <Border Classes="daybar" Classes.today="{Binding IsToday}" Height="{Binding Height}" />
                                             </Panel>
-                                            <TextBlock Classes="muted" FontSize="11" HorizontalAlignment="Center" Text="{Binding Day}" />
+                                            <TextBlock Classes="muted" FontSize="13" HorizontalAlignment="Center" Text="{Binding Day}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -430,7 +432,8 @@
                                     <!-- The take stays with its game as a quiet line; the newest one is up in John's bubble. -->
                                     <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2" IsVisible="{Binding HasTake}">
                                         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Take, StringFormat='“{0}”'}" />
-                                        <WrapPanel ItemSpacing="16">
+                                        <!-- Quiet, muted links: every row has them, so they stay out of the way of the hero's coral action. -->
+                                        <WrapPanel ItemSpacing="16" TextElement.FontSize="13" TextElement.Foreground="{StaticResource MutedTextBrush}">
                                             <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take"
                                                     Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}"
                                                     CommandParameter="{Binding}" />

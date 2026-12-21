@@ -27,5 +27,5 @@ public partial class MainViewModel
 
     /// <summary>Old replays are being read and none has landed yet: the empty card says so instead of "Nothing to roast yet".</summary>
     public bool Scanning => Scan is not null;
-    public string ScanLine => Scan is var (done, total) ? $"Reading your saved replays, {done} of {total}." : "";
+    public string ScanLine => Scan is var (done, total) ? $"{done} of {total} read. Your numbers fill in as they land." : "";
 }

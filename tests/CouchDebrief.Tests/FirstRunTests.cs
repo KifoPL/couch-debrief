@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
 
@@ -56,7 +57,7 @@ public sealed class FirstRunTests : IDisposable
         Assert.False(vm.Scanning);
         vm.Scan = (12, 40);
         Assert.True(vm.Scanning);
-        Assert.Equal("Reading your saved replays, 12 of 40.", vm.ScanLine);
+        Assert.Equal("12 of 40 read. Your numbers fill in as they land.", vm.ScanLine);
         vm.Scan = null;
         Assert.Equal("", vm.ScanLine);
     }
@@ -79,4 +80,18 @@ public sealed class FirstRunTests : IDisposable
         var vm = new MainViewModel(new Settings()) { CheckUpdate = _ => Task.FromResult<string?>(null) };
         Assert.True(vm.CanCheckNow);
     }
+
+    [Fact]
+    public Task The_first_run_window_asks_about_startup_and_shows_the_scan() => ScreenshotTests.Session.Dispatch(() =>
+    {
+        var vm = new CouchDebrief.App.ViewModels.MainViewModel(Settings.FirstRun) { Scan = (3, 40) };
+        vm.Refresh();
+        var w = ScreenshotTests.Open(() => new CouchDebrief.App.Views.MainWindow { DataContext = vm }, 960, 680, false, "first run");
+        var texts = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
+        Assert.Contains("Start Couch Debrief with Windows?", texts);
+        Assert.Contains("3 of 40 read. Your numbers fill in as they land.", texts);
+        Assert.DoesNotContain("Nothing to roast yet", texts);
+        ScreenshotTests.Keep(w, "main-first-run");
+        w.Close();
+    }, CancellationToken.None);
 }
