@@ -63,7 +63,7 @@ public class ChatGptAuthTests
         var head = Part(new JsonObject { ["alg"] = "RS256", ["kid"] = "k1", ["typ"] = "JWT" });
         var claims = new JsonObject
         {
-            ["iss"] = "https://auth.openai.com", ["aud"] = aud, ["sub"] = sub, ["email"] = "mika.flips@gmail.com",
+            ["iss"] = "https://auth.openai.com", ["aud"] = aud, ["sub"] = sub, ["email"] = "mika@example.com",
             ["exp"] = (exp ?? Now.AddHours(1)).ToUnixTimeSeconds(), ["iat"] = Now.ToUnixTimeSeconds(),
         };
         if (nonce is not null) claims["nonce"] = nonce;
@@ -136,7 +136,7 @@ public class ChatGptAuthTests
         Assert.Equal("https://api.openai.com/v1", form["resource"]);
         Assert.Equal(q["code_challenge"], ChatGptAuth.Base64Url(SHA256.HashData(Encoding.ASCII.GetBytes(form["code_verifier"]))));
 
-        Assert.Equal("mika.flips@gmail.com", email);
+        Assert.Equal("mika@example.com", email);
         Assert.Equal((Issued, Sub, "at-1", "rt-1", Now.AddHours(1)), (token.ClientId, token.Subject, token.Access, token.Refresh, token.Expires));
         Assert.True(token.PlanUsage);
         Assert.Equal(token, ChatGptToken.FromJson(token.ToJson()));
@@ -160,11 +160,11 @@ public class ChatGptAuthTests
         var browser = new FakeBrowser(q => $"code=c-2&state={Uri.EscapeDataString(q["state"])}"); // a known client gets no client_id back
         openAi.Token = _ => (HttpStatusCode.OK, Tokens(IdToken(browser.Nonce)));
 
-        var (token, _) = await auth.SignInAsync(previous, "mika.flips@gmail.com", consent: true, browser.Open, default);
+        var (token, _) = await auth.SignInAsync(previous, "mika@example.com", consent: true, browser.Open, default);
 
         Assert.Equal(Issued, browser.Query["client_id"]);
         Assert.Equal("consent", browser.Query["prompt"]);
-        Assert.Equal("mika.flips@gmail.com", browser.Query["login_hint"]);
+        Assert.Equal("mika@example.com", browser.Query["login_hint"]);
         Assert.False(browser.Query.ContainsKey("agent_name_hint"));
         Assert.Equal(Issued, token.ClientId);
         Assert.True(token.PlanUsage);
@@ -272,7 +272,7 @@ public class ChatGptAuthTests
     public void Printing_a_connection_never_shows_its_tokens()
     {
         var token = new ChatGptToken(Issued, Sub, "at-secret", "rt-secret", Now, "openid");
-        foreach (var text in new[] { token.ToString(), new ChatGptAccount("mika.flips@gmail.com", token).ToString(), $"{token}" })
+        foreach (var text in new[] { token.ToString(), new ChatGptAccount("mika@example.com", token).ToString(), $"{token}" })
         {
             Assert.DoesNotContain("at-secret", text);
             Assert.DoesNotContain("rt-secret", text);

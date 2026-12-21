@@ -8,13 +8,13 @@ namespace CouchDebrief.Tests;
 /// <summary>Who John coaches (issue #6): OnlineID-0 players, the "That's not me" list, and Save keeping a detected player.</summary>
 public class PlayerPickerTests
 {
-    const string Steam = "76561198041325977";
+    const string Steam = "76561198000000002";
     const string EpicId = "a1b2c3d4e5f60718293a4b5c6d7e8f90";
     const string Kestrel = "epic:" + EpicId;
 
     static readonly PlayerIdentity.Candidate KestrelC = new(Kestrel, "Kestrel", "Epic", 14, 15);
     static readonly PlayerIdentity.Candidate Nightowl = new(Steam, "nightowl_rl", "Steam", 15, 15);
-    static readonly PlayerIdentity.Candidate Marrow = new("76561198112204431", "Marrow", "Steam", 3, 15);
+    static readonly PlayerIdentity.Candidate Marrow = new("76561198000000003", "Marrow", "Steam", 3, 15);
     static readonly PlayerIdentity.Candidate[] Wrong = [Nightowl, KestrelC, Marrow];
 
     static JsonElement Stat(string name, string onlineId) => JsonSerializer.SerializeToElement(new { Name = name, OnlineID = onlineId });

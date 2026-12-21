@@ -17,8 +17,10 @@ report the exact question instead of guessing.
 
 Invoke the `ponytail` skill (full level), and the `impeccable` skill for every view, copy or motion
 change, then implement the approved variant for real. Take approved art as-is from
-`docs/design-mockups/<slug>-prototype/art/`; if it needs a change, report it so the coordinator sends it
-to the Fable `artist` agent instead of drawing it yourself:
+`docs/design-mockups/<slug>-prototype/art/`, copying what the app ships into `src/` and what a test
+compares against into `tests/CouchDebrief.Tests/Fixtures/` (the prototype folder is gitignored, so tests and
+code must never point into it); if the art needs a change, report it so the coordinator sends it to the
+Fable `artist` agent instead of drawing it yourself:
 
 - Views in `.axaml` with the app's existing styles and resources (`DESIGN.md`); logic in view models
   (CommunityToolkit.Mvvm), game-agnostic code in `CouchDebrief.Core`, Rocket League code in

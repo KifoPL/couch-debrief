@@ -47,7 +47,9 @@ by this one. Design rules live in
 - **Handoff is files, not chat.** Agents pass work through `docs/design-mockups/<slug>-prototype/`:
   `brief.md` (facts for agents), `README.md` with `## Decision` (what the user decided), `screens-chosen/`
   (approved look). Anything the user said that matters for the build must end up in `## Decision`; it is
-  the only place the implementer learns it.
+  the only place the implementer learns it. The folder is gitignored: prototypes stay on this PC and are
+  never committed. Approved art the app needs goes into `src/`, reference images a test compares against
+  into `tests/CouchDebrief.Tests/Fixtures/`.
 - **Stay thin.** Do not read source code, prototype code or test output yourself; read agent reports. Do
   not do a stage's work in this conversation, not even "a quick fix".
 - **Spawning.** `Agent` with `subagent_type: "general-purpose"`, a `name` (`design`, `implement`, `test`,
