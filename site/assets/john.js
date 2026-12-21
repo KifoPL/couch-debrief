@@ -95,7 +95,8 @@
     const a = keys[i - 1], b = keys[i], u = EASE[b[2]]((t - a[0]) / (b[0] - a[0]));
     return typeof a[1] === 'number' ? a[1] + (b[1] - a[1]) * u : a[1].map((x, j) => x + (b[1][j] - x) * u);
   }
-  const M = { to: null, from: null, at: -1e9, shown: null };   // held mood: target name, values when it changed, when
+  const M = { to: null, from: null, at: -1e9, shown: null };
+  const TALK = { from: 0, until: -1 };   // virtual-time window in which John is saying his bubble   // held mood: target name, values when it changed, when
   function pose(t) {
     const raw = t;
     t = ((t % D) + D) % D;
@@ -114,6 +115,13 @@
     }
     if (u >= 1 && !tgt) M.from = null;
     M.shown = { lids: v.lids, brows: v.brows, mouth: v.mouth };
+    // talking: while his bubble fills, the mouth flaps toward the open "o" in uneven syllables
+    if (raw > TALK.from && raw < TALK.until) {
+      const k = raw - TALK.from, env = Math.min(1, k / 120, (TALK.until - raw) / 160);
+      const syl = Math.abs(Math.sin(k / 82)) * (0.55 + 0.45 * Math.sin(k / 247 + 1)) * env;
+      v.mouth = v.mouth.map((x, j) => x + (MOUTH.o[j] - x) * syl * 0.85);
+      v['mouth.s'] = [v['mouth.s'][0], v['mouth.s'][1] * (1 + 0.12 * syl)];
+    }
     return v;
   }
 
@@ -256,6 +264,8 @@ ${stick('left')}${stick('right')}
     M.from = M.shown; M.to = to; M.at = vt;
     if (!running) apply(pose(vt + 1000));
   };
+  // the page's bubble: talk for ms milliseconds (nothing moves for no-motion visitors)
+  window.johnTalk = ms => { TALK.from = vt; TALK.until = vt + ms; };
 
   // eyes follow a real mouse only (touch and pen keep the idle loop)
   addEventListener('pointermove', e => {
