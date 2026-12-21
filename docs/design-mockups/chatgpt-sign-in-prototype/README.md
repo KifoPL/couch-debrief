@@ -147,3 +147,14 @@ without changes (they were posted with the variants and he did not object).
 - Base SHA unchanged at approval: 73fa6c85536209e014d281508c3c6edd44a70a33cf7248d93fdae51cbc66f0c2.
 - Commit the prototype folder (brief, README, research, patch, screens-chosen) with the feature; not the
   other variants' screens.
+
+### Implementation choices and fixes (2026-12-21)
+
+- 503 `usage_unavailable` shows as Failed ("Try again"), no automatic backoff. Models list fetched per take.
+  `ext_agent_host_id` not sent (devkit default).
+- Fixed along the way: `ApiKeyProtector.Unprotect` crashed on a non-base64 saved value; now reads as no key.
+- Fixed along the way (test round 1): a failed or declined "Turn on plan usage" keeps the signed-in account
+  visible with the error line next to it, and keeps a pending sign-out's Undo; a refresh that comes back
+  without `chatgpt.tokens.use.direct` turns `ChatGptPlanUsage` off (this is how the main window's "Turn on
+  plan usage" state is reached, since Save stays blocked with plan usage off); token records never print
+  tokens in `ToString`; a JWK missing `n`/`e` fails cleanly.

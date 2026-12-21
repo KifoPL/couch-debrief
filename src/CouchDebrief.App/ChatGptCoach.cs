@@ -35,6 +35,25 @@ public static class ChatGptCoach
         catch (ApiException e) { throw Classify(e); }
     }
 
+    /// <summary>
+    /// The saved connection, refreshed first when it is about to run out; the new pair is saved (encrypted, like the key) through
+    /// <paramref name="save"/>, which applies the change to the app's settings of that moment. Throws <see cref="CoachTakeException"/>:
+    /// BadKey when there is no usable connection or OpenAI won't refresh it; NoKey when the refresh no longer grants plan usage (the
+    /// player turned it off on ChatGPT), after saving plan usage as off, so the main window asks to turn it on again.
+    /// </summary>
+    public static async Task<ChatGptToken> FreshTokenAsync(Core.Settings settings, Func<ChatGptToken, CancellationToken, Task<ChatGptToken>> refresh,
+        DateTimeOffset now, Func<Func<Core.Settings, Core.Settings>, Task> save, CancellationToken ct)
+    {
+        var token = ChatGptToken.FromJson(ApiKeyProtector.Unprotect(settings.ChatGptTokenProtected)) ?? throw new CoachTakeException(TakeState.BadKey);
+        if (!token.NeedsRefresh(now)) return token;
+        try { token = await refresh(token, ct); }
+        catch (ChatGptSignInException) { throw new CoachTakeException(TakeState.BadKey); }
+        var saved = ApiKeyProtector.Protect(token.ToJson());
+        var plan = token.PlanUsage;
+        await save(s => s with { ChatGptTokenProtected = saved, ChatGptPlanUsage = plan });
+        return plan ? token : throw new CoachTakeException(TakeState.NoKey);
+    }
+
     /// <summary>One tiny call right after sign-in, so a plan that can't be used in apps shows in Settings rather than on the first game.
     /// Throws <see cref="ChatGptSignInException"/> NotEligible, or Failed when OpenAI turns the fresh sign-in down; a spent or busy plan
     /// still is a plan.</summary>

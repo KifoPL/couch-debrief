@@ -141,6 +141,64 @@ public class ChatGptSigninTests
     }
 
     [Fact]
+    public void Turning_plan_usage_on_and_saying_no_on_chatgpt_keeps_the_signed_in_account()
+    {
+        // The account stays saved either way (Save keeps it); Settings must keep showing it rather than a signed-out row.
+        var (vm, ai) = Fresh(Saved with { ChatGptPlanUsage = false, UseChatGpt = false });
+        vm.IsChatGptProvider = true;
+        vm.GptEnablePlanCommand.Execute(null);
+        ai.Fail(new ChatGptSignInException(ChatGptState.Cancelled));
+        Assert.True(vm.IsGptSignedIn);
+        Assert.Equal(Email, vm.GptEmail);
+        Assert.True(vm.IsGptPlanOff);
+    }
+
+    [Theory]
+    [InlineData("cancelled")]
+    [InlineData("offline")]
+    [InlineData("noteligible")]
+    public void A_failed_turn_on_shows_its_line_next_to_the_account_and_keeps_it_on_save(string how)
+    {
+        var (vm, ai) = Fresh(Saved with { ChatGptPlanUsage = false });
+        vm.GptEnablePlanCommand.Execute(null);
+        ai.Fail(how switch
+        {
+            "offline" => new HttpRequestException("No such host is known."),
+            "noteligible" => new ChatGptSignInException(ChatGptState.NotEligible, Email),
+            _ => new ChatGptSignInException(ChatGptState.Cancelled),
+        });
+        Assert.True(vm.IsGptSignedIn && vm.IsGptPlanOff);
+        Assert.False(vm.ShowGptSignIn);
+        Assert.Equal(how switch
+        {
+            "offline" => "Couldn't reach ChatGPT. Check your connection.",
+            "noteligible" => $"{Email}'s ChatGPT plan can't be used in apps.",
+            _ => "Sign-in was cancelled on ChatGPT.",
+        }, vm.GptError);
+        Assert.True(vm.ShowGptUseKey);
+        vm.IsOpenAi = true;
+        Assert.Equal(("saved-token", Email), (SaveOf(vm)?.ChatGptTokenProtected, SaveOf(vm)?.ChatGptEmail));
+        vm.IsChatGptProvider = true;
+        vm.GptSignOutCommand.Execute(null);
+        Assert.Null(vm.GptError); // a new state clears the old failure
+    }
+
+    [Fact]
+    public void A_failed_sign_in_after_sign_out_keeps_the_undo()
+    {
+        var (vm, ai) = Fresh(Saved);
+        vm.GptSignOutCommand.Execute(null);
+        vm.GptSignInCommand.Execute(null);
+        Assert.False(vm.HasGptPendingSignOut);
+        ai.Fail(new ChatGptSignInException(ChatGptState.Cancelled));
+        Assert.True(vm.HasGptPendingSignOut);
+        Assert.Equal(ChatGptState.Cancelled, vm.GptState);
+        vm.GptUndoSignOutCommand.Execute(null);
+        Assert.True(vm.IsGptSignedIn);
+        Assert.Equal("saved-token", SaveOf(vm)!.ChatGptTokenProtected);
+    }
+
+    [Fact]
     public void Use_an_api_key_moves_to_openai_key_fields()
     {
         var vm = new SettingsViewModel(Saved with { ChatGptPlanUsage = false });
@@ -340,6 +398,54 @@ public class ChatGptSigninTests
         Assert.False(vm.HeroKeyAction);
         vm.RunHeroActionCommand.Execute(null);
         Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task A_refresh_without_plan_usage_saves_it_off_and_the_main_window_asks_to_turn_it_on()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var expiring = Token() with { Expires = DateTimeOffset.UtcNow.AddSeconds(10) };
+        var settings = Saved with { ChatGptTokenProtected = ApiKeyProtector.Protect(expiring.ToJson()) };
+        var asked = 0;
+        var saves = 0;
+        MainViewModel vm = null!;
+        vm = Home(settings, async ct =>
+        {
+            // The app's wiring: the saved connection, refreshed and saved, then the plan.
+            var token = await ChatGptCoach.FreshTokenAsync(vm.Settings, (_, _) => Task.FromResult(Token(plan: false) with { Access = "at-new" }),
+                DateTimeOffset.UtcNow, change => { vm.Settings = change(vm.Settings); saves++; return Task.CompletedTask; }, ct);
+            asked++;
+            return "unused";
+        });
+
+        await vm.OnReplaySaved("a.replay");
+
+        Assert.Equal(0, asked); // no plan call without plan usage
+        Assert.Equal(1, saves);
+        Assert.False(vm.Settings.ChatGptPlanUsage);
+        Assert.Equal("at-new", ChatGptToken.FromJson(ApiKeyProtector.Unprotect(vm.Settings.ChatGptTokenProtected))!.Access);
+        Assert.Equal(TakeState.NoKey, vm.Latest!.TakeState);
+        Assert.Equal("Turn on plan usage in Settings and John has a take on every game.", vm.HeroNote);
+        Assert.Equal("Turn on plan usage", vm.HeroAction);
+        Assert.True(new SettingsViewModel(vm.Settings).IsGptPlanOff); // Settings opens on "Turn on plan usage"
+    }
+
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task A_fresh_connection_is_used_as_saved_and_a_refused_refresh_signs_out()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var settings = Saved with { ChatGptTokenProtected = ApiKeyProtector.Protect(Token().ToJson()) };
+        var token = await ChatGptCoach.FreshTokenAsync(settings, (_, _) => throw new InvalidOperationException("no refresh"), Later.AddHours(-1),
+            _ => throw new InvalidOperationException("no save"), default);
+        Assert.Equal(Token(), token);
+
+        var e = await Assert.ThrowsAsync<CoachTakeException>(() => ChatGptCoach.FreshTokenAsync(settings,
+            (_, _) => throw new ChatGptSignInException(ChatGptState.SignedOut), Later, _ => Task.CompletedTask, default));
+        Assert.Equal(TakeState.BadKey, e.Kind);
+        Assert.Equal(TakeState.BadKey, (await Assert.ThrowsAsync<CoachTakeException>(() => ChatGptCoach.FreshTokenAsync(Saved,
+            (_, _) => throw new InvalidOperationException(), Later, _ => Task.CompletedTask, default))).Kind); // "saved-token" isn't a connection
     }
 
     [Fact]
