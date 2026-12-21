@@ -50,7 +50,7 @@ Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases
 - `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `Couch Debrief.exe`.
 
 Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
-so SmartScreen warns on first run: click **More info**, then **Run anyway**. Signing turns on in CI once it is set up ([docs/signing.md](docs/signing.md)).
+so SmartScreen warns on first run: click **More info**, then **Run anyway**. Free signing through SignPath Foundation is planned ([docs/signing.md](docs/signing.md)).
 
 Every push to `develop` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
 `CouchDebrief-dev-Portable.zip`. Dev builds update to newer dev builds only; stable installs never see them.
