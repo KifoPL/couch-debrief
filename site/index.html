@@ -127,6 +127,25 @@
   @media (prefers-reduced-motion: no-preference) {
     .js .how:not(.in) .token { transform: translateX(-40vw) rotate(-20deg); }
     .js .how:not(.in) .strip { transform: translateY(14px); opacity: 0; }
+    /* after it lands, the saved replay hops onto the cable and rides it to the coach, again and again */
+    .how.in .token { animation: ride 4.2s ease-in-out 1.2s infinite; }
+    .reader { transform-origin: 50% 100%; }
+    .how.in .reader { animation: catch 4.2s ease-out 1.2s infinite; }
+  }
+  @keyframes ride {
+    0% { transform: none; opacity: 1; }
+    10% { transform: translateY(-26px) rotate(-8deg); }
+    18% { transform: translateY(0) rotate(0); }
+    58% { transform: translateX(var(--to, 0px)) translateY(-6px) scale(0.45) rotate(14deg); opacity: 1; }
+    64% { transform: translateX(var(--to, 0px)) translateY(4px) scale(0.3); opacity: 0; }
+    80% { transform: translateY(-12px) scale(0.8); opacity: 0; }
+    92%, 100% { transform: none; opacity: 1; }
+  }
+  @keyframes catch {
+    0%, 56% { transform: none; }
+    62% { transform: scale(1.06, 0.94); }
+    70% { transform: scale(0.98, 1.03); }
+    78%, 100% { transform: none; }
   }
 
   /* ---------- the app, as it looks after tonight ---------- */
@@ -236,6 +255,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .take span.swap { animation: none; }
+    .token, .reader { animation: none !important; }
     .token, .strip, .bars .b, .tones span { transition: none; }
   }
 </style>
@@ -405,6 +425,16 @@
     });
   }
   // Each section plays its one moment when it comes into view.
+  // How far the replay token rides along the cable: from its spot to the reading coach (0 when the beats stack).
+  const tok = document.querySelector('.token'), rd = document.querySelector('.reader');
+  const measure = () => {
+    if (!tok || !rd) return;
+    const a = tok.parentElement.getBoundingClientRect(), b = rd.parentElement.getBoundingClientRect();   // the parents: no transforms
+    const side = Math.abs(a.top - b.top) < 80;
+    tok.style.setProperty('--to', side ? `${Math.round(b.left + rd.offsetWidth / 2 - (a.left + tok.offsetWidth / 2))}px` : '0px');
+  };
+  measure(); addEventListener('resize', measure);
+
   // Watch the moving part, not the whole section, so a tall section on a short screen still plays.
   const parts = document.querySelectorAll('.track, .bars');
   if ('IntersectionObserver' in window) {
