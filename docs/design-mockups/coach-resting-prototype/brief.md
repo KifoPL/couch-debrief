@@ -5,7 +5,7 @@
 - Type: feature
 - Issue: #61 "Show the coach resting while the window is in the background"
 - Branch: `feature/coach-resting`
-- Base SHA: `0254f8caf33f333560d3336303569f77676f4b4633f86a9cbc0f16f38c9c55f6` (origin/develop)
+- Base SHA: `b8f6333b213911a142629d44a15fb0559c1ca3794db105752af1058dc505bc4f` (origin/develop)
 - Chosen variant: not decided yet (A or B, see README)
 
 ## Affected areas and files
