@@ -17,7 +17,17 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with an AI
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
 
-Bring your own API key, sign in with GitHub to use your own Copilot plan, or (later) subscribe to use ours.
+Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
+
+### ChatGPT
+
+Pick **ChatGPT** under *Your plan* in Settings and press **Continue with ChatGPT**: your browser opens auth.openai.com,
+you sign in and allow Couch Debrief, and the browser hands back to the app on `127.0.0.1` (Sign in with ChatGPT for
+open-source apps: PKCE, no client secret, no key pasted here). Every take then goes to OpenAI's Responses API with
+your plan paying for it, not stored on OpenAI's side, on the first model your account lists. If you turned plan usage
+off, Settings offers to turn it on or to use an API key instead; when your plan's limit is reached, the coach says so
+and links to *Manage usage*. It never switches to your API key by itself. The tokens are stored encrypted for your
+Windows account, like an API key. Sign out removes them from this PC; to disconnect the app too, use ChatGPT's settings.
 
 ### GitHub Copilot
 

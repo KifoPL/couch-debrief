@@ -341,9 +341,7 @@ public partial class ScreenshotTests
                 case "saved-openai-switched": vm.IsGemini = true; vm.SaveCommand.Execute(null); break;
             }
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, true, $"provider {stage} {size}");
-            var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
-            Assert.Equal(["GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
-            Assert.Equal("How the coach reaches an AI", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)pills[0].GetVisualParent()!));
+            CheckProviderPills(w);
             var endpointShown = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>()
                 .Any(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Endpoint" && t.IsEffectivelyVisible);
             Assert.Equal(stage == "custom", endpointShown);
@@ -351,6 +349,18 @@ public partial class ScreenshotTests
             w.Close();
         }
     }, CancellationToken.None);
+
+    /// <summary>The pills in two labelled rows, "Your plan" then "API key", as one radio group named for screen readers.</summary>
+    internal static void CheckProviderPills(Avalonia.Controls.Window w)
+    {
+        var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
+        Assert.Equal(["ChatGPT", "GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
+        Assert.Equal(["Your plan", "Your plan", "API key", "API key", "API key", "API key"],
+            pills.Select(p => Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)p.GetVisualParent()!)));
+        var group = pills.Select(p => p.GetVisualParent()!.GetVisualParent()).Distinct().Single();
+        Assert.Equal("How the coach reaches an AI", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)group!));
+        Assert.True(pills.Count(p => p.IsChecked == true) <= 1);
+    }
 
     [Fact]
     public Task Settings_header_previews_the_picked_tone_before_save() => Session.Dispatch(() =>
