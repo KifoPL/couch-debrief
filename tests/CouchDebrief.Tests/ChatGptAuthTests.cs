@@ -213,6 +213,27 @@ public class ChatGptAuthTests
         Assert.Equal(Issued, token.ClientId);
     }
 
+    [Fact]
+    public async Task A_callback_under_another_host_name_is_turned_away()
+    {
+        // A page that rebinds its own name to 127.0.0.1 sends its name as Host; only 127.0.0.1:<port> is the redirect.
+        var (auth, openAi) = Make();
+        HttpStatusCode? stray = null;
+        var browser = new FakeBrowser(q => Ok(q), redirect =>
+        {
+            using var http = new HttpClient();
+            using var request = new HttpRequestMessage(HttpMethod.Get, redirect + "?code=evil&client_id=oaiapp_evil");
+            request.Headers.Host = "evil.example:" + new Uri(redirect).Port;
+            stray = http.Send(request).StatusCode;
+            return [];
+        });
+        openAi.Token = _ => (HttpStatusCode.OK, Tokens(IdToken(browser.Nonce)));
+        var (token, _) = await auth.SignInAsync(null, null, false, browser.Open, default);
+        Assert.Equal(HttpStatusCode.NotFound, stray);
+        Assert.Equal("c-1", Assert.Single(openAi.TokenForms)["code"]);
+        Assert.Equal(Issued, token.ClientId);
+    }
+
     public static TheoryData<string> BadIdTokens => ["wrong-nonce", "wrong-audience", "wrong-key", "expired", "not-a-jwt"];
 
     [Theory]
