@@ -64,7 +64,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Border.verdict TextBlock">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
@@ -83,6 +83,7 @@
             <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
                 <!-- The coach on the couch plays the clip of what they are doing (JohnView): John, Jane's lashes or Jules's freckles; colours follow the coach tone. -->
                 <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
+                               AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
                                Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}"
                                Variant="{Binding Settings.CoachVariant}" />
 
@@ -93,6 +94,7 @@
                         <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
                         <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
                             <TextBlock Classes="display bubble" Classes.take="{Binding HeroSpeaks}" FontSize="22" LineHeight="28"
+                                       AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding HeroLine}"
                                        TextWrapping="Wrap" Text="{Binding HeroLine}">
                                 <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
                             </TextBlock>
@@ -113,8 +115,17 @@
                         <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
-                        <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding HeroHasAction}"
-                                Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                        <!-- The coach's own line about a game or the session: copy it, or save it as a picture card. -->
+                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroCanShare}">
+                            <Button Classes="link" Content="{Binding CopyTakeLabel}" Command="{Binding CopyTakeCommand}" CommandParameter="{x:Null}"
+                                    AutomationProperties.Name="Copy the take" />
+                            <Button Classes="link" Content="Save as image" Command="{Binding SaveTakeCommand}" CommandParameter="{x:Null}" />
+                        </WrapPanel>
+                        <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
+                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
+                            <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                            <Button Classes="link" Content="Use an API key" Command="{Binding UseApiKeyInsteadCommand}" IsVisible="{Binding HeroKeyAction}" />
+                        </WrapPanel>
                     </StackPanel>
                 </StackPanel>
 
@@ -128,7 +139,7 @@
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
                     <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding SummaryDots}">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel MaxWidth="135" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><WrapPanel MaxWidth="145" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ResultDot">
@@ -141,6 +152,21 @@
                         <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryLine}" />
                         <!-- B: after a restart John's summary waits here, his bubble is back on his usual line. -->
                         <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding HasStripTake}" Text="{Binding StripTake}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- First run only: ask once before writing the Run key, rather than starting with Windows unasked. -->
+            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding AskStartup}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Start Couch Debrief with Windows?" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                   Text="It waits in the tray and only wakes up when Rocket League starts. You can change this in Settings." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:False}" />
+                        <Button Classes="primary" Content="Start with Windows" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:True}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -159,8 +185,16 @@
             <!-- Before the first game: what to do, not a wall of dashes. -->
             <Border Classes="cushion" IsVisible="{Binding !HasGames}">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" />
-                    <StackPanel Spacing="10">
+                    <!-- First start with older replays on disk: they are being read, the dashboard fills in as they land. -->
+                    <StackPanel Spacing="8" IsVisible="{Binding Scanning}">
+                        <TextBlock Classes="display" FontSize="22" Text="Reading your saved replays" />
+                        <TextBlock Classes="muted" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding ScanLine}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <ProgressBar Classes="scanbar" IsIndeterminate="True" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
+                                     Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" IsVisible="{Binding !Scanning}" />
+                    <StackPanel Spacing="10" IsVisible="{Binding !Scanning}">
                         <Grid ColumnDefinitions="28,*">
                             <TextBlock Classes="label" FontFeatures="tnum" Text="1" />
                             <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Start Rocket League. Couch Debrief notices and starts watching." />
@@ -176,7 +210,7 @@
                     </StackPanel>
                     <StackPanel Spacing="4" IsVisible="{Binding NeedsKey}">
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding KeyHint}" />
-                        <Button Classes="link" HorizontalAlignment="Left" Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
+                        <Button Classes="link" HorizontalAlignment="Left" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -227,7 +261,7 @@
                                 </StackPanel>
                             </Grid>
                             <StackPanel Spacing="6">
-                                <TextBlock Classes="muted" FontSize="12" Text="Last 10 games, newest on the right" />
+                                <TextBlock Classes="muted" FontSize="13" Text="Last 10 games, newest on the right" />
                                 <ItemsControl ItemsSource="{Binding Recent}">
                                     <ItemsControl.ItemsPanel>
                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
@@ -261,7 +295,7 @@
                                             <Panel Height="44">
                                                 <Border Classes="daybar" Classes.today="{Binding IsToday}" Height="{Binding Height}" />
                                             </Panel>
-                                            <TextBlock Classes="muted" FontSize="11" HorizontalAlignment="Center" Text="{Binding Day}" />
+                                            <TextBlock Classes="muted" FontSize="13" HorizontalAlignment="Center" Text="{Binding Day}" />
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -368,12 +402,12 @@
                 <Border Classes="cushion" IsVisible="{Binding NeedsKey}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI key to talk'}" />
+                            <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI to talk'}" />
                             <TextBlock Classes="muted" TextWrapping="Wrap"
                                        Text="{Binding NoKeyLine}" />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
-                                Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
+                                Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
                     </Grid>
                 </Border>
             </StackPanel>
@@ -396,8 +430,18 @@
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
                                                Text="{Binding Details}" TextWrapping="Wrap" />
                                     <!-- The take stays with its game as a quiet line; the newest one is up in John's bubble. -->
-                                    <TextBlock Grid.Column="1" Grid.Row="2" Classes="muted" Margin="0,6,0,0" TextWrapping="Wrap"
-                                               IsVisible="{Binding HasTake}" Text="{Binding Take, StringFormat='“{0}”'}" />
+                                    <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2" IsVisible="{Binding HasTake}">
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Take, StringFormat='“{0}”'}" />
+                                        <!-- Quiet, muted links: every row has them, so they stay out of the way of the hero's coral action. -->
+                                        <WrapPanel ItemSpacing="16" TextElement.FontSize="13" TextElement.Foreground="{StaticResource MutedTextBrush}">
+                                            <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Classes="link" Content="Save as image" AutomationProperties.Name="Save this take as an image"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                        </WrapPanel>
+                                    </StackPanel>
                                     <!-- This game against your usual win or loss. -->
                                     <Grid Grid.Column="1" Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="8"
                                           IsVisible="{Binding HasVs}">

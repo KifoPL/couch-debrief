@@ -35,6 +35,7 @@ public class KeyStorageTests
     {
         Assert.Null(ApiKeyProtector.Unprotect(Convert.ToBase64String(new byte[64]))); // another user's or machine's blob
         Assert.Null(ApiKeyProtector.Protect("   "));
+        Assert.Null(ApiKeyProtector.Unprotect("not base64!")); // a hand-edited settings.json: no key, not a crash
     }
 
     /// <summary>

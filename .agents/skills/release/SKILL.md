@@ -97,7 +97,8 @@ in commits, PRs, tags or notes.
    from `origin/main` that merges `origin/develop`, keeping develop's newer code and the release's fixes,
    and PR that instead.
 9. Clean up: remove the worktree (`wt remove --foreground --no-delete-branch <path>`), delete
-   `release/X.Y.Z` locally and on origin, `git pull --ff-only` in the main checkout.
+   `release/X.Y.Z` (or `hotfix/X.Y.Z`) locally and on origin right after it merges, without asking (Michał's
+   standing rule: merged branches are always deleted on merge), `git pull --ff-only` in the main checkout.
 10. Report: the version, the release link, the tag commit, and that the next `develop` build will be
     `X.(Y+1).0-dev.*` on the dev channel.
 

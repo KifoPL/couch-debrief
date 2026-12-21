@@ -100,7 +100,7 @@
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="TextBlock.fixtag">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
         </Style>
@@ -118,15 +118,15 @@
         </Style>
         <!-- Result dots: teal disc with W for a win, hollow dusk ring with L for a loss; shape and letter, not colour alone. -->
         <Style Selector="Border.dot">
-            <Setter Property="Width" Value="22" />
-            <Setter Property="Height" Value="22" />
-            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="CornerRadius" Value="12" />
             <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="BorderBrush" Value="{StaticResource LossBrush}" />
             <Setter Property="Background" Value="Transparent" />
         </Style>
         <Style Selector="Border.dot TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Bold" />
             <Setter Property="Foreground" Value="{StaticResource LossBrush}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
@@ -255,6 +255,7 @@
                     <NativeMenu>
                         <NativeMenuItem Header="Open Couch Debrief" Click="OnOpenClicked" />
                         <NativeMenuItem Header="Settings" Click="OnSettingsClicked" />
+                        <NativeMenuItem Header="Check for updates" Click="OnCheckUpdatesClicked" />
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Header="Quit" Click="OnQuitClicked" />
                     </NativeMenu>

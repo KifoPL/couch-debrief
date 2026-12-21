@@ -1,4 +1,4 @@
-/* John on the couch, alive: the idle-sit clip of the animation rig (issue #12, docs/design-mockups/animate-john-prototype/anim),
+/* John on the couch, alive: the idle-sit clip of the animation rig (issue #12),
    with eyes that follow the visitor's mouse. Swaps itself over the static couch-smug.svg, which stays as the no-JS and
    reduced-motion picture. Keys are [timeMs, value, ease]; the ease shapes the segment ending at that key. */
 (() => {
@@ -22,6 +22,14 @@
   const MOUTH = {   // 26 path numbers, then the dimple opacity
     smug: nums('M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z').concat(1),
     o: nums('M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z').concat(0),
+  };
+  // Tone moods held over the idle clip (the landing page's Gentle / Honest / Savage switch). Honest is the idle clip itself.
+  const MOODS = {
+    // number sets matching couch-gentle.svg / couch-savage.svg
+    gentle: { lids: [-38, -38, -5, 40, 40, -12, -38, -38, -5, 40, 40, -12], brows: [0, -5, 4, 0, -5, -4],
+      mouth: nums('M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z').concat(0) },
+    savage: { lids: [-24, 0, 0, 46, 46, -4, 0, -24, 0, 46, 46, -4], brows: [0, 6, 11, 0, -15, -9],
+      mouth: nums('M-44,5 C-28,11 -6,13 8,10 C24,6 40,-8 51,-26 C45,0 29,20 6,22 C-14,23 -34,17 -44,5 Z').concat(1) },
   };
   const DEF = {
     'body.x': 0, 'body.rot': 0, 'body.sq': 0, look: [10, 9], lids: LIDS.smug, blink: 0, brows: BROWS.smug,
@@ -87,7 +95,10 @@
     const a = keys[i - 1], b = keys[i], u = EASE[b[2]]((t - a[0]) / (b[0] - a[0]));
     return typeof a[1] === 'number' ? a[1] + (b[1] - a[1]) * u : a[1].map((x, j) => x + (b[1][j] - x) * u);
   }
+  const M = { to: null, from: null, at: -1e9, shown: null };
+  const TALK = { from: 0, until: -1 };   // virtual-time window in which John is saying his bubble   // held mood: target name, values when it changed, when
   function pose(t) {
+    const raw = t;
     t = ((t % D) + D) % D;
     const v = {};
     for (const name in DEF) {
@@ -95,6 +106,21 @@
       let x = c && c.base ? sample(c.base, t) : DEF[name];
       if (c) for (const add of c.adds) { const y = sample(add, t); x = typeof x === 'number' ? x + y : x.map((p, j) => p + y[j]); }
       v[name] = x;
+    }
+    // blend toward the held mood (or back to the idle clip) over 420 ms
+    const u = EASE.out3(Math.min(1, Math.max(0, (raw - M.at) / 420))), tgt = M.to && MOODS[M.to];
+    for (const k of ['lids', 'brows', 'mouth']) {
+      const from = M.from ? M.from[k] : v[k], to = tgt ? tgt[k] : v[k];
+      v[k] = from.map((x, j) => x + (to[j] - x) * u);
+    }
+    if (u >= 1 && !tgt) M.from = null;
+    M.shown = { lids: v.lids, brows: v.brows, mouth: v.mouth };
+    // talking: while his bubble fills, the mouth flaps toward the open "o" in uneven syllables
+    if (raw > TALK.from && raw < TALK.until) {
+      const k = raw - TALK.from, env = Math.min(1, k / 120, (TALK.until - raw) / 160);
+      const syl = Math.abs(Math.sin(k / 82)) * (0.55 + 0.45 * Math.sin(k / 247 + 1)) * env;
+      v.mouth = v.mouth.map((x, j) => x + (MOUTH.o[j] - x) * syl * 0.85);
+      v['mouth.s'] = [v['mouth.s'][0], v['mouth.s'][1] * (1 + 0.12 * syl)];
     }
     return v;
   }
@@ -229,6 +255,17 @@ ${stick('left')}${stick('right')}
   document.addEventListener('visibilitychange', update);
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; update(); }).observe(box);
   update();
+
+  // the page's tone switch: hold a mood's face over the idle clip; the static picture swaps for no-motion visitors
+  const pic = box.querySelector('img');
+  window.johnMood = name => {
+    const to = MOODS[name] ? name : null;
+    if (pic) pic.src = `assets/art/couch-${to || 'smug'}.svg`;
+    M.from = M.shown; M.to = to; M.at = vt;
+    if (!running) apply(pose(vt + 1000));
+  };
+  // the page's bubble: talk for ms milliseconds (nothing moves for no-motion visitors)
+  window.johnTalk = ms => { TALK.from = vt; TALK.until = vt + ms; };
 
   // eyes follow a real mouse only (touch and pen keep the idle loop)
   addEventListener('pointermove', e => {

@@ -2,14 +2,18 @@
 
 Your AI coach, roasting your replays from the couch.
 
+![The coach switching between Gentle, Honest and Savage on couchdebrief.com, then how it works](docs/launch/coach-loop.gif)
+
+**[Download for Windows](https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe)** · [couchdebrief.com](https://couchdebrief.com)
+
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with an AI key, John has a take on each game you save.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save. Any take can be copied or saved as a picture.
 
 ## How it works
 
-1. Starts with Windows, minimized to the tray (toggle in settings).
+1. Asks on first run whether to start with Windows; it then waits in the tray (toggle in Settings).
 2. Sleeps until `RocketLeague.exe` is running. Works for Steam and Epic installs, no launch options needed.
 3. When a new `.replay` lands in `Documents\My Games\Rocket League\TAGame\Demos`, it parses it with
    [rrrocket](https://github.com/nickbabcock/rrrocket) and computes the stats.
@@ -17,7 +21,17 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with an AI
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
 
-Bring your own API key, sign in with GitHub to use your own Copilot plan, or (later) subscribe to use ours.
+Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
+
+### ChatGPT
+
+Pick **ChatGPT** under *Your plan* in Settings and press **Continue with ChatGPT**: your browser opens auth.openai.com,
+you sign in and allow Couch Debrief, and the browser hands back to the app on `127.0.0.1` (Sign in with ChatGPT for
+open-source apps: PKCE, no client secret, no key pasted here). Every take then goes to OpenAI's Responses API with
+your plan paying for it, not stored on OpenAI's side, on the first model your account lists. If you turned plan usage
+off, Settings offers to turn it on or to use an API key instead; when your plan's limit is reached, the coach says so
+and links to *Manage usage*. It never switches to your API key by itself. The tokens are stored encrypted for your
+Windows account, like an API key. Sign out removes them from this PC; to disconnect the app too, use ChatGPT's settings.
 
 ### GitHub Copilot
 
@@ -36,7 +50,7 @@ Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases
 - `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `Couch Debrief.exe`.
 
 Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
-so SmartScreen warns on first run.
+so SmartScreen warns on first run: click **More info**, then **Run anyway**. Free signing through SignPath Foundation is planned ([docs/signing.md](docs/signing.md)).
 
 Every push to `develop` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
 `CouchDebrief-dev-Portable.zip`. Dev builds update to newer dev builds only; stable installs never see them.

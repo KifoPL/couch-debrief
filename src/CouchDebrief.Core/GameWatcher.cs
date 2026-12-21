@@ -91,9 +91,10 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
 
     FileSystemWatcher? WatchFolder()
     {
-        if (!Directory.Exists(game.ReplayFolder)) return null;
         try
         {
+            // The game makes the folder on the first saved replay; watch it from the start so that one is seen too.
+            Directory.CreateDirectory(game.ReplayFolder);
             var w = new FileSystemWatcher(game.ReplayFolder, game.ReplayFilter)
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
@@ -102,11 +103,19 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
             w.Changed += (_, e) => Notice(e.FullPath);
             w.Renamed += (_, e) => Notice(e.FullPath);
             // Too many changes at once overflow the watcher's buffer: look at the whole folder instead.
-            w.Error += (_, _) => { foreach (var f in Directory.EnumerateFiles(game.ReplayFolder, game.ReplayFilter)) Notice(f); };
+            w.Error += (_, _) => Rescan();
             w.EnableRaisingEvents = true;
             return w;
         }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The watcher lost track (buffer overflow, or the folder went away): look at the whole folder. Runs on a
+    /// thread-pool thread, where a throw would end the app, so a folder that is gone (drive unplugged, Documents moved) is skipped.</summary>
+    internal void Rescan()
+    {
+        try { foreach (var f in Directory.EnumerateFiles(game.ReplayFolder, game.ReplayFilter)) Notice(f); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException) { }
     }
 
     async Task WaitOrPollAsync(TimeSpan interval, CancellationToken ct)

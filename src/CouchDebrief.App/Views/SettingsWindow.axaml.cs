@@ -5,7 +5,9 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using CouchDebrief.App.ViewModels;
 
 namespace CouchDebrief.App.Views;
@@ -19,11 +21,10 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         if (!Motion) return;
-        // "Which one is you?" and the sign-in code card fade in and rise 8 px over 200 ms when they open; closing is at once.
+        // "Which one is you?" fades in and rises 8 px over 200 ms when it opens; closing is at once.
         Styles.Add(Appear("reveal", 200, rise: 8));
-        // The signed-in row fades in over 200 ms; errors and "signed out when you save" over 240 ms. No shake.
-        Styles.Add(Appear("fade", 200));
-        Styles.Add(Appear("fade-slow", 240));
+        // A plan sign-in's states (button, waiting, signed in) swap with a 160 ms fade, no rise. No shake.
+        Styles.Add(Appear("swap", 160));
     }
 
     /// <summary>A StackPanel of class <paramref name="cls"/> animates its child StackPanel in each time the child turns visible.
@@ -53,8 +54,22 @@ public partial class SettingsWindow : Window
     {
         base.OnDataContextChanged(e);
         // The device code goes to the real clipboard.
-        if (DataContext is SettingsViewModel vm) vm.CopyText = text => _ = Clipboard?.SetTextAsync(text);
+        if (DataContext is not SettingsViewModel vm) return;
+        vm.CopyText = text => _ = Clipboard?.SetTextAsync(text);
+        vm.PickFolder = async () =>
+        {
+            var start = Directory.Exists(vm.ReplayFolder) ? await StorageProvider.TryGetFolderFromPathAsync(vm.ReplayFolder) : null;
+            var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Replay folder", SuggestedStartLocation = start });
+            return picked is [var folder, ..] ? folder.TryGetLocalPath() : null;
+        };
     }
+
+    /// <summary>Scrolls to the AI coach section and focuses its first choice: Settings opened from "Set up the coach".</summary>
+    public void ShowCoach() => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        CoachSection.BringIntoView();
+        CoachSection.GetVisualDescendants().OfType<RadioButton>().FirstOrDefault()?.Focus(NavigationMethod.Tab);
+    }, Avalonia.Threading.DispatcherPriority.Loaded);
 
     /// <summary>Closing the window mid sign-in stops it: no polling GitHub for a window that is gone.</summary>
     protected override void OnClosed(EventArgs e)

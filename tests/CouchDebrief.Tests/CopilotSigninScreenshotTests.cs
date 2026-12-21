@@ -98,10 +98,9 @@ public class CopilotSigninScreenshotTests
 
     static void Check(Window w, SettingsViewModel vm, string stage)
     {
-        var pills = w.GetVisualDescendants().OfType<RadioButton>().Where(r => r.GroupName == "provider").ToList();
-        Assert.Equal("GitHub Copilot", pills[0].Content);
-        Assert.Equal("How the coach reaches an AI", AutomationProperties.GetName((Control)pills[0].GetVisualParent()!));
-        Assert.Equal(vm.IsCopilotProvider, pills[0].IsChecked);
+        ScreenshotTests.CheckProviderPills(w);
+        var copilot = w.GetVisualDescendants().OfType<RadioButton>().Single(r => r.GroupName == "provider" && (string?)r.Content == "GitHub Copilot");
+        Assert.Equal(vm.IsCopilotProvider, copilot.IsChecked);
 
         var visible = w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
         var code = visible.OfType<SelectableTextBlock>().SingleOrDefault(t => t.Classes.Contains("code"));
@@ -113,7 +112,7 @@ public class CopilotSigninScreenshotTests
         }
         Assert.All(visible.OfType<Button>().Where(b => b is not RepeatButton), b => Assert.True(b.IsTabStop && b.Focusable, $"{stage}: {b.Content} not keyboard-reachable"));
         var keyBox = visible.OfType<TextBox>().Any(t => AutomationProperties.GetName(t) == "API key");
-        Assert.Equal(!vm.IsCopilotProvider && vm.HasProvider, keyBox);
+        Assert.Equal(vm.ShowKeyFields, keyBox);
         string[] labels = [.. visible.OfType<Button>().Where(b => b is not RepeatButton).Select(b => b.Content as string ?? "")];
         if (vm.IsSignedIn && vm.IsCopilotProvider) Assert.Contains("Sign out", labels);
         if (vm.IsBusy) Assert.Contains("Cancel", labels);

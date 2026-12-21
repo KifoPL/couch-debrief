@@ -1,3 +1,5 @@
+using CouchDebrief.Core;
+
 namespace CouchDebrief.RocketLeague;
 
 /// <summary>What the coach said about one game. Plain and serializable, keyed by the replay file.</summary>
@@ -160,22 +162,9 @@ public sealed partial class FileDebriefStore : IDebriefStore
         {
             PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions],
         }, DebriefJson.Default.Store);
-        var tmp = _path + ".tmp";
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            Retry(() =>
-            {
-                File.WriteAllText(tmp, text);
-                File.Move(tmp, _path, overwrite: true);
-                return 0;
-            }, _busy);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Still held after the retries: these words are lost, but no half-done temp file is left beside it.
-            try { File.Delete(tmp); } catch (Exception d) when (d is IOException or UnauthorizedAccessException) { }
-        }
+        // Still held after the retries: these words are lost (AtomicFile leaves no half-done temp file beside it).
+        try { Retry(() => { AtomicFile.Write(_path, text); return 0; }, _busy); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>

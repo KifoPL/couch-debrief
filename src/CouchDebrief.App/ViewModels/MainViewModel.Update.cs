@@ -23,7 +23,7 @@ public partial class MainViewModel
     public Action? ApplyUpdate { get; init; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction), nameof(UpdateBusy), nameof(UpdateChecking))]
+    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction), nameof(UpdateBusy), nameof(UpdateChecking), nameof(CanCheckNow))]
     public partial UpdateStage Update { get; set; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(UpdateLine))]
@@ -33,7 +33,7 @@ public partial class MainViewModel
     public partial int UpdateProgress { get; set; }
     /// <summary>The check itself failed (silent on the dashboard); false when a download the user started failed.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction))]
+    [NotifyPropertyChangedFor(nameof(UpdateLine), nameof(UpdateAction), nameof(HasUpdateAction), nameof(CanCheckNow))]
     public partial bool CheckFailed { get; set; }
 
     partial void OnUpdateChanged(UpdateStage value) => NotifyHero();
@@ -119,6 +119,12 @@ public partial class MainViewModel
             Update = UpdateStage.Failed;
         }
     }
+
+    /// <summary>"Check for updates" in Settings and the tray: only for a copy that can update, and not while one is under way.</summary>
+    public bool CanCheckNow => CheckUpdate is not null && (Update == UpdateStage.None || Update == UpdateStage.Failed && CheckFailed);
+
+    [RelayCommand]
+    Task CheckNow() => CanCheckNow ? CheckForUpdate() : Task.CompletedTask;
 
     /// <summary>The one update action: download and restart in one click, retry a failed download, or restart into a ready one.</summary>
     [RelayCommand]

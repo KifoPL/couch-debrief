@@ -25,6 +25,7 @@ public partial class SettingsViewModel : ViewModelBase
         Tone = settings.CoachTone;
         InitProvider(settings);
         InitCopilot(settings);
+        InitChatGpt(settings);
     }
 
     /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
@@ -89,7 +90,8 @@ public partial class SettingsViewModel : ViewModelBase
     void Save()
     {
         if (BlockSave()) return;
-        if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || url.Scheme is not ("https" or "http"))
+        // Plain http only to this PC (Ollama, LM Studio): anywhere else the key would cross the network readable.
+        if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || !(url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback))
         {
             Error = "The AI endpoint needs to be a full URL, like https://openrouter.ai/api/v1.";
             return;
@@ -98,6 +100,7 @@ public partial class SettingsViewModel : ViewModelBase
         var now = _current?.Invoke() ?? _original;
         var (playerId, playerName, picked) = PlayerToSave(now);
         var copilot = CopilotToSave(now);
+        var gpt = ChatGptToSave(now);
         Saved?.Invoke(now with
         {
             PlayerId = playerId,
@@ -106,6 +109,7 @@ public partial class SettingsViewModel : ViewModelBase
             DetectedPlayerId = now.Detected, // a pick keeps who detection found, for going back to automatic
             CoachFirstName = CoachFirstName.Trim(),
             StartWithWindows = StartWithWindows,
+            StartupAsked = true, // the toggle was right there: saving Settings answers the question
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
             AiBaseUrl = url.ToString().TrimEnd('/'),
             AiModel = AiModel.Trim(),
@@ -116,6 +120,10 @@ public partial class SettingsViewModel : ViewModelBase
             UseCopilot = copilot.Use,
             CopilotTokenProtected = copilot.Token,
             CopilotLogin = copilot.Login,
+            UseChatGpt = gpt.Use,
+            ChatGptTokenProtected = gpt.Token,
+            ChatGptEmail = gpt.Email,
+            ChatGptPlanUsage = gpt.PlanUsage,
         });
     }
 }
