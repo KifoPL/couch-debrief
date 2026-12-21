@@ -10,7 +10,7 @@ namespace CouchDebrief.Tests;
 public class CopilotSigninTests
 {
     static readonly CopilotToken Token = new("ghu_plain_token", "ghr_refresh", new DateTimeOffset(2026, 12, 18, 20, 0, 0, TimeSpan.Zero));
-    static readonly Settings Saved = new() { UseCopilot = true, CopilotLogin = "mika-flips", CopilotTokenProtected = "saved-token" };
+    static readonly Settings Saved = new() { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "saved-token" };
     static readonly Settings SavedWithKey = Saved with { AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" };
 
     /// <summary>A sign-in whose three network steps finish only when the test says so.</summary>
@@ -34,7 +34,7 @@ public class CopilotSigninTests
 
         public void GiveCode() => Code.SetResult(new DeviceCode("WDJB-MJHT", "https://github.com/login/device", TimeSpan.FromMinutes(15)));
         public void Approve() => Approval.SetResult(Token);
-        public void HasPlan() => Plan.SetResult(new CopilotAccount("mika-flips"));
+        public void HasPlan() => Plan.SetResult(new CopilotAccount("example-player"));
     }
 
     /// <summary>The fakes' answers continue the sign-in on the spot, as the app's dispatcher would. Without this xUnit's own
@@ -103,7 +103,7 @@ public class CopilotSigninTests
 
         gh.HasPlan();
         Assert.Equal(CopilotState.SignedIn, vm.State);
-        Assert.Equal("mika-flips", vm.CopilotLogin);
+        Assert.Equal("example-player", vm.CopilotLogin);
         Assert.Equal("Takes count against your Copilot plan.", vm.SignedInLine);
     }
 
@@ -124,7 +124,7 @@ public class CopilotSigninTests
         var (vm, gh) = Fresh();
         vm.SignInCommand.Execute(null);
         gh.GiveCode(); gh.Approve();
-        gh.Plan.SetResult(new CopilotAccount("mika-flips", "Copilot Pro"));
+        gh.Plan.SetResult(new CopilotAccount("example-player", "Copilot Pro"));
         Assert.Equal("Copilot Pro. Takes count against your plan.", vm.SignedInLine);
     }
 
@@ -132,7 +132,7 @@ public class CopilotSigninTests
     {
         { "expired", CopilotState.Expired, "The code expired before it was entered.", "Get a new code" },
         { "denied", CopilotState.Denied, "Sign-in was cancelled on GitHub.", "Sign in with GitHub" },
-        { "noplan", CopilotState.NoPlan, "mika-flips has no Copilot plan on GitHub.", "Try again" },
+        { "noplan", CopilotState.NoPlan, "example-player has no Copilot plan on GitHub.", "Try again" },
         { "offline", CopilotState.Offline, "Couldn't reach GitHub. Check your connection.", "Try again" },
         { "failed", CopilotState.Failed, "GitHub didn't accept the sign-in.", "Try again" },
     };
@@ -146,7 +146,7 @@ public class CopilotSigninTests
         switch (how)
         {
             case "offline": gh.Code.SetException(new HttpRequestException("No such host is known.")); break;
-            case "noplan": gh.GiveCode(); gh.Approve(); gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "mika-flips")); break;
+            case "noplan": gh.GiveCode(); gh.Approve(); gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "example-player")); break;
             default: gh.GiveCode(); gh.Approval.SetException(new CopilotSignInException(state)); break;
         }
         Assert.Equal(state, vm.State);
@@ -207,7 +207,7 @@ public class CopilotSigninTests
         var saved = SaveOf(vm);
         Assert.NotNull(saved);
         Assert.True(saved!.UseCopilot);
-        Assert.Equal("mika-flips", saved.CopilotLogin);
+        Assert.Equal("example-player", saved.CopilotLogin);
         Assert.False(string.IsNullOrEmpty(saved.CopilotTokenProtected));
         Assert.DoesNotContain("ghu_plain_token", saved.CopilotTokenProtected);
         var plain = System.Text.Encoding.UTF8.GetString(System.Security.Cryptography.ProtectedData.Unprotect(
@@ -228,7 +228,7 @@ public class CopilotSigninTests
         Assert.Equal(AiProvider.Copilot, vm.Provider);
         Assert.Equal(CopilotState.SignedIn, vm.State);
         vm.SignOutCommand.Execute(null);
-        Assert.Equal("mika-flips is signed out when you save.", vm.SignOutLine);
+        Assert.Equal("example-player is signed out when you save.", vm.SignOutLine);
         vm.IsOpenAi = true;
         var saved = SaveOf(vm)!;
         Assert.False(saved.UseCopilot);
@@ -254,7 +254,7 @@ public class CopilotSigninTests
         vm.IsOpenAi = true;
         var saved = SaveOf(vm)!;
         Assert.False(saved.UseCopilot);
-        Assert.Equal(("saved-token", "mika-flips"), (saved.CopilotTokenProtected, saved.CopilotLogin));
+        Assert.Equal(("saved-token", "example-player"), (saved.CopilotTokenProtected, saved.CopilotLogin));
         Assert.True(new SettingsViewModel(saved) { IsCopilotProvider = true }.IsSignedIn); // picking Copilot again shows the account
     }
 
@@ -285,7 +285,7 @@ public class CopilotSigninTests
         vm.IsOpenAi = true;
         var saved = SaveOf(vm);
         Assert.NotNull(saved);
-        Assert.Equal(("saved-token", "mika-flips"), (saved.CopilotTokenProtected, saved.CopilotLogin));
+        Assert.Equal(("saved-token", "example-player"), (saved.CopilotTokenProtected, saved.CopilotLogin));
         Assert.False(saved.UseCopilot);
     }
 
@@ -318,9 +318,9 @@ public class CopilotSigninTests
         retry.GiveCode();
         vm.CancelSignInCommand.Execute(null);
         Assert.Equal(CopilotState.SignedIn, vm.State);
-        // Save keeps mika-flips's token, so it must keep that login with it, not the account GitHub turned down.
-        Assert.Equal(("saved-token", "mika-flips"), (SaveOf(vm)?.CopilotTokenProtected, SaveOf(vm)?.CopilotLogin));
-        Assert.Equal("mika-flips", vm.CopilotLogin);
+        // Save keeps example-player's token, so it must keep that login with it, not the account GitHub turned down.
+        Assert.Equal(("saved-token", "example-player"), (SaveOf(vm)?.CopilotTokenProtected, SaveOf(vm)?.CopilotLogin));
+        Assert.Equal("example-player", vm.CopilotLogin);
     }
 
     [Fact]

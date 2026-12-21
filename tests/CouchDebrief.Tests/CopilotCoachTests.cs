@@ -12,7 +12,7 @@ public class CopilotCoachTests
     sealed class FailingChat(string step, string message) : ICopilotChat
     {
         public Task<string?> LoginAsync(CancellationToken ct) =>
-            step == "login" ? throw new InvalidOperationException(message) : Task.FromResult<string?>("mika-flips");
+            step == "login" ? throw new InvalidOperationException(message) : Task.FromResult<string?>("example-player");
 
         public Task<string?> AskAsync(string system, string prompt, CancellationToken ct) =>
             step == "session" ? throw new InvalidOperationException(message) : Task.FromResult<string?>("Sit back when you're behind.");
@@ -37,7 +37,7 @@ public class CopilotCoachTests
 
     [Theory]
     [InlineData("start", null)]
-    [InlineData("session", "mika-flips")]
+    [InlineData("session", "example-player")]
     public async Task A_turned_down_account_at_start_or_session_has_no_plan(string step, string? login)
     {
         var e = await Assert.ThrowsAsync<CopilotSignInException>(() => CopilotCoach.CheckPlanAsync(Token, default, Failing(step, "403 Forbidden")));
@@ -46,7 +46,7 @@ public class CopilotCoachTests
 
     [Fact]
     public async Task A_spent_allowance_at_the_check_still_is_a_plan() =>
-        Assert.Equal("mika-flips", (await CopilotCoach.CheckPlanAsync(Token, default, Failing("session", "HTTP 402 Payment Required"))).Login);
+        Assert.Equal("example-player", (await CopilotCoach.CheckPlanAsync(Token, default, Failing("session", "HTTP 402 Payment Required"))).Login);
 
     [Fact]
     public async Task Other_check_failures_stay_as_they_are() =>
