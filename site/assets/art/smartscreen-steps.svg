@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 300" role="img" aria-labelledby="ss-title" font-family="Segoe UI, system-ui, sans-serif">
+  <title id="ss-title">Windows SmartScreen: click More info, then Run anyway</title>
+
+  <!-- Step 1: the first dialog, with "More info" marked -->
+  <g id="ss-step-1">
+    <rect x="14" y="24" width="360" height="252" fill="#0b5cad"/>
+    <text x="36" y="68" font-size="22" fill="#fff">Windows protected your PC</text>
+    <g fill="#fff" opacity=".45">
+      <rect x="36" y="92" width="300" height="9" rx="2"/>
+      <rect x="36" y="111" width="316" height="9" rx="2"/>
+      <rect x="36" y="130" width="212" height="9" rx="2"/>
+    </g>
+    <text x="36" y="174" font-size="16" fill="#fff" text-decoration="underline">More info</text>
+    <rect x="266" y="226" width="92" height="34" fill="#fff"/>
+    <text x="312" y="249" font-size="15" fill="#1d1b38" text-anchor="middle">Don't run</text>
+    <rect x="25" y="152" width="92" height="34" rx="8" fill="none" stroke="#ff5b3a" stroke-width="4"/>
+    <circle cx="132" cy="150" r="14" fill="#ff5b3a"/>
+    <text x="132" y="156" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+  </g>
+
+  <!-- Arrow between the steps -->
+  <g id="ss-arrow" fill="none" stroke="#ff5b3a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M392 150h52"/>
+    <path d="M430 135l16 15-16 15"/>
+  </g>
+
+  <!-- Step 2: the expanded dialog, with "Run anyway" marked -->
+  <g id="ss-step-2">
+    <rect x="466" y="24" width="360" height="252" fill="#0b5cad"/>
+    <text x="488" y="68" font-size="22" fill="#fff">Windows protected your PC</text>
+    <g fill="#fff" opacity=".45">
+      <rect x="488" y="92" width="300" height="9" rx="2"/>
+      <rect x="488" y="111" width="212" height="9" rx="2"/>
+    </g>
+    <text font-size="15" fill="#fff">
+      <tspan x="488" y="158">App: CouchDebrief-win-Setup.exe</tspan>
+      <tspan x="488" y="182">Publisher: Unknown publisher</tspan>
+    </text>
+    <rect x="606" y="226" width="100" height="34" fill="#fff"/>
+    <text x="656" y="249" font-size="15" fill="#1d1b38" text-anchor="middle">Run anyway</text>
+    <rect x="718" y="226" width="92" height="34" fill="#fff"/>
+    <text x="764" y="249" font-size="15" fill="#1d1b38" text-anchor="middle">Don't run</text>
+    <rect x="598" y="218" width="116" height="50" rx="8" fill="none" stroke="#ff5b3a" stroke-width="4"/>
+    <circle cx="598" cy="218" r="14" fill="#ff5b3a"/>
+    <text x="598" y="224" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+  </g>
+</svg>

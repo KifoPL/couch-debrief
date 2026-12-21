@@ -9,8 +9,9 @@
 <meta name="keywords" content="Rocket League, replay analysis, Rocket League coach, AI coach, replay stats, rrrocket, Windows, open source">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://couchdebrief.com/">
+<link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="assets/art/john-icon-32.svg" type="image/svg+xml">
-<!-- Share card: source and render script in docs/design-mockups/share-card. -->
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Couch Debrief">
 <meta property="og:locale" content="en_US">
@@ -34,7 +35,7 @@
   "screenshot": "https://couchdebrief.com/assets/screens/dashboard-full@2x.png",
   "applicationCategory": "GameApplication",
   "operatingSystem": "Windows",
-  "downloadUrl": "https://github.com/KifoPL/couch-debrief/releases/latest",
+  "downloadUrl": "https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe",
   "license": "https://opensource.org/licenses/MIT",
   "isAccessibleForFree": true,
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
@@ -51,6 +52,7 @@
   .top .wordmark { margin-right: auto; }
   .top a:not(.wordmark) { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9375rem; }
   .top a:not(.wordmark):hover { color: var(--paper); }
+  .top nav { display: flex; gap: inherit; }
 
   /* ---------- hero: John's take is the headline ---------- */
   .hero { overflow-x: clip; }
@@ -80,6 +82,10 @@
   .tones input:checked + span { background: var(--ink); color: var(--paper); }
   .tones input:focus-visible + span { outline: 2px solid var(--shell); outline-offset: 2px; }
 
+  /* what it is, before John's take: the product name and one plain line */
+  .what { font: 400 clamp(1.0625rem, 1.5vw, 1.25rem)/1.4 var(--body); color: var(--muted); letter-spacing: 0; margin-bottom: 1.1rem; max-width: 72ch; text-wrap: pretty; }
+  .what b { font: 600 1.2em/1 var(--display); color: var(--paper); }
+  .take { font-family: var(--display); font-weight: 600; text-wrap: balance; }
   .take { margin-top: 1.4rem; font-size: clamp(2.4rem, 4.9vw, 4.25rem); line-height: 1.02; letter-spacing: -0.022em; max-width: 16ch; display: grid; }
   .take > span { grid-area: 1 / 1; visibility: hidden; }
   .take > span.on { visibility: visible; }
@@ -99,6 +105,22 @@
   .act { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
   .act p { color: var(--muted); font-size: 0.9375rem; max-width: 44ch; }
   .act p strong { color: var(--paper); font-weight: 600; }
+  .act .get p.alt, .get .alt { max-width: none; }
+  .get { display: grid; justify-items: start; gap: 0.6rem; }
+  .get .alt { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; color: var(--muted); }
+  .get .alt a { color: var(--paper); }
+  .get .alt a:hover { color: var(--shell); }
+  .get [data-shared]:empty { display: none; }
+  button.download { border: 0; cursor: pointer; text-align: left; }
+  /* on a phone the primary action sends the link to the PC; the files stay as quiet links */
+  .download.phone, .alt .on-phone { display: none; }
+  @media (max-width: 960px) {
+    .js .download.pc { display: none; }
+    .js .download.phone { display: inline-flex; }
+    .js .alt .on-phone { display: inline; }
+  }
+  .warn { margin-top: 1rem; max-width: 84ch; }
+  .warn b { color: var(--paper); font-weight: 600; }
 
   .couch { position: relative; align-self: end; }
   .couch .john { width: 118%; max-width: 640px; margin-left: -6%; }
@@ -118,10 +140,12 @@
   .token { width: 92px; transition: transform 900ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms, opacity 300ms ease 250ms; }
   .reader { width: 210px; }
   .strip {
-    background: var(--shell); color: var(--ink); border-radius: var(--radius); padding: 1rem 1.25rem; width: 100%;
+    /* the app's Next game strip (DESIGN.md): cushion fill, Marigold edge and label */
+    background: var(--cushion); color: var(--paper); border: 1px solid var(--seam); border-left: 3px solid var(--marigold);
+    border-radius: var(--radius); padding: 1rem 1.25rem; width: 100%;
     display: flex; gap: 1rem; align-items: center; transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms, opacity 400ms ease 1250ms;
   }
-  .strip small { display: block; font: 600 0.8125rem/1.3 var(--body); opacity: 0.8; }
+  .strip small { display: block; font: 600 0.8125rem/1.3 var(--body); color: var(--marigold); }
   .strip strong { font: 600 1.25rem/1.15 var(--display); display: block; }
   .strip .num { margin-left: auto; text-align: right; font: 600 0.8125rem/1.3 var(--body); }
   .strip .num b { display: block; font: 600 1.9rem/1 var(--display); }
@@ -194,7 +218,7 @@
   .chart .john-end img { width: 100%; max-width: 440px; }
   .chart .john-end .note {
     position: absolute; left: -6%; top: -6rem; width: min(300px, 90%); background: var(--ink); color: var(--paper);
-    border-radius: 20px; padding: 0.9rem 1.1rem; font: 600 1.1rem/1.2 var(--display);
+    border-radius: 20px; padding: 0.9rem 1.1rem; font: 600 1.1rem/1.3 var(--display);
   }
   .chart .john-end .note::after { content: ""; position: absolute; left: 62%; bottom: -18px; border: 10px solid transparent; border-top: 20px solid var(--ink); border-bottom: 0; }
   html:not(.js) .tones { display: none; }
@@ -219,15 +243,42 @@
   .end .go { padding-bottom: clamp(3rem, 6vw, 5rem); }
   .end p { color: var(--muted); margin-top: 1rem; max-width: 44ch; }
   .end .download { margin-top: 2rem; }
-  .end img { width: 100%; max-width: 520px; justify-self: end; }
+  .end .rest { width: 100%; max-width: 520px; justify-self: end; }
+  .end .get { margin-top: 2rem; }
+  .end .get .download { margin-top: 0; }
+  .ss { margin: 2.25rem 0 0; max-width: 560px; }
+  .ss img { width: 100%; }
+  .ss figcaption { margin-top: 0.5rem; }
+  .ss b { color: var(--paper); font-weight: 600; }
+
+  /* ---------- privacy ---------- */
+  .privacy { padding-block: clamp(2rem, 4vw, 3rem) clamp(3rem, 6vw, 4rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem clamp(2rem, 5vw, 4rem); }
+  .privacy h2 { font-size: clamp(2rem, 3.6vw, 2.9rem); }
+  .leaves { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.1rem; color: var(--muted); max-width: 62ch; }
+  .leaves b { display: block; font: 600 1.25rem/1.25 var(--display); color: var(--paper); margin-bottom: 0.2rem; }
+
+  /* ---------- faq ---------- */
+  .faq { padding-block: clamp(3rem, 6vw, 4.5rem) clamp(1rem, 3vw, 2rem); }
+  .faq h2 { font-size: clamp(2.2rem, 4.4vw, 3.5rem); }
+  .qs { margin-top: clamp(1.5rem, 3vw, 2.5rem); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(2rem, 4vw, 3.5rem); }
+  .qs details { border-top: 1px solid var(--seam); }
+  .qs summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 1.05rem 0; font: 600 1.25rem/1.3 var(--display); }
+  .qs summary::-webkit-details-marker { display: none; }
+  .qs summary::after { content: ""; flex: none; width: 12px; height: 12px; border-right: 3px solid var(--shell); border-bottom: 3px solid var(--shell); transform: translateY(-3px) rotate(45deg); transition: transform 220ms var(--ease); }
+  .qs details[open] summary::after { transform: translateY(3px) rotate(-135deg); }
+  .qs summary:hover { color: var(--shell); }
+  .qs details p { color: var(--muted); padding-bottom: 1.25rem; max-width: 60ch; }
+  .qs details b { color: var(--paper); font-weight: 600; }
+  .qs code { font: 0.875em/1.4 Consolas, ui-monospace, monospace; color: var(--paper); word-break: break-all; }
   .end .floor { grid-column: 1 / -1; margin-top: -2.6rem; }
 
   footer { border-top: 1px solid var(--seam); padding-block: 2rem 3rem; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; justify-content: space-between; margin-top: 3rem; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 
   @media (max-width: 960px) {
     .stage { grid-template-columns: minmax(0, 1fr); min-height: 0; }
     .bubble::after { display: none; }
-    .couch { order: -1; width: 46%; max-width: 220px; justify-self: end; margin: 0 0 -1.5rem; z-index: 1; }
+    .couch { order: -1; width: 46%; max-width: 220px; justify-self: end; margin: 0 0 0.5rem; z-index: 1; }
     .hero .floor { display: none; }
     .track { grid-template-columns: minmax(0, 1fr); }
     .track::before { display: none; }
@@ -235,7 +286,8 @@
     .chart .john-end { justify-self: end; width: 70%; margin-top: 7rem; }
     .chart .john-end .note { top: -6.5rem; left: -30%; }
     .who, .end { grid-template-columns: minmax(0, 1fr); }
-    .who a, .end img { justify-self: center; }
+    .who a, .end .rest { justify-self: center; }
+    .privacy, .qs { grid-template-columns: minmax(0, 1fr); }
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .head { grid-template-columns: minmax(0, 1fr); }
     .head img { max-width: 220px; }
@@ -257,7 +309,7 @@
     .take { font-size: 2.15rem; margin-top: 1rem; }
     .say { padding-block: 0 1rem; }
     .act { margin-top: 1.25rem; }
-    .couch { width: 38%; margin-bottom: -1rem; }
+    .couch { width: 38%; margin-bottom: 0.25rem; }
     .act .download, .end .download { width: 100%; justify-content: center; }
     .facts { grid-template-columns: minmax(0, 1fr); }
     .bars { height: 220px; }
@@ -273,17 +325,21 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="wordmark" href="./"><img src="assets/art/john-icon-32.svg" alt="" width="36" height="36">Couch Debrief</a>
+  <nav aria-label="Site">
+    <a class="hide-s" href="#how">How it works</a>
+    <a class="hide-s" href="#faq">FAQ</a>
+    <a href="docs/">Docs</a>
+    <a href="https://github.com/KifoPL/couch-debrief">Source</a>
+  </nav>
+</header>
 <main id="main">
 
-  <section class="hero" aria-label="Couch Debrief">
-    <div class="wrap top">
-      <a class="wordmark" href="./"><img src="assets/art/john-icon-32.svg" alt="" width="36" height="36">Couch Debrief</a>
-      <a class="hide-s" href="#how">How it works</a>
-      <a href="docs/">Docs</a>
-      <a href="https://github.com/KifoPL/couch-debrief">Source</a>
-    </div>
+  <section class="hero" aria-labelledby="hero-h">
     <div class="wrap stage">
       <div class="say">
+        <h1 id="hero-h" class="what"><b>Couch Debrief</b> is an AI coach for your Rocket League replays. Free, for Windows.</h1>
         <div class="bubble">
           <fieldset class="tones">
             <legend>How hard the coach goes on you</legend>
@@ -291,7 +347,7 @@
             <label><input type="radio" name="tone" value="honest" checked><span>Honest</span></label>
             <label><input type="radio" name="tone" value="savage"><span>Savage</span></label>
           </fieldset>
-          <h1 class="take" aria-live="polite"><span data-tone="gentle">In losses, <em>two in three</em> shots drift wide. Aim first, then swing.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage">You lose, and <em>two in three</em> shots miss. The net is huge.</span></h1>
+          <div aria-live="polite"><p class="take"><span data-tone="gentle">In losses, <em>two in three</em> shots drift wide. Aim first, then swing.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage">You lose, and <em>two in three</em> shots miss. The net is huge.</span></p></div>
           <div class="proof">
             <div class="n"><b>58%</b><small>on target in wins, example</small></div>
             <div class="n lose"><b>34%</b><small>on target in losses, example</small></div>
@@ -299,12 +355,20 @@
           </div>
         </div>
         <div class="act">
-          <a class="download" href="https://github.com/KifoPL/couch-debrief/releases/latest">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
-            Download for Windows
-          </a>
-          <p><strong>Couch Debrief, free and open source.</strong> It sits in your tray and reads the Rocket League replays you already save. Nothing is uploaded.</p>
+          <div class="get">
+            <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
+              Download for Windows
+            </a>
+            <button class="download phone" type="button" data-share>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+              Windows only: send the link to your PC
+            </button>
+            <p class="alt fine"><a class="on-phone" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">Installer</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Portable.zip">Portable zip</a><span role="status" data-shared></span></p>
+          </div>
+          <p><strong>Free and open source.</strong> It sits in your tray and reads the Rocket League replays you already save. Your replays never leave your PC.</p>
         </div>
+        <p class="warn fine">Windows warns once, because the app is not code-signed yet: click <b>More info</b>, then <b>Run anyway</b>. <a href="#smartscreen">Show me</a></p>
       </div>
       <div class="couch">
         <span class="john" role="img" aria-label="John Debrief, a coral gamepad with thumbstick eyes, lounging on a teal couch with a yellow cushion.">
@@ -355,7 +419,7 @@
         <div><small>Played tonight</small><b>1 h 40</b><i>6 games saved</i></div>
       </div>
     </div>
-    <p class="cap fine">Drawn after the real dashboard, with example data. See the real screens:</p>
+    <p class="cap fine">Example data. The real screens:</p>
     <p class="real fine"><a href="assets/screens/dashboard-full@2x.png">Dashboard</a><a href="assets/screens/coach-take@2x.png">A take on one game</a><a href="assets/screens/settings@2x.png">Settings</a></p>
   </section>
 
@@ -397,31 +461,69 @@
     <dl class="facts">
       <div><dt>Get in your way</dt><dd>Starts with Windows, sleeps in the tray until the game runs.</dd></div>
       <div><dt>Upload your replays</dt><dd>They are read on your PC, in the folder the game saves them to.</dd></div>
-      <div><dt>Need a key for the numbers</dt><dd>Stats and the fix work without one. Bring any OpenAI-compatible key for the takes.</dd></div>
+      <div><dt>Need a key for the numbers</dt><dd>Stats and the fix work without one. For the takes, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
       <div><dt>Cost anything</dt><dd>MIT licensed. Install it, or unzip and run Couch Debrief.exe. No .NET install needed.</dd></div>
     </dl>
   </section>
 
-  <section class="end wrap" aria-labelledby="end-h">
-    <div class="go">
-      <h2 id="end-h">Your next game is the test.</h2>
-      <p>Version 0.2.0: a 210 MB installer that keeps itself up to date, or a portable zip. Not code-signed yet, so SmartScreen asks once.</p>
-      <a class="download" href="https://github.com/KifoPL/couch-debrief/releases/latest">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
-        Download for Windows
-      </a>
-    </div>
-    <img src="assets/art/couch-blink.svg" alt="John resting on the couch, eyes closed." width="512" height="384" loading="lazy">
-    <div class="floor" aria-hidden="true"></div>
+  <section id="privacy" class="privacy wrap" aria-labelledby="privacy-h">
+    <h2 id="privacy-h">What leaves your PC.</h2>
+    <ul class="leaves">
+      <li><b>Your replays: never.</b> They are read where the game saves them and stay there.</li>
+      <li><b>The coach gets numbers, not names.</b> With the coach on, that game's stats go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. Without it, nothing goes anywhere.</li>
+      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates.</li>
+    </ul>
   </section>
 
-  <div class="wrap">
-    <footer>
-      <p class="fine">Couch Debrief is a fan project, not affiliated with or endorsed by Psyonix or Epic Games. Rocket League is a trademark of Psyonix LLC.</p>
-      <p class="fine"><a href="https://github.com/KifoPL/couch-debrief">GitHub</a> &middot; MIT License</p>
-    </footer>
-  </div>
+  <section id="faq" class="faq wrap" aria-labelledby="faq-h">
+    <h2 id="faq-h">Before you download.</h2>
+    <div class="qs">
+      <details><summary>Will it run on my PC?</summary><p>On Windows 10 or 11, 64-bit, with Rocket League on the same PC. Nothing else to install, not even .NET. There is no Mac, Linux or console version.</p></details>
+      <details><summary>Steam or Epic?</summary><p>Both. Couch Debrief finds the replay folder either way. No launch options, no mods, no BakkesMod.</p></details>
+      <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there.</p></details>
+      <details><summary>Will it cost me FPS?</summary><p>It sleeps in the tray and only watches the replay folder while you play. A replay is read after you save it, in a few seconds, not during the match.</p></details>
+      <details><summary>Is it safe for my account?</summary><p>It never touches the running game: no injection, no reading its memory, no changes to its files. It checks whether Rocket League is running and reads the replays the game already saved, like any replay viewer.</p></details>
+      <details><summary>Why is the download so big?</summary><p>It carries everything it needs, so you install nothing else. Over half of it is the GitHub Copilot runtime, which makes Copilot sign-in work out of the box; the rest is .NET and the replay reader.</p></details>
+      <details><summary>What does the coach cost?</summary><p>The app, the stats and the Next game fix are free. The takes come from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. One take is one short request.</p></details>
+      <details><summary>Why does Windows warn me?</summary><p>Couch Debrief is not code-signed yet, so SmartScreen does not know it. Click <b>More info</b>, then <b>Run anyway</b>. It asks once. <a href="#smartscreen">See the two clicks</a>.</p></details>
+    </div>
+  </section>
+
+  <section id="get" class="end wrap" aria-labelledby="end-h">
+    <div class="go">
+      <h2 id="end-h">Your next game is the test.</h2>
+      <p>An installer that keeps itself up to date, or a portable zip you run from anywhere. No admin rights needed.</p>
+      <div class="get">
+        <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
+          Download for Windows
+        </a>
+        <button class="download phone" type="button" data-share>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+          Windows only: send the link to your PC
+        </button>
+        <p class="alt fine"><a class="on-phone" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">Installer</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Portable.zip">Portable zip</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest">All files</a><span role="status" data-shared></span></p>
+      </div>
+      <figure id="smartscreen" class="ss">
+        <img src="assets/art/smartscreen-steps.svg" alt="Windows SmartScreen: first click More info, then Run anyway." width="840" height="300" loading="lazy">
+        <figcaption class="fine">Windows warns once, because the app is not code-signed yet: <b>More info</b>, then <b>Run anyway</b>.</figcaption>
+      </figure>
+    </div>
+    <img class="rest" src="assets/art/couch-blink.svg" alt="John resting on the couch, eyes closed." width="512" height="384" loading="lazy">
+    <div class="floor" aria-hidden="true"></div>
+  </section>
 </main>
+<footer class="wrap">
+  <p class="fine">Couch Debrief is a fan project, not affiliated with or endorsed by Psyonix or Epic Games. Rocket League is a trademark of Psyonix LLC.</p>
+  <nav class="fine links" aria-label="More">
+    <a href="#privacy">Privacy</a>
+    <a href="docs/changelog/">Changelog</a>
+    <a href="https://github.com/KifoPL/couch-debrief/discussions">Discussions</a>
+    <a href="https://github.com/KifoPL/couch-debrief/issues/new/choose">Report a bug</a>
+    <a href="https://github.com/KifoPL/couch-debrief">GitHub</a>
+    <span>MIT License</span>
+  </nav>
+</footer>
 <script>
 {
   document.documentElement.classList.add('js');
@@ -477,6 +579,19 @@
     const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.closest('section').classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0, rootMargin: '0px 0px -15% 0px' });
     parts.forEach(s => seen.observe(s));
   } else parts.forEach(s => s.closest('section').classList.add('in'));
+
+  // On a phone: hand the page to the share sheet (or the clipboard) so it can be opened on the PC.
+  for (const b of document.querySelectorAll('[data-share]')) {
+    b.addEventListener('click', async () => {
+      const url = 'https://couchdebrief.com/', note = b.parentElement.querySelector('[data-shared]');
+      if (navigator.share) {
+        try { await navigator.share({ title: 'Couch Debrief', text: 'An AI coach for your Rocket League replays. For Windows.', url }); } catch { }
+        return;
+      }
+      try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied. Open it on your PC.'; }
+      catch { note.textContent = 'Open couchdebrief.com on your PC.'; }
+    });
+  }
 }
 </script>
 </body>
