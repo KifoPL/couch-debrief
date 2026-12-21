@@ -25,6 +25,7 @@ public class ChatGptAuthTests
         public readonly List<Dictionary<string, string>> TokenForms = [];
         public Func<Dictionary<string, string>, (HttpStatusCode, string)> Token = _ => (HttpStatusCode.OK, "{}");
         public bool Offline;
+        public string? DropFromKey; // a published key missing "n" or "e"
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -38,10 +39,9 @@ public class ChatGptAuthTests
             if (url == "https://auth.openai.com/.well-known/jwks.json")
             {
                 var p = Key.ExportParameters(false);
-                return Json(HttpStatusCode.OK, new JsonObject
-                {
-                    ["keys"] = new JsonArray(new JsonObject { ["kty"] = "RSA", ["kid"] = "k1", ["n"] = ChatGptAuth.Base64Url(p.Modulus!), ["e"] = ChatGptAuth.Base64Url(p.Exponent!) }),
-                }.ToJsonString());
+                var jwk = new JsonObject { ["kty"] = "RSA", ["kid"] = "k1", ["n"] = ChatGptAuth.Base64Url(p.Modulus!), ["e"] = ChatGptAuth.Base64Url(p.Exponent!) };
+                if (DropFromKey is { } drop) jwk.Remove(drop);
+                return Json(HttpStatusCode.OK, new JsonObject { ["keys"] = new JsonArray(jwk) }.ToJsonString());
             }
             if (url == "https://auth.openai.com/api/accounts/oauth/token")
             {
@@ -253,6 +253,31 @@ public class ChatGptAuthTests
         }));
         var e = await Assert.ThrowsAsync<ChatGptSignInException>(() => auth.SignInAsync(null, null, false, browser.Open, default));
         Assert.Equal(ChatGptState.Failed, e.State);
+    }
+
+    [Theory]
+    [InlineData("n")]
+    [InlineData("e")]
+    public async Task A_signing_key_missing_its_modulus_or_exponent_fails_cleanly(string drop)
+    {
+        var (auth, openAi) = Make();
+        openAi.DropFromKey = drop;
+        var browser = new FakeBrowser(q => Ok(q));
+        openAi.Token = _ => (HttpStatusCode.OK, Tokens(IdToken(browser.Nonce)));
+        var e = await Assert.ThrowsAsync<ChatGptSignInException>(() => auth.SignInAsync(null, null, false, browser.Open, default));
+        Assert.Equal(ChatGptState.Failed, e.State);
+    }
+
+    [Fact]
+    public void Printing_a_connection_never_shows_its_tokens()
+    {
+        var token = new ChatGptToken(Issued, Sub, "at-secret", "rt-secret", Now, "openid");
+        foreach (var text in new[] { token.ToString(), new ChatGptAccount("mika@example.com", token).ToString(), $"{token}" })
+        {
+            Assert.DoesNotContain("at-secret", text);
+            Assert.DoesNotContain("rt-secret", text);
+        }
+        Assert.Contains(Issued, token.ToString());
     }
 
     [Fact]
