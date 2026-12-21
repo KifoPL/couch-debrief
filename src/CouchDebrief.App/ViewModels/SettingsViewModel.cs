@@ -109,6 +109,7 @@ public partial class SettingsViewModel : ViewModelBase
             DetectedPlayerId = now.Detected, // a pick keeps who detection found, for going back to automatic
             CoachFirstName = CoachFirstName.Trim(),
             StartWithWindows = StartWithWindows,
+            StartupAsked = true, // the toggle was right there: saving Settings answers the question
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
             AiBaseUrl = url.ToString().TrimEnd('/'),
             AiModel = AiModel.Trim(),

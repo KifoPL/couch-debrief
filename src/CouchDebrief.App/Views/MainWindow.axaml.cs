@@ -16,10 +16,13 @@ public partial class MainWindow : Window
         if (Motion) Scroll.Classes.Add("motion");
     }
 
+    /// <summary>The window was closed by the player and went to the tray.</summary>
+    public event Action? HiddenToTray;
+
     // Closing hides to the tray; Quit lives in the tray menu.
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        if (!e.IsProgrammatic) { e.Cancel = true; Hide(); }
+        if (!e.IsProgrammatic) { e.Cancel = true; Hide(); HiddenToTray?.Invoke(); }
         base.OnClosing(e);
     }
 }

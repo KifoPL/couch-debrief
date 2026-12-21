@@ -57,8 +57,9 @@ public partial class App : Application
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
                 ApplyUpdate = updater.ApplyAndRestart,
                 AppVersion = updater.Version,
-                OpenSettings = ShowSettings,
-                OpenSettingsOnKey = () => { ShowSettings(); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                OpenSettings = () => ShowSettings(coach: _vm!.NeedsKey),
+                OpenSettingsOnKey = () => { ShowSettings(coach: true); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                ApplyStartup = on => { _vm!.Settings.Save(); StartupRegistration.Apply(on, _installed); },
                 Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
                     RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus, AskChatGpt),
@@ -227,6 +228,7 @@ public partial class App : Application
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
             if (files.Count == 0) return;
+            var unread = files.Count(f => !history.Knows(f.Name));
 
             var id = _vm!.Settings.PlayerId;
             if (id is null)
@@ -255,6 +257,7 @@ public partial class App : Application
             _vm.Debriefs.SetPlayer(id);
 
             var added = 0;
+            if (unread > 0) Dispatcher.UIThread.Post(() => _vm.Scan = (0, unread));
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
             {
                 ct.ThrowIfCancellationRequested();
@@ -267,12 +270,15 @@ public partial class App : Application
                     else history.Skip(f.Name, id);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
-                if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
+                var done = ++added;
+                Dispatcher.UIThread.Post(() => _vm.Scan = (done, unread));
+                if (done % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
             }
             history.Save();
             Dispatcher.UIThread.Post(Landed);
         }
         catch (OperationCanceledException) { }
+        finally { Dispatcher.UIThread.Post(() => _vm!.Scan = null); }
     }
 
     /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>
@@ -300,16 +306,33 @@ public partial class App : Application
     void ShowMainWindow()
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
-        desktop.MainWindow ??= new MainWindow { DataContext = _vm };
+        if (desktop.MainWindow is null)
+        {
+            var main = new MainWindow { DataContext = _vm };
+            main.HiddenToTray += OnHiddenToTray;
+            desktop.MainWindow = main;
+        }
         desktop.MainWindow.Show();
         if (desktop.MainWindow.WindowState == WindowState.Minimized) desktop.MainWindow.WindowState = WindowState.Normal;
         desktop.MainWindow.Activate();
     }
 
-    void ShowSettings()
+    /// <summary>The first close hides to the tray with a one-time note in the corner, so nobody thinks it quit or wonders why it's still there.</summary>
+    void OnHiddenToTray()
+    {
+        if (_vm is null || _vm.Settings.TrayHintShown) return;
+        _vm.Settings = _vm.Settings with { TrayHintShown = true };
+        _vm.Settings.Save();
+        TrayHint.Show();
+    }
+
+    void ShowSettings() => ShowSettings(coach: false);
+
+    /// <summary>Opens Settings; <paramref name="coach"/> scrolls to the AI coach section (from "Set up the coach").</summary>
+    void ShowSettings(bool coach)
     {
         if (_vm is null) return;
-        if (_settingsWindow is { } open) { open.Activate(); return; }
+        if (_settingsWindow is { } open) { open.Activate(); if (coach) open.ShowCoach(); return; }
         // Settings from before PlayerName: take the name from a game already read for this player.
         if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.AllGames().MaxBy(g => g.Date)?.Me is { } name)
         {
@@ -352,6 +375,7 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
         _ = LoadPlayersAsync();
         _settingsWindow.Show();
+        if (coach) _settingsWindow.ShowCoach();
     }
 
     /// <summary>Fills the open Settings window's "You" section from the recent replays; again when detection lands.</summary>
@@ -394,6 +418,14 @@ public partial class App : Application
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
+
+    /// <summary>Tray "Check for updates": checks now and opens Settings, whose Version section shows the answer.</summary>
+    void OnCheckUpdatesClicked(object? sender, EventArgs e)
+    {
+        if (_vm is null) return;
+        _ = _vm.CheckNowCommand.ExecuteAsync(null);
+        ShowSettings();
+    }
 
     void OnQuitClicked(object? sender, EventArgs e)
     {

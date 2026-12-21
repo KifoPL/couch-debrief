@@ -255,6 +255,7 @@
                     <NativeMenu>
                         <NativeMenuItem Header="Open Couch Debrief" Click="OnOpenClicked" />
                         <NativeMenuItem Header="Settings" Click="OnSettingsClicked" />
+                        <NativeMenuItem Header="Check for updates" Click="OnCheckUpdatesClicked" />
                         <NativeMenuItemSeparator />
                         <NativeMenuItem Header="Quit" Click="OnQuitClicked" />
                     </NativeMenu>

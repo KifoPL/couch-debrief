@@ -109,7 +109,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachName), nameof(Status), nameof(NeedsKey), nameof(EmptyHint), nameof(KeyHint))]
-    [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine))]
+    [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine), nameof(AskStartup))]
     public partial Settings Settings { get; set; } = settings;
 
     partial void OnSettingsChanged(Settings value)
@@ -313,7 +313,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     public string NoKeyLine =>
         $"Stats work without one. Use your ChatGPT or GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get {Settings.CoachPronouns.Possessive} take on each game.";
-    public string KeyHint => $"Add an AI key and {Settings.CoachFirst} talks about each game, not just the numbers.";
+    public string KeyHint => $"Set up the coach and {Settings.CoachFirst} talks about each game, not just the numbers. Sign in with ChatGPT or Copilot, or add a key.";
 
     public string EmptyHint => GameRunning
         ? "Save a replay in-game with your replay keybind. It shows up here a few seconds later."
@@ -395,7 +395,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     string Action(TakeState? state) => state switch
     {
         TakeState.NoKey when PlanUsageOff => "Turn on plan usage",
-        TakeState.NoKey => "Add an AI key",
+        TakeState.NoKey => "Set up the coach",
         TakeState.BadKey => Settings.UseCopilot || Settings.UseChatGpt ? "Sign in again" : "Check it in Settings",
         TakeState.Timeout or TakeState.Failed => "Try again",
         TakeState.RateLimited => "Try now",
@@ -488,7 +488,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         e.TakeNote = state switch
         {
             TakeState.NoKey when PlanUsageOff => $"Turn on plan usage in Settings and {john} has a take on every game.",
-            TakeState.NoKey => $"Add an AI key and {john} has a take on every game.",
+            TakeState.NoKey => $"Set up the coach in Settings and {john} has a take on every game.",
             TakeState.Pending => $"{john} is watching the replay…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,
@@ -836,7 +836,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         SummaryNote = state switch
         {
             TakeState.NoKey when PlanUsageOff => $"Turn on plan usage in Settings and {john} sums up every session.",
-            TakeState.NoKey => $"Add an AI key and {john} sums up every session.",
+            TakeState.NoKey => $"Set up the coach in Settings and {john} sums up every session.",
             TakeState.Pending => $"{john} is going over tonight…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,

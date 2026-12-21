@@ -146,8 +146,8 @@ public class SessionSummaryTests
         Assert.Empty(coach.Asked);
         Assert.Equal(TakeState.NoKey, vm.SummaryState);
         Assert.True(vm.HasSummary);
-        Assert.Equal("Add an AI key and John sums up every session.", vm.HeroNote);
-        Assert.Equal("Add an AI key", vm.HeroAction);
+        Assert.Equal("Set up the coach in Settings and John sums up every session.", vm.HeroNote);
+        Assert.Equal("Set up the coach", vm.HeroAction);
         Assert.NotEmpty(vm.SummaryLine);
 
         vm.RunHeroActionCommand.Execute(null);
