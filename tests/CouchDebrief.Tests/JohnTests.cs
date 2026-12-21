@@ -368,6 +368,15 @@ public class JohnTests
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
     }
 
+    /// <summary>Another app (the game) comes to the front: the headless window has no public way to lose focus.</summary>
+    static void Away(Window w)
+    {
+        var deactivated = typeof(Avalonia.Platform.IWindowBaseImpl).GetProperty("Deactivated")!;
+        ((Action)deactivated.GetValue(w.PlatformImpl)!).Invoke();
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.False(w.IsActive);
+    }
+
     static MainViewModel Watching()
     {
         var vm = new MainViewModel(WithKey) { Clock = () => Now, GameRunning = true };
@@ -473,8 +482,10 @@ public class JohnTests
             var vm = Watching();
             var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
             w.Show();
+            Front(w);
             var john = ScreenshotTests.HeaderJohn(w);
             Assert.False(john.Animating);
+            Assert.False(john.Resting); // in front: the held pose, not the resting still
             Assert.Null(john.Director);
             var first = w.CaptureRenderedFrame();
             john.Advance(2000); // nothing to step
@@ -483,9 +494,127 @@ public class JohnTests
             Assert.Equal(Pixels(first!), Pixels(second!));
             vm.GameRunning = false; // a state change snaps to the new held pose
             Assert.False(john.Animating);
+            Away(w); // in the background it rests, motion or not
+            Assert.True(john.Resting);
+            Assert.Same(JohnRest.Frame, john.Frame);
+            Front(w);
+            Assert.False(john.Resting);
+            Assert.Null(john.Director);
             w.Close();
         }
         finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
+
+    public static TheoryData<CoachVariant> Coaches => [CoachVariant.He, CoachVariant.She, CoachVariant.They];
+
+    /// <summary>Issue #61: in the background (inactive, minimised, hidden) he holds one resting still, so the app reads as paused,
+    /// not frozen; a state change while away keeps it and never starts the timer; back in front the current state plays.</summary>
+    [Theory]
+    [MemberData(nameof(Coaches))]
+    public Task In_the_background_the_coach_rests_and_in_front_plays_again(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        var vm = new MainViewModel(WithKey with { CoachVariant = coach }) { Clock = () => Now, History = DashboardFixture.HistoryWithPast(Now) };
+        vm.Refresh();
+        var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
+        var john = ScreenshotTests.HeaderJohn(w);
+        w.Show(); // the headless window starts inactive
+        void Rests()
+        {
+            Assert.True(john.Resting);
+            Assert.False(john.Animating);
+            Assert.Null(john.Director);
+            Assert.Same(JohnRest.Frame, john.Frame); // built once, never rebuilt while away
+        }
+        Rests();
+        Assert.Equal(coach, john.Variant);
+
+        Front(w);
+        Assert.False(john.Resting);
+        Assert.True(john.Animating);
+        Assert.Null(john.Director!.Target);
+
+        Away(w);
+        Rests();
+        byte[] Sprite()
+        {
+            using var bmp = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(168, 126));
+            bmp.Render(john);
+            return Pixels(bmp);
+        }
+        var away = Sprite();
+        vm.GameRunning = true; // a game starts while he rests
+        Rests();
+        Assert.Equal("watching", john.Reaction);
+        john.Advance(2000); // nothing to step
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        Assert.Equal(away, Sprite()); // the same still: the bubble moved on, he did not
+        vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // tone and coach still apply to the still
+        Rests();
+        Assert.Equal(CoachTone.Savage, john.Tone);
+
+        Front(w);
+        Assert.False(john.Resting);
+        Assert.True(john.Animating);
+        Assert.Equal("watching", john.Director!.Target);
+
+        w.WindowState = WindowState.Minimized;
+        Rests();
+        w.WindowState = WindowState.Normal;
+        Front(w);
+        Assert.True(john.Animating);
+        w.Hide(); // closed to the tray
+        Rests();
+        w.Show();
+        Front(w);
+        Assert.False(john.Resting);
+        Assert.True(john.Animating);
+        w.Close();
+        Assert.False(john.Animating);
+    }, CancellationToken.None);
+
+    static readonly string RestArt = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/design-mockups/coach-resting-prototype/art"));
+
+    /// <summary>The resting still, full 512 frame at 256 px on the light background, as the artist's PNGs.</summary>
+    static SkiaSharp.SKBitmap RenderRest(CoachVariant coach, CoachTone tone)
+    {
+        using var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(256, 256));
+        using (var ctx = rtb.CreateDrawingContext())
+        {
+            ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF9F2")), new Rect(0, 0, 256, 256));
+            using (ctx.PushTransform(Matrix.CreateScale(.5, .5)))
+            {
+                JohnRig.Draw(ctx, JohnRest.Frame, tone, coach);
+                JohnRest.DrawPause(ctx);
+            }
+        }
+        using var ms = new MemoryStream();
+        rtb.Save(ms, Avalonia.Media.Imaging.PngBitmapEncoderOptions.Default);
+        ms.Position = 0;
+        return SkiaSharp.SKBitmap.Decode(ms);
+    }
+
+    /// <summary>The resting still is the approved art (variant B) for John, Jane (lashes) and Jules (freckles), pause mark included.</summary>
+    [Theory]
+    [MemberData(nameof(Coaches))]
+    public Task The_resting_still_matches_the_approved_art(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        var suffix = coach switch { CoachVariant.She => "-jane", CoachVariant.They => "-jules", _ => "" };
+        using var art = SkiaSharp.SKBitmap.Decode(Path.Combine(RestArt, $"john-resting-b{suffix}-256-light.png"));
+        using var port = RenderRest(coach, CoachTone.Honest);
+        var (_, off) = JohnGifTests.Diff(art, port);
+        Assert.True(off < 0.001, $"{coach}: {off:P2} of pixels differ from the art"); // the mark alone is about 0.3%
+    }, CancellationToken.None);
+
+    /// <summary>Every tone tints his shell; the pause mark stays couch teal.</summary>
+    [Theory]
+    [MemberData(nameof(Coaches))]
+    public Task The_pause_mark_stays_teal_in_every_tone(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        foreach (var tone in Enum.GetValues<CoachTone>())
+        {
+            using var port = RenderRest(coach, tone);
+            Assert.Equal(new SkiaSharp.SKColor(0x2E, 0x9C, 0xA3), port.GetPixel(159, 57)); // the left bar, at (330, 116) turned 8°
+        }
     }, CancellationToken.None);
 
     static byte[] Pixels(Avalonia.Media.Imaging.Bitmap b)
