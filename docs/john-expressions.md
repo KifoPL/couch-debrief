@@ -154,7 +154,7 @@ The Savage portrait is hotter than the Savage tint on purpose: the portrait is t
 
 ## Animation rig (dashboard header)
 
-The dashboard header John is animated, not a set of SVGs: `src/CouchDebrief.App/John/` ports the rig and clips of `docs/design-mockups/animate-john-prototype/anim/` (`john-anim.html`, `clips.json`, README there). `JohnRig` draws this document's parts every frame from numbers (lids with the lid model above, mouths from the 26 mouth numbers plus 26 teeth numbers and the dimple opacity), on the couch scene of `john-couch.svg`. Stage: viewBox `-42 40 596 447` (4:3, 168 x 126 in the header); John sits at `translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)`, so every John part below is still in the 512 frame.
+The dashboard header John is animated, not a set of SVGs: `src/CouchDebrief.App/John/` ports the rig and clips of the issue #12 prototype (`john-anim.html`, `clips.json`; prototypes are not kept in the repo, the approved GIFs the tests compare against are in `tests/CouchDebrief.Tests/Fixtures/john-gifs/`). `JohnRig` draws this document's parts every frame from numbers (lids with the lid model above, mouths from the 26 mouth numbers plus 26 teeth numbers and the dimple opacity), on the couch scene of `john-couch.svg`. Stage: viewBox `-42 40 596 447` (4:3, 168 x 126 in the header); John sits at `translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)`, so every John part below is still in the 512 frame.
 
 New parts on top of the ones above (draw order: `couch`, `cushion-pivot`, `seat-shadow`, `john` > `john-pivot` > `cable`, brows, `body`, sticks, `mouth`, `prop-notepad` > `prop-pen`, `hand-left`, `hand-right`; then `zzz`):
 

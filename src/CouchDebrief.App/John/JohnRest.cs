@@ -7,7 +7,7 @@ namespace CouchDebrief.App.John;
 /// <summary>
 /// The still the header coach holds while the window is in the background (inactive, hidden or minimised): awake, chin propped
 /// on one hand, looking at the player, with a small teal pause mark. Drawn once on focus loss: no timer, no clip, no transition
-/// (issue #61; pose and mark from docs/design-mockups/coach-resting-prototype/art/README.md, variant B).
+/// (issue #61; pose and mark from the approved art, variant B).
 /// </summary>
 public static class JohnRest
 {
