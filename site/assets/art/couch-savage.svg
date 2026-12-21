@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 108 512 384">
+  <g id="couch" transform="translate(256,478)">
+    <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+    <rect id="couch-back" x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
+    <rect id="couch-seat" x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/>
+    <rect id="couch-arm-left" x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+    <rect id="couch-arm-right" x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+  </g>
+  <rect id="cushion" x="-46" y="-46" width="92" height="92" rx="22" transform="translate(378,330) rotate(14)" fill="#FFC531"/>
+  <ellipse id="seat-shadow" cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
+  <g id="john" transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)">
+    <path id="cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path id="brow-left" transform="translate(186.3,122.9) rotate(11)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <path id="brow-right" transform="translate(326.3,101.9) rotate(-9)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
+    <g id="body">
+      <path id="shell" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+      <path id="dpad" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+      <circle id="button-a" cx="410" cy="298" r="13" fill="#FFC531"/>
+      <circle id="button-b" cx="438" cy="270" r="13" fill="#FFC531"/>
+    </g>
+    <g id="stick-left" transform="translate(186.6,205.7)">
+      <circle id="well-left" r="54" fill="#FFF9F2"/>
+      <g id="cap-left" transform="translate(13,7) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+      <path id="lid-left" d="M-60,-60 L60,-60 L60,-0.3 L54,-0.3 C21.6,-0.3 -19.3,-24.3 -48.2,-24.3 L-60,-24.3 Z" fill="#FF5B3A"/>
+      <path id="lowlid-left" d="M-60,60 L60,60 L60,46 L28.3,46 C11.3,42 -11.3,42 -28.3,46 L-60,46 Z" fill="#FF5B3A"/>
+      <path id="lidline-left" d="M54,-0.3 C21.6,-0.3 -19.3,-24.3 -48.2,-24.3" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="rim-left" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+    </g>
+    <g id="stick-right" transform="translate(326.6,205.7)">
+      <circle id="well-right" r="54" fill="#FFF9F2"/>
+      <g id="cap-right" transform="translate(13,7) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g>
+      <path id="lid-right" d="M-60,-60 L60,-60 L60,-24.3 L48.2,-24.3 C19.3,-24.3 -21.6,-0.3 -54,-0.3 L-60,-0.3 Z" fill="#FF5B3A"/>
+      <path id="lowlid-right" d="M-60,60 L60,60 L60,46 L28.3,46 C11.3,42 -11.3,42 -28.3,46 L-60,46 Z" fill="#FF5B3A"/>
+      <path id="lidline-right" d="M48.2,-24.3 C19.3,-24.3 -21.6,-0.3 -54,-0.3" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/>
+      <circle id="rim-right" r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+    </g>
+    <g id="mouth" transform="translate(256.8,299.7)">
+      <path id="mouth-shadow" transform="translate(0,9)" d="M-44,5 C-28,11 -6,13 8,10 C24,6 40,-8 51,-26 C45,0 29,20 6,22 C-14,23 -34,17 -44,5 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+      <path id="mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="1"/>
+      <path id="mouth-shape" d="M-44,5 C-28,11 -6,13 8,10 C24,6 40,-8 51,-26 C45,0 29,20 6,22 C-14,23 -34,17 -44,5 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+    </g>
+  </g>
+</svg>
