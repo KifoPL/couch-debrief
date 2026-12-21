@@ -6,14 +6,14 @@
 - Issue: #61 "Show the coach resting while the window is in the background"
 - Branch: `feature/coach-resting`
 - Base SHA: `b8f6333b213911a142629d44a15fb0559c1ca3794db105752af1058dc505bc4f` (origin/develop)
-- Chosen variant: not decided yet (A or B, see README)
+- Chosen variant: **B, "Waiting for you"** (approved 2026-12-21, see README `## Decision (2026-12-21)`). Reference screens: `screens-chosen/`. The prototype patch contains A and B; implement only B: drop `JohnRest.Variant`, the A pose and mark values, the switcher chip, `PROTO_VARIANT`, the R preview key (`JohnView.ForceRest`, `Refresh()`) and `PrototypeCoachRestingStages`.
 
 ## Affected areas and files
 
 | Area | File | Change |
 |---|---|---|
 | Header coach view | `src/CouchDebrief.App/John/JohnView.cs` | new `Resting` state: set in `Restart()` when the window exists but is not (visible, active, not minimised); builds one resting `JohnFrame` and invalidates once. `Render` draws the pause mark after the rig while resting. Motion off with the window in front keeps the held pose (`JohnDirector.Held`). |
-| Resting pose and mark | new `src/CouchDebrief.App/John/JohnRest.cs` (prototype; may fold into `JohnRig`/`JohnClips`) | variant B's pose: body.rot -2, body.y 3, body.sq -0.025, seat.dip 2, face [0,0], look [0,6], lids [-22,-22,-4,42,42,-10,-22,-22,-4,42,42,-10], brows [0,-6,3,0,-6,-3], mouth `softSmile` (dimple 0, teeth collapsed), mouth.s [1.15,1.15], cable [8,18], handL [178,350,-24,1], handR default (hidden), every other channel default, springs at rest, blink 0, not tracking; and B's pause mark at [330, 116, scale 1.4, opacity 1, 8°] and the pause mark (stage coords, teal `#2E9CA3`, `ZLine`-style pen 8, round caps, path `M-8,-12 L-8,12 M8,-12 L8,12`, z-style transform) |
+| Resting pose and mark | new `src/CouchDebrief.App/John/JohnRest.cs` (prototype; may fold into `JohnRig`/`JohnClips`) | variant B's pose: body.rot -2, body.y 3, body.sq -0.025, seat.dip 2, face [0,0], look [0,6], lids [-22,-22,-4,42,42,-10,-22,-22,-4,42,42,-10], brows [0,-6,3,0,-6,-3], mouth `softSmile` (dimple 0, teeth collapsed), mouth.s [1.15,1.15], cable [8,18], handL [178,350,-24,1], handR default (hidden), every other channel default, springs at rest, blink 0, not tracking; and B's pause mark at [330, 116, scale 1.4, opacity 1, 8°] (stage coords, teal `#2E9CA3`, `ZLine`-style pen 8, round caps, path `M-8,-12 L-8,12 M8,-12 L8,12`, z-style transform) |
 | Rig | `src/CouchDebrief.App/John/JohnRig.cs` | read only (Draw, Targets, Lashes, Freckles); optionally the pause mark moves here beside the z's |
 | Director | `src/CouchDebrief.App/John/JohnDirector.cs` | unchanged |
 | Clips | `src/CouchDebrief.App/Assets/john/anim/clips.json` | unchanged (pose is not a clip) |
