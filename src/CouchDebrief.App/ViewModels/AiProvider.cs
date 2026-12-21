@@ -24,12 +24,18 @@ public sealed record AiProvider(string Name, string BaseUrl, string Model, strin
     /// <summary>The player's GitHub Copilot plan, through the Copilot SDK: no endpoint, key or model to type. Never returned by FromUrl or FromKey.</summary>
     public static readonly AiProvider Copilot = new("GitHub Copilot", "", "auto", "", "");
 
+    /// <summary>The player's ChatGPT plan, through Sign in with ChatGPT and the Responses API: no endpoint, key or model to type. Never returned by FromUrl or FromKey.</summary>
+    public static readonly AiProvider ChatGpt = new("ChatGPT", "", "", "", "");
+
     static readonly AiProvider[] Named = [OpenAi, Anthropic, Gemini];
 
     public const string OpenRouterUrl = "https://openrouter.ai/api/v1";
 
     public bool IsCustom => this == Custom;
     public bool IsCopilot => this == Copilot;
+    public bool IsChatGpt => this == ChatGpt;
+    /// <summary>Signs in to a plan instead of taking a key: no endpoint, key or model fields.</summary>
+    public bool IsPlan => IsCopilot || IsChatGpt;
 
     /// <summary>The reasoning_effort for this model: Gemini Flash-Lite already thinks minimally, and Gemini 3.8 Flash rejects "minimal".</summary>
     public string? EffortFor(string model) =>

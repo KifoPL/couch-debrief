@@ -65,7 +65,7 @@ public class CopilotSigninTests
         Assert.False(vm.ShowKeyFields);
         Assert.Equal(CopilotState.SignedOut, vm.State);
         Assert.Equal((url, model), (vm.AiBaseUrl, vm.AiModel));
-        Assert.Equal("Uses your own Copilot plan. No key to paste.", vm.CopilotHint);
+        Assert.Equal("No key to paste.", vm.CopilotHint);
 
         var keyed = new SettingsViewModel(SavedWithKey with { UseCopilot = false });
         keyed.IsCopilotProvider = true;

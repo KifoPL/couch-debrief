@@ -38,6 +38,14 @@ public sealed record Settings
     public string? CopilotTokenProtected { get; init; }
     /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
     public string? CopilotLogin { get; init; }
+    /// <summary>The coach talks through the player's ChatGPT plan (Sign in with ChatGPT) instead of the endpoint above, which stays saved for switching back.</summary>
+    public bool UseChatGpt { get; init; }
+    /// <summary>The issued client id and the OAuth tokens (as JSON), encrypted exactly like <see cref="AiKeyProtected"/>.</summary>
+    public string? ChatGptTokenProtected { get; init; }
+    /// <summary>The signed-in ChatGPT account's email, from the ID token, so Settings can show it without a network call.</summary>
+    public string? ChatGptEmail { get; init; }
+    /// <summary>The granted scopes include chatgpt.tokens.use.direct: the plan may pay for takes.</summary>
+    public bool ChatGptPlanUsage { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
     public CoachTone CoachTone { get; set; } = CoachTone.Honest;
     /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>

@@ -113,8 +113,11 @@
                         <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
-                        <Button Classes="link" HorizontalAlignment="Left" IsVisible="{Binding HeroHasAction}"
-                                Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                        <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
+                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
+                            <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                            <Button Classes="link" Content="Use an API key" Command="{Binding UseApiKeyInsteadCommand}" IsVisible="{Binding HeroKeyAction}" />
+                        </WrapPanel>
                     </StackPanel>
                 </StackPanel>
 

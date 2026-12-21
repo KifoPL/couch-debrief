@@ -192,7 +192,7 @@ public class CoachClientTests
         var endpoint = new Endpoint(_ => throw new InvalidOperationException("no endpoint call with Copilot"));
         using var http = new HttpClient(endpoint);
         var asked = new List<(string System, string User)>();
-        CoachClient.CopilotAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back when you're behind."); };
+        CoachClient.PlanAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back when you're behind."); };
         var settings = Configured with { UseCopilot = true, CopilotTokenProtected = "t" };
 
         Assert.Equal("Sit back when you're behind.", await CoachClient.AskAsync(http, settings, null, Game, default, copilot: copilot));

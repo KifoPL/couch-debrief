@@ -86,7 +86,7 @@ public partial class SettingsViewModel
     partial void OnStateChanged(CopilotState value) => Error = null;
 
     public bool IsCopilotProvider { get => Provider is { IsCopilot: true }; set { if (value) Provider = AiProvider.Copilot; } }
-    public bool ShowKeyFields => Provider is { IsCopilot: false };
+    public bool ShowKeyFields => Provider is { IsPlan: false };
 
     public bool IsWaiting => State == CopilotState.Waiting;
     public bool IsBusy => State is CopilotState.Waiting or CopilotState.Checking;
@@ -120,8 +120,8 @@ public partial class SettingsViewModel
     };
     public bool HasCopilotError => CopilotError is not null;
 
-    /// <summary>The quiet line under the sign-in button before anything went wrong.</summary>
-    public string? CopilotHint => State == CopilotState.SignedOut && !PendingSignOut ? "Uses your own Copilot plan. No key to paste." : null;
+    /// <summary>The quiet line next to the sign-in button before anything went wrong.</summary>
+    public string? CopilotHint => State == CopilotState.SignedOut && !PendingSignOut ? "No key to paste." : null;
     public bool ShowCopilotHint => CopilotHint is not null;
 
     public string SignOutLine => $"{CopilotLogin} is signed out when you save.";
@@ -184,11 +184,13 @@ public partial class SettingsViewModel
             ? CopilotState.SignedIn : CopilotState.SignedOut;
     }
 
-    /// <summary>Drops a sign-in still running, so closing the window stops polling GitHub. Leaves the window's state alone.</summary>
+    /// <summary>Drops a sign-in still running, so closing the window stops polling GitHub and closes ChatGPT's callback listener.
+    /// Leaves the window's state alone.</summary>
     public void StopSignIn()
     {
         _signIn?.Cancel();
         _signIn = null;
+        StopGptSignIn();
     }
 
     [RelayCommand]

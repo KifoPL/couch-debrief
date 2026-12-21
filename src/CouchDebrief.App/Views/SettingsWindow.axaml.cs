@@ -19,11 +19,10 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         if (!Motion) return;
-        // "Which one is you?" and the sign-in code card fade in and rise 8 px over 200 ms when they open; closing is at once.
+        // "Which one is you?" fades in and rises 8 px over 200 ms when it opens; closing is at once.
         Styles.Add(Appear("reveal", 200, rise: 8));
-        // The signed-in row fades in over 200 ms; errors and "signed out when you save" over 240 ms. No shake.
-        Styles.Add(Appear("fade", 200));
-        Styles.Add(Appear("fade-slow", 240));
+        // A plan sign-in's states (button, waiting, signed in) swap with a 160 ms fade, no rise. No shake.
+        Styles.Add(Appear("swap", 160));
     }
 
     /// <summary>A StackPanel of class <paramref name="cls"/> animates its child StackPanel in each time the child turns visible.
