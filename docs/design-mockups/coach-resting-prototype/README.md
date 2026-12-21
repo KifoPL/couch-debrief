@@ -40,3 +40,13 @@ None, by design: the swap to the resting frame and back is an instant cut, drawn
 3. Headless windows start inactive, so the README screenshots would show the resting coach unless the screenshot tests activate the window. Assumed: README shots activate the window and keep today's look.
 4. Should the tray icon also show the pause mark? Assumed no (out of scope).
 5. The impeccable interview step could not ask the user from this subagent; decisions above were inferred from the issue and the brief.
+
+## Decision (2026-12-21)
+
+- Michał approved **variant B, "Waiting for you"** ("akceptuję B"). Variant A is dropped.
+- Pose and pause mark: exactly the artist's B values in `art/README.md` (chin on one hand, relaxed open lids, softSmile, smaller teal `#2E9CA3` pause mark at [330, 116, 1.4, 1, 8°], drawn after the rig, never tinted). Same for John, Jane (lashes) and Jules (freckles), every tone.
+- Zero cost while away: when the window is inactive, hidden or minimised, `JohnView` stops its timer and draws the resting frame once. No timer, no redraw loop, no transition. Back in front: the current state's clip plays from its start, as today. A state change while away keeps the resting frame.
+- Motion off with the window in front keeps today's held pose (not resting).
+- Open questions answered with the defaults I proposed and Michał did not object: minimised/hidden also rest; the tray icon gets no pause cue; README/screenshot tests activate the window so existing shots keep today's look.
+- Drop the prototype's A/B switcher chip, the `PROTO_VARIANT` env var and the R preview key; they are prototype-only.
+- Base re-checked: develop moved only by `156bb0a` (changelog), independent; new base SHA b8f6333b213911a142629d44a15fb0559c1ca3794db105752af1058dc505bc4f.
