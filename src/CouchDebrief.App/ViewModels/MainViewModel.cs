@@ -338,7 +338,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void NotifyHero()
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
-                     nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep)])
+                     nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
+                     nameof(HeroShare), nameof(HeroCanShare)])
             OnPropertyChanged(n);
     }
 

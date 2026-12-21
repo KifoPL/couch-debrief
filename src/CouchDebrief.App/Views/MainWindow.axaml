@@ -113,6 +113,12 @@
                         <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
+                        <!-- The coach's own line about a game or the session: copy it, or save it as a picture card. -->
+                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroCanShare}">
+                            <Button Classes="link" Content="{Binding CopyTakeLabel}" Command="{Binding CopyTakeCommand}" CommandParameter="{x:Null}"
+                                    AutomationProperties.Name="Copy the take" />
+                            <Button Classes="link" Content="Save as image" Command="{Binding SaveTakeCommand}" CommandParameter="{x:Null}" />
+                        </WrapPanel>
                         <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
                         <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
                             <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
@@ -422,8 +428,17 @@
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
                                                Text="{Binding Details}" TextWrapping="Wrap" />
                                     <!-- The take stays with its game as a quiet line; the newest one is up in John's bubble. -->
-                                    <TextBlock Grid.Column="1" Grid.Row="2" Classes="muted" Margin="0,6,0,0" TextWrapping="Wrap"
-                                               IsVisible="{Binding HasTake}" Text="{Binding Take, StringFormat='“{0}”'}" />
+                                    <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2" IsVisible="{Binding HasTake}">
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Take, StringFormat='“{0}”'}" />
+                                        <WrapPanel ItemSpacing="16">
+                                            <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                            <Button Classes="link" Content="Save as image" AutomationProperties.Name="Save this take as an image"
+                                                    Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}"
+                                                    CommandParameter="{Binding}" />
+                                        </WrapPanel>
+                                    </StackPanel>
                                     <!-- This game against your usual win or loss. -->
                                     <Grid Grid.Column="1" Grid.Row="3" Margin="0,8,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="8"
                                           IsVisible="{Binding HasVs}">
