@@ -15,6 +15,9 @@ public sealed record ChatGptAccount(string Email, ChatGptToken Token)
 {
     /// <summary>The granted scopes include chatgpt.tokens.use.direct.</summary>
     public bool PlanUsage => Token.PlanUsage;
+
+    /// <summary>Never the tokens (<see cref="ChatGptToken.ToString"/> leaves them out too).</summary>
+    public override string ToString() => $"ChatGptAccount {{ Email = {Email}, PlanUsage = {PlanUsage} }}";
 }
 
 /// <summary>A sign-in to run: the saved connection it reuses (its issued client id and account), its email as the login hint,
@@ -80,7 +83,17 @@ public partial class SettingsViewModel
     [NotifyPropertyChangedFor(nameof(GptSignOutLine), nameof(HasGptPendingSignOut), nameof(ShowGptHint))]
     public partial bool GptPendingSignOut { get; set; }
 
-    partial void OnGptStateChanged(ChatGptState value) => Error = null;
+    /// <summary>A retry that failed while the saved account stays (say "Turn on plan usage" declined on ChatGPT): the signed-in rows
+    /// keep showing, with this failure's line next to them. Any new state clears it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(GptError), nameof(HasGptError), nameof(IsGptNotEligible), nameof(ShowGptUseKey))]
+    public partial ChatGptState? GptFailure { get; set; }
+
+    partial void OnGptStateChanged(ChatGptState value)
+    {
+        Error = null;
+        GptFailure = null;
+    }
     partial void OnGptPendingSignOutChanged(bool value) => Error = null;
 
     public bool IsChatGptProvider { get => Provider is { IsChatGpt: true }; set { if (value) Provider = AiProvider.ChatGpt; } }
@@ -91,12 +104,12 @@ public partial class SettingsViewModel
     public bool IsGptPlanOn => IsGptSignedIn && GptPlanUsage && !GptLimitReached;
     public bool IsGptPlanOff => IsGptSignedIn && !GptPlanUsage;
     public bool IsGptLimited => IsGptSignedIn && GptPlanUsage && GptLimitReached;
-    public bool IsGptNotEligible => GptState == ChatGptState.NotEligible;
+    public bool IsGptNotEligible => (GptFailure ?? GptState) == ChatGptState.NotEligible;
     public bool HasGptPendingSignOut => GptPendingSignOut;
     /// <summary>"Manage usage" shows whenever the plan is in use: on, or at its limit.</summary>
     public bool ShowGptManage => IsGptSignedIn && GptPlanUsage;
     /// <summary>"Use an API key", the fallback OpenAI offers, whenever the plan can't pay right now.</summary>
-    public bool ShowGptUseKey => IsGptSignedIn && !IsGptPlanOn;
+    public bool ShowGptUseKey => IsGptSignedIn && (!IsGptPlanOn || IsGptNotEligible);
 
     public string GptSignInLabel => GptState is ChatGptState.Cancelled or ChatGptState.Failed or ChatGptState.Offline ? "Try again" : "Continue with ChatGPT";
 
@@ -107,7 +120,7 @@ public partial class SettingsViewModel
         : null;
     public bool HasGptStatusLine => GptStatusLine is not null;
 
-    public string? GptError => GptState switch
+    public string? GptError => (GptFailure ?? GptState) switch
     {
         ChatGptState.Cancelled => "Sign-in was cancelled on ChatGPT.",
         ChatGptState.Failed => "ChatGPT didn't finish the sign-in.",
@@ -157,12 +170,20 @@ public partial class SettingsViewModel
         catch (Exception e) when (_gptSignIn == cts)
         {
             _gptTurnedDown = (e as ChatGptSignInException)?.Email;
-            GptState = e switch
+            var failed = e switch
             {
                 ChatGptSignInException s => s.State,
                 HttpRequestException => ChatGptState.Offline,
                 _ => ChatGptState.Failed,
             };
+            // The saved account is still there (Save keeps it): back to its rows, the failure next to them. A pending sign out keeps its Undo.
+            GptPendingSignOut = _gptSignedOut;
+            if (HasSavedAccount)
+            {
+                GptState = ChatGptState.SignedIn;
+                GptFailure = failed;
+            }
+            else GptState = failed;
         }
         catch (Exception) { }
     }
@@ -172,9 +193,11 @@ public partial class SettingsViewModel
     {
         StopGptSignIn();
         GptPendingSignOut = _gptSignedOut;
-        GptState = (_gptToken is not null || _original.ChatGptTokenProtected is not null) && GptEmail is not null && !_gptSignedOut
-            ? ChatGptState.SignedIn : ChatGptState.SignedOut;
+        GptState = HasSavedAccount ? ChatGptState.SignedIn : ChatGptState.SignedOut;
     }
+
+    /// <summary>An account Save would keep: this window's sign-in or the saved one, not signed out.</summary>
+    bool HasSavedAccount => (_gptToken is not null || _original.ChatGptTokenProtected is not null) && GptEmail is not null && !_gptSignedOut;
 
     void StopGptSignIn()
     {

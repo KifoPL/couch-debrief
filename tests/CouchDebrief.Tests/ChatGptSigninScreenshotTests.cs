@@ -46,6 +46,11 @@ public class ChatGptSigninScreenshotTests
         ("13-saved-signed-in", Saved, (_, _) => { }),
         ("14-sign-out-pending", Saved, (vm, _) => vm.GptSignOutCommand.Execute(null)),
         ("15-use-api-key", SavedPlanOff, (vm, _) => vm.GptUseKeyCommand.Execute(null)),
+        ("16-turning-plan-on-declined", SavedPlanOff, (vm, ai) =>
+        {
+            vm.GptEnablePlanCommand.Execute(null); Pump();
+            Fail(ai, new ChatGptSignInException(ChatGptState.Cancelled));
+        }),
     ];
 
     [Fact]

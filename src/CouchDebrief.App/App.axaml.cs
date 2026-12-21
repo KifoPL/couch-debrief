@@ -145,18 +145,12 @@ public partial class App : Application
         await _refreshing.WaitAsync(ct);
         try
         {
-            token = ChatGptToken.FromJson(ApiKeyProtector.Unprotect(_vm!.Settings.ChatGptTokenProtected)) ?? throw new CoachTakeException(TakeState.BadKey);
-            if (token.NeedsRefresh(DateTimeOffset.UtcNow))
-            {
-                try { token = await _chatGpt.RefreshAsync(token, ct); }
-                catch (ChatGptSignInException) { throw new CoachTakeException(TakeState.BadKey); }
-                var saved = ApiKeyProtector.Protect(token.ToJson());
-                await Dispatcher.UIThread.InvokeAsync(() =>
+            token = await ChatGptCoach.FreshTokenAsync(_vm!.Settings, _chatGpt.RefreshAsync, DateTimeOffset.UtcNow,
+                saved => Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    _vm.Settings = _vm.Settings with { ChatGptTokenProtected = saved };
+                    _vm.Settings = saved(_vm.Settings);
                     _vm.Settings.Save();
-                });
-            }
+                }).GetTask(), ct);
         }
         finally { _refreshing.Release(); }
         try

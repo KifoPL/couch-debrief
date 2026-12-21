@@ -375,6 +375,8 @@
                                 </TextBlock>
                                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="Takes count against your ChatGPT plan." IsVisible="{Binding IsGptPlanOn}" />
                                 <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptStatusLine}" IsVisible="{Binding HasGptStatusLine}" />
+                                <!-- A retry that failed while the account stays: its line next to the account's rows. -->
+                                <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptError}" IsVisible="{Binding HasGptError}" />
                                 <WrapPanel ItemSpacing="16" Margin="0,4,0,0">
                                     <Button Classes="link" Content="Manage usage" Command="{Binding GptManageUsageCommand}" IsVisible="{Binding ShowGptManage}"
                                             ToolTip.Tip="chatgpt.com/settings/usage" />

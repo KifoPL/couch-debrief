@@ -35,6 +35,9 @@ public sealed record ChatGptToken(string ClientId, string Subject, string Access
         try { return JsonSerializer.Deserialize(json, ChatGptJson.Default.ChatGptToken) is { Access.Length: > 0, ClientId.Length: > 0 } t ? t : null; }
         catch (JsonException) { return null; }
     }
+
+    /// <summary>Never the tokens: a record would print them in any log or exception message.</summary>
+    public override string ToString() => $"ChatGptToken {{ ClientId = {ClientId}, Expires = {Expires:O}, Scope = {Scope} }}";
 }
 
 /// <summary>
@@ -301,7 +304,8 @@ public sealed class ChatGptAuth(HttpClient http, int port = 1455, Func<DateTimeO
             var key = jwks.RootElement.GetProperty("keys").EnumerateArray()
                 .FirstOrDefault(k => Text(k, "kty") == "RSA" && (kid is null || Text(k, "kid") == kid));
             if (key.ValueKind != JsonValueKind.Object) throw Failed();
-            using var rsa = RSA.Create(new RSAParameters { Modulus = FromBase64Url(Text(key, "n")!), Exponent = FromBase64Url(Text(key, "e")!) });
+            if (Text(key, "n") is not { } n || Text(key, "e") is not { } exponent) throw Failed();
+            using var rsa = RSA.Create(new RSAParameters { Modulus = FromBase64Url(n), Exponent = FromBase64Url(exponent) });
             if (!rsa.VerifyData(Encoding.ASCII.GetBytes($"{parts[0]}.{parts[1]}"), FromBase64Url(parts[2]), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1))
                 throw Failed();
 
