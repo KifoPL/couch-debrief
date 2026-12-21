@@ -1,4 +1,4 @@
-/* John on the couch, alive: the idle-sit clip of the animation rig (issue #12, docs/design-mockups/animate-john-prototype/anim),
+/* John on the couch, alive: the idle-sit clip of the animation rig (issue #12),
    with eyes that follow the visitor's mouse. Swaps itself over the static couch-smug.svg, which stays as the no-JS and
    reduced-motion picture. Keys are [timeMs, value, ease]; the ease shapes the segment ending at that key. */
 (() => {
@@ -25,7 +25,7 @@
   };
   // Tone moods held over the idle clip (the landing page's Gentle / Honest / Savage switch). Honest is the idle clip itself.
   const MOODS = {
-    // number sets from docs/design-mockups/site-redesign-prototype/art/README.md (match couch-gentle.svg / couch-savage.svg)
+    // number sets matching couch-gentle.svg / couch-savage.svg
     gentle: { lids: [-38, -38, -5, 40, 40, -12, -38, -38, -5, 40, 40, -12], brows: [0, -5, 4, 0, -5, -4],
       mouth: nums('M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z').concat(0) },
     savage: { lids: [-24, 0, 0, 46, 46, -4, 0, -24, 0, 46, 46, -4], brows: [0, 6, 11, 0, -15, -9],

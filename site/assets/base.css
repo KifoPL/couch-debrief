@@ -122,21 +122,14 @@ a:hover { color: #ff7a5e; }
 }
 .shot img { width: 100%; }
 
-/* John on the couch. john.js adds .live and an animated rig over the static picture; the picture stays for no JS and reduced motion.
-   .blink is the old CSS blink, still used by docs/design-mockups/landing-page-prototype. */
+/* John on the couch. john.js adds .live and an animated rig over the static picture; the picture stays for no JS and reduced motion. */
 .john { position: relative; display: block; aspect-ratio: 4 / 3; }
 .john img, .john svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (prefers-reduced-motion: no-preference) { .john.live img { visibility: hidden; } }
-.john .blink { opacity: 0; animation: blink 5.6s steps(1, end) infinite 1.8s; }
-@keyframes blink {
-  0% { opacity: 0; }
-  97.5%, 100% { opacity: 1; }
-}
 
 .fine { font-size: 0.875rem; line-height: 1.5; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
-  .john .blink { animation: none; }
   .john svg { display: none; }
   .download, .quiet { transition: none; }
 }
