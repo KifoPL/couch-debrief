@@ -20,6 +20,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write # only to sign in to Azure for code signing (OIDC, no stored secret); unused while signing is off
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     outputs:
@@ -48,6 +51,15 @@ jobs:
         if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
         run: dotnet cake --target=Test --commit=${{ github.sha }}
 
+      # Signing: an Azure sign-in through OIDC, for vpk's Trusted Signing step. Skipped until the variables exist.
+      - name: Sign in to Azure for code signing
+        if: github.event_name != 'pull_request' && github.ref != 'refs/heads/main' && vars.TRUSTED_SIGNING_ACCOUNT != ''
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
       # The version comes from the release tags. A tag vX.Y.Z, or vX.Y.Z-alpha.N (or beta, rc), builds that version on
       # the "win" channel. develop builds the next minor after the highest plain tag (0.1.0 before the first) as
       # X.Y.0-dev.<date>.<run> on the "dev" channel, so dev builds always increase, also across releases and hotfixes,
@@ -75,7 +87,18 @@ jobs:
             echo "::error::Packages are built only for develop and release tags"; exit 1
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          dotnet cake --target=Package --app-version="$version" --channel="$channel" --commit=${{ github.sha }}
+          sign=()
+          if [[ -n "$SIGN_ACCOUNT" ]]; then
+            printf '{"Endpoint":"%s","CodeSigningAccountName":"%s","CertificateProfileName":"%s"}' \
+              "$SIGN_ENDPOINT" "$SIGN_ACCOUNT" "$SIGN_PROFILE" > "$RUNNER_TEMP/signing.json"
+            sign=(--sign-metadata="$RUNNER_TEMP/signing.json")
+          fi
+          dotnet cake --target=Package --app-version="$version" --channel="$channel" --commit=${{ github.sha }} "${sign[@]}"
+        env:
+          # Code signing turns on once these repository variables are set (Azure Trusted Signing; see docs/signing.md).
+          SIGN_ENDPOINT: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
+          SIGN_ACCOUNT: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
+          SIGN_PROFILE: ${{ vars.TRUSTED_SIGNING_PROFILE }}
 
       - name: Hand the package to the publish job
         if: steps.package.outcome == 'success'
