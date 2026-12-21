@@ -57,6 +57,8 @@ public sealed partial class GameHistory
             }
         }
         catch (JsonException) { }
+        // Held by an antivirus or a sync tool: start fresh and never save this run, so its games are not overwritten.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(null, new Store { PlayerId = playerId }); }
         return new(path, new Store { PlayerId = playerId });
     }
 
@@ -126,13 +128,7 @@ public sealed partial class GameHistory
         if (_path is null) return;
         string text;
         lock (_lock) text = JsonSerializer.Serialize(_store, HistoryJson.Default.Store);
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            var tmp = _path + ".tmp";
-            File.WriteAllText(tmp, text);
-            File.Move(tmp, _path, overwrite: true);
-        }
+        try { AtomicFile.Write(_path, text); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 }
