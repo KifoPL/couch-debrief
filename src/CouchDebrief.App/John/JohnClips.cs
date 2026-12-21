@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace CouchDebrief.App.John;
 
-/// <summary>The easings of the rig (docs/design-mockups/animate-john-prototype/anim/john-anim.html, top of the script).</summary>
+/// <summary>The easings of the rig (the issue #12 prototype's john-anim.html, top of the script).</summary>
 public static class Ease
 {
     static Func<double, double> Back(double s) => t => 1 + (s + 1) * Math.Pow(t - 1, 3) + s * Math.Pow(t - 1, 2);

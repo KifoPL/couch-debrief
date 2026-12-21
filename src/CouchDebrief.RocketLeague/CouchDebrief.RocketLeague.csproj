@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <RrrocketVersion>0.11.9</RrrocketVersion>
     <RrrocketName>rrrocket-$(RrrocketVersion)-x86_64-pc-windows-msvc</RrrocketName>
+    <!-- SHA-256 of the release zip above; a new RrrocketVersion needs its new hash. -->
+    <RrrocketSha256>17fa744116fe1ed9ec02ee5647f75283f32324f8cd5b8681bd506e6fe24f000e</RrrocketSha256>
     <RrrocketCache>$(BaseIntermediateOutputPath)rrrocket\</RrrocketCache>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
@@ -32,6 +34,8 @@
   <Target Name="FetchRrrocket" BeforeTargets="BeforeBuild;AssignTargetPaths;GetCopyToPublishDirectoryItems"
           Condition="!Exists('$(RrrocketCache)$(RrrocketName)\rrrocket.exe')">
     <DownloadFile SourceUrl="https://github.com/nickbabcock/rrrocket/releases/download/v$(RrrocketVersion)/$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
+    <!-- The exe ships inside the installer: a swapped download fails the build instead. -->
+    <VerifyFileHash File="$(RrrocketCache)$(RrrocketName).zip" Hash="$(RrrocketSha256)" Algorithm="SHA256" />
     <Unzip SourceFiles="$(RrrocketCache)$(RrrocketName).zip" DestinationFolder="$(RrrocketCache)" />
   </Target>
 

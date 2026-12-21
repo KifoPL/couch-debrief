@@ -237,16 +237,22 @@ public partial class ScreenshotTests
     {
         // The README shot: a player found, as most people will see it.
         var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" });
-        vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198041325977", "nightowl_rl", "Steam", 11, 15)], "epic:k");
+        vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198000000002", "nightowl_rl", "Steam", 11, 15)], "epic:k");
         Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
     }, CancellationToken.None);
 
     /// <summary>
-    /// Saves the frame when SCREENSHOT_DIR is set. SCREENSHOT_SCALE (say 2) renders it at that many pixels per point instead,
+    /// Saves the frame when SCREENSHOT_DIR is set, with a main window in front. SCREENSHOT_SCALE (say 2) renders it at that many pixels per point instead,
     /// for the website's high-DPI screenshots.
     /// </summary>
     internal static void Keep(Avalonia.Controls.Window w, string name)
     {
+        // Headless windows start inactive, where the header coach holds his resting still (#61): shots show him in front.
+        if (w is MainWindow { IsActive: false })
+        {
+            w.Activate();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        }
         var frame = w.CaptureRenderedFrame();
         Assert.NotNull(frame);
         if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { } dir) return;
@@ -330,14 +336,12 @@ public partial class ScreenshotTests
             switch (stage)
             {
                 case "gemini": vm.IsGemini = true; break;
-                case "anthropic-wrong-key": vm.IsAnthropic = true; vm.NewApiKey = "AIzaSyB3x-7qLmZf0pTcWv2KdR9nHsYgEoU41aQ"; break;
+                case "anthropic-wrong-key": vm.IsAnthropic = true; vm.NewApiKey = "AIzaSyFAKE7qLmZf0pTcWv2KdR9nHsYgEoU41aQ"; break;
                 case "custom": vm.IsCustom = true; break;
                 case "saved-openai-switched": vm.IsGemini = true; vm.SaveCommand.Execute(null); break;
             }
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, true, $"provider {stage} {size}");
-            var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
-            Assert.Equal(["GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
-            Assert.Equal("How the coach reaches an AI", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)pills[0].GetVisualParent()!));
+            CheckProviderPills(w);
             var endpointShown = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>()
                 .Any(t => Avalonia.Automation.AutomationProperties.GetName(t) == "Endpoint" && t.IsEffectivelyVisible);
             Assert.Equal(stage == "custom", endpointShown);
@@ -345,6 +349,18 @@ public partial class ScreenshotTests
             w.Close();
         }
     }, CancellationToken.None);
+
+    /// <summary>The pills in two labelled rows, "Your plan" then "API key", as one radio group named for screen readers.</summary>
+    internal static void CheckProviderPills(Avalonia.Controls.Window w)
+    {
+        var pills = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.GroupName == "provider").ToList();
+        Assert.Equal(["ChatGPT", "GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom"], pills.Select(p => p.Content as string));
+        Assert.Equal(["Your plan", "Your plan", "API key", "API key", "API key", "API key"],
+            pills.Select(p => Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)p.GetVisualParent()!)));
+        var group = pills.Select(p => p.GetVisualParent()!.GetVisualParent()).Distinct().Single();
+        Assert.Equal("How the coach reaches an AI", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)group!));
+        Assert.True(pills.Count(p => p.IsChecked == true) <= 1);
+    }
 
     [Fact]
     public Task Settings_header_previews_the_picked_tone_before_save() => Session.Dispatch(() =>

@@ -16,6 +16,11 @@ public sealed record Settings
     public string CoachFirstName { get; set; } = "";
     public string? ReplayFolderOverride { get; init; }
     public bool StartWithWindows { get; set; } = true;
+    /// <summary>The player answered "Start with Windows?" (or the file predates the question: those already had it on). A first run
+    /// starts with it off and asks once on the dashboard.</summary>
+    public bool StartupAsked { get; set; } = true;
+    /// <summary>The one-time "still here, in the tray" note was shown after the first close.</summary>
+    public bool TrayHintShown { get; set; }
     /// <summary>The coached player's key (<c>PlayerIdentity.Key</c>: an online id such as a SteamID64, or "epic:…" for OnlineID-0 players), found from the replays on first use.</summary>
     public string? PlayerId { get; init; }
     /// <summary>The coached player's in-game name, so Settings can show it before any replay is read.</summary>
@@ -38,6 +43,14 @@ public sealed record Settings
     public string? CopilotTokenProtected { get; init; }
     /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
     public string? CopilotLogin { get; init; }
+    /// <summary>The coach talks through the player's ChatGPT plan (Sign in with ChatGPT) instead of the endpoint above, which stays saved for switching back.</summary>
+    public bool UseChatGpt { get; init; }
+    /// <summary>The issued client id and the OAuth tokens (as JSON), encrypted exactly like <see cref="AiKeyProtected"/>.</summary>
+    public string? ChatGptTokenProtected { get; init; }
+    /// <summary>The signed-in ChatGPT account's email, from the ID token, so Settings can show it without a network call.</summary>
+    public string? ChatGptEmail { get; init; }
+    /// <summary>The granted scopes include chatgpt.tokens.use.direct: the plan may pay for takes.</summary>
+    public bool ChatGptPlanUsage { get; init; }
     /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
     public CoachTone CoachTone { get; set; } = CoachTone.Honest;
     /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
@@ -53,15 +66,27 @@ public sealed record Settings
     public static Settings Load(string? path = null)
     {
         path ??= DefaultPath;
-        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : new(); }
+        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : FirstRun; }
         catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
+        // Held by an antivirus or a sync tool: defaults for this run, the file itself is left as it is.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new() { Unread = true }; }
     }
 
-    public void Save(string? path = null)
+    /// <summary>No settings file yet: nothing is written to the Run key until the player says yes to starting with Windows.</summary>
+    public static Settings FirstRun => new() { StartWithWindows = false, StartupAsked = false };
+
+    /// <summary>The file was there but could not be read (held, no access): this run never saves over it, so a key and sign-ins
+    /// it holds survive. Carried along by <c>with</c>.</summary>
+    [JsonIgnore] public bool Unread { get; init; }
+
+    /// <summary>Writes the settings whole or not at all. False when the file can't be written (held, read-only, or it
+    /// could not be read at start): the
+    /// settings still apply for this run.</summary>
+    public bool Save(string? path = null)
     {
-        path ??= DefaultPath;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(this, CoreJson.Default.Settings));
+        if (Unread) return false;
+        try { AtomicFile.Write(path ?? DefaultPath, JsonSerializer.Serialize(this, CoreJson.Default.Settings)); return true; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 }
 

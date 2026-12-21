@@ -9,14 +9,14 @@ using Xunit.Abstractions;
 namespace CouchDebrief.Tests;
 
 /// <summary>
-/// The ported rig against the approved GIFs (docs/design-mockups/animate-john-prototype/anim/gifs, 336 x 252, 30 fps on
+/// The ported rig against the approved GIFs (Fixtures/john-gifs, 336 x 252, 30 fps on
 /// #FFF9F2): frame i of a GIF is <c>JOHN.frame(clip, i * 1000 / 30)</c>, so the port renders the same times and compares.
 /// Set SCREENSHOT_DIR to keep side-by-side PNGs.
 /// </summary>
 [Collection(HeadlessUi.Name)]
 public class JohnGifTests(ITestOutputHelper output)
 {
-    internal static readonly string Gifs = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/design-mockups/animate-john-prototype/anim/gifs"));
+    internal static readonly string Gifs = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../Fixtures/john-gifs"));
 
     /// <summary>The GIF's frames, composited (later frames only store what changed).</summary>
     internal static List<SKBitmap> GifFrames(string clip)

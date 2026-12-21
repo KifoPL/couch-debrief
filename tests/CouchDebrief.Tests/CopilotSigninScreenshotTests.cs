@@ -20,7 +20,7 @@ namespace CouchDebrief.Tests;
 public class CopilotSigninScreenshotTests
 {
     static readonly Settings Fresh = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder };
-    static readonly Settings Saved = Fresh with { UseCopilot = true, CopilotLogin = "mika-flips", CopilotTokenProtected = "x" };
+    static readonly Settings Saved = Fresh with { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "x" };
     static readonly Settings SavedWithKey = Saved with { AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" };
 
     static void Pump() => Dispatcher.UIThread.RunJobs();
@@ -42,7 +42,7 @@ public class CopilotSigninScreenshotTests
         ("09-no-plan", Fresh, (vm, gh) =>
         {
             Start(vm); Code(gh); Approve(gh);
-            gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "mika-flips")); Pump();
+            gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "example-player")); Pump();
         }),
         ("10-code-expired", Fresh, (vm, gh) => { Start(vm); Code(gh); gh.Approval.SetException(new CopilotSignInException(CopilotState.Expired)); Pump(); }),
         ("11-denied", Fresh, (vm, gh) => { Start(vm); Code(gh); gh.Approval.SetException(new CopilotSignInException(CopilotState.Denied)); Pump(); }),
@@ -98,10 +98,9 @@ public class CopilotSigninScreenshotTests
 
     static void Check(Window w, SettingsViewModel vm, string stage)
     {
-        var pills = w.GetVisualDescendants().OfType<RadioButton>().Where(r => r.GroupName == "provider").ToList();
-        Assert.Equal("GitHub Copilot", pills[0].Content);
-        Assert.Equal("How the coach reaches an AI", AutomationProperties.GetName((Control)pills[0].GetVisualParent()!));
-        Assert.Equal(vm.IsCopilotProvider, pills[0].IsChecked);
+        ScreenshotTests.CheckProviderPills(w);
+        var copilot = w.GetVisualDescendants().OfType<RadioButton>().Single(r => r.GroupName == "provider" && (string?)r.Content == "GitHub Copilot");
+        Assert.Equal(vm.IsCopilotProvider, copilot.IsChecked);
 
         var visible = w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
         var code = visible.OfType<SelectableTextBlock>().SingleOrDefault(t => t.Classes.Contains("code"));
@@ -113,7 +112,7 @@ public class CopilotSigninScreenshotTests
         }
         Assert.All(visible.OfType<Button>().Where(b => b is not RepeatButton), b => Assert.True(b.IsTabStop && b.Focusable, $"{stage}: {b.Content} not keyboard-reachable"));
         var keyBox = visible.OfType<TextBox>().Any(t => AutomationProperties.GetName(t) == "API key");
-        Assert.Equal(!vm.IsCopilotProvider && vm.HasProvider, keyBox);
+        Assert.Equal(vm.ShowKeyFields, keyBox);
         string[] labels = [.. visible.OfType<Button>().Where(b => b is not RepeatButton).Select(b => b.Content as string ?? "")];
         if (vm.IsSignedIn && vm.IsCopilotProvider) Assert.Contains("Sign out", labels);
         if (vm.IsBusy) Assert.Contains("Cancel", labels);

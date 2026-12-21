@@ -485,6 +485,9 @@ $RECYCLE.BIN/
 # graphify
 graphify-out/
 
+# ship-feature prototypes stay local (issue #69)
+docs/design-mockups/
+
 # impeccable local consent
 .impeccable/config.local.json
 artifacts/

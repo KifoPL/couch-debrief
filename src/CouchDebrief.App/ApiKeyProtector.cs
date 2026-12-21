@@ -19,5 +19,6 @@ static class ApiKeyProtector
         if (string.IsNullOrEmpty(protectedKey) || !OperatingSystem.IsWindows()) return null;
         try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(protectedKey), null, DataProtectionScope.CurrentUser)); }
         catch (CryptographicException) { return null; } // key was saved by another Windows user or machine: ask again
+        catch (FormatException) { return null; } // not base64: a hand-edited or damaged settings file reads as no key, not a crash
     }
 }

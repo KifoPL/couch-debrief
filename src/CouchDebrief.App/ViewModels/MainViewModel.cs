@@ -56,7 +56,7 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 /// <summary>What John is doing: picks his clip in the header and his tray icon.</summary>
 public enum JohnState { Idle, Watching, Notes, Roasting }
 
-/// <summary>UsedUp: the Copilot plan's monthly allowance is spent; it comes back on the 1st, so nothing retries.</summary>
+/// <summary>UsedUp: the plan's allowance is spent (Copilot's comes back on the 1st; ChatGPT names no reset time), so nothing retries.</summary>
 public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, UsedUp, Failed }
 
 /// <summary>Why the coach could not answer: a bad key, rate limited (with the server's wait, if it gave one), or failed.</summary>
@@ -109,7 +109,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachName), nameof(Status), nameof(NeedsKey), nameof(EmptyHint), nameof(KeyHint))]
-    [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine))]
+    [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine), nameof(AskStartup))]
     public partial Settings Settings { get; set; } = settings;
 
     partial void OnSettingsChanged(Settings value)
@@ -130,7 +130,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public bool HasReplays => Replays.Count > 0;
     /// <summary>The session list shows once there is anything to show; before the first game the onboarding card covers it.</summary>
     public bool ShowSession => HasReplays || HasGames;
-    public bool NeedsKey => Settings.UseCopilot ? string.IsNullOrEmpty(Settings.CopilotTokenProtected)
+    public bool NeedsKey => Settings.UseChatGpt ? string.IsNullOrEmpty(Settings.ChatGptTokenProtected) || !Settings.ChatGptPlanUsage
+        : Settings.UseCopilot ? string.IsNullOrEmpty(Settings.CopilotTokenProtected)
         : string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
 
     public string Status => (GameRunning, Replays.Count(r => !r.Duplicate)) switch
@@ -311,8 +312,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     public string NoKeyLine =>
-        $"Stats work without one. Use your GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get {Settings.CoachPronouns.Possessive} take on each game.";
-    public string KeyHint => $"Add an AI key and {Settings.CoachFirst} talks about each game, not just the numbers.";
+        $"Stats work without one. Use your ChatGPT or GitHub Copilot plan, or pick OpenAI, Anthropic or Gemini (free tier), in Settings to get {Settings.CoachPronouns.Possessive} take on each game.";
+    public string KeyHint => $"Set up the coach and {Settings.CoachFirst} talks about each game, not just the numbers. Sign in with ChatGPT or Copilot, or add a key.";
 
     public string EmptyHint => GameRunning
         ? "Save a replay in-game with your replay keybind. It shows up here a few seconds later."
@@ -337,7 +338,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void NotifyHero()
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
-                     nameof(HeroAction), nameof(HeroHasAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep)])
+                     nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
+                     nameof(HeroShare), nameof(HeroCanShare)])
             OnPropertyChanged(n);
     }
 
@@ -393,17 +395,37 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     string Action(TakeState? state) => state switch
     {
-        TakeState.NoKey => "Add an AI key",
-        TakeState.BadKey => Settings.UseCopilot ? "Sign in again" : "Check it in Settings",
+        TakeState.NoKey when PlanUsageOff => "Turn on plan usage",
+        TakeState.NoKey => "Set up the coach",
+        TakeState.BadKey => Settings.UseCopilot || Settings.UseChatGpt ? "Sign in again" : "Check it in Settings",
         TakeState.Timeout or TakeState.Failed => "Try again",
         TakeState.RateLimited => "Try now",
+        TakeState.UsedUp when Settings.UseChatGpt => "Manage usage",
         _ => "",
     };
+
+    /// <summary>Signed in with ChatGPT, but the plan isn't allowed to pay (chatgpt.tokens.use.direct not granted).</summary>
+    bool PlanUsageOff => Settings.UseChatGpt && !string.IsNullOrEmpty(Settings.ChatGptTokenProtected) && !Settings.ChatGptPlanUsage;
+
+    bool ChatGptUsedUp => Settings.UseChatGpt && (HeroSession ? SummaryState : Latest?.TakeState) == TakeState.UsedUp && !JohnUpdates;
+
+    /// <summary>The ChatGPT plan's limit is reached: "Use an API key" shows next to "Manage usage". The app never switches by itself.</summary>
+    public bool HeroKeyAction => ChatGptUsedUp;
+
+    /// <summary>Opens Settings on the API key row (OpenAI picked). The app wires it; without it plain Settings opens.</summary>
+    public Action? OpenSettingsOnKey { get; init; }
+
+    /// <summary>Opens a page in the browser. Tests replace it.</summary>
+    public Action<string> OpenUrl { get; set; } = url => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+
+    [RelayCommand]
+    void UseApiKeyInstead() => (OpenSettingsOnKey ?? ShowSettings)();
 
     [RelayCommand]
     void RunHeroAction()
     {
         if (JohnUpdates) { _ = RunUpdate(); return; }
+        if (ChatGptUsedUp) { OpenUrl(SettingsViewModel.GptUsageUrl); return; }
         if (HeroSession)
         {
             if (SummaryState is TakeState.NoKey or TakeState.BadKey) ShowSettings();
@@ -455,8 +477,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         catch (Exception e) when (e is not OperationCanceledException && ask == entry.Asks) { SetTake(entry, TakeState.Failed); }
     }
 
-    string BadKeyNote => Settings.UseCopilot ? "GitHub signed you out. Sign in again in Settings." : "The AI endpoint turned your key down.";
-    const string UsedUpNote = "Your Copilot allowance is used up until the 1st.";
+    string BadKeyNote => Settings.UseChatGpt ? "ChatGPT signed you out. Sign in again in Settings."
+        : Settings.UseCopilot ? "GitHub signed you out. Sign in again in Settings." : "The AI endpoint turned your key down.";
+    // OpenAI gives no reset time for a plan's limit, so the line names none.
+    string UsedUpNote => Settings.UseChatGpt ? "Your ChatGPT plan's limit is reached." : "Your Copilot allowance is used up until the 1st.";
 
     /// <summary>Sets a take state with its line, in the coach's name. <paramref name="retryIn"/> is the rate-limit countdown.</summary>
     public void SetTake(ReplayEntry e, TakeState state, int? retryIn = null)
@@ -464,7 +488,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         var john = Settings.CoachFirst;
         e.TakeNote = state switch
         {
-            TakeState.NoKey => $"Add an AI key and {john} has a take on every game.",
+            TakeState.NoKey when PlanUsageOff => $"Turn on plan usage in Settings and {john} has a take on every game.",
+            TakeState.NoKey => $"Set up the coach in Settings and {john} has a take on every game.",
             TakeState.Pending => $"{john} is watching the replay…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,
@@ -811,7 +836,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         var john = Settings.CoachFirst;
         SummaryNote = state switch
         {
-            TakeState.NoKey => $"Add an AI key and {john} sums up every session.",
+            TakeState.NoKey when PlanUsageOff => $"Turn on plan usage in Settings and {john} sums up every session.",
+            TakeState.NoKey => $"Set up the coach in Settings and {john} sums up every session.",
             TakeState.Pending => $"{john} is going over tonight…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,

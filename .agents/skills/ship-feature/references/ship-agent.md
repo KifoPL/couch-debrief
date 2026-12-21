@@ -15,9 +15,9 @@ Invoke the `done` skill with no arguments and do not pause for its confirmations
 
 - Ponytail review round on the diff, fix, re-run the focused tests and `dotnet cake --target=Test`.
 - Commit on `feature/<slug>`, matching the `git log` style: a short imperative sentence, capitalised, no
-  prefix (for example "Show the next-game fix above the session line"). Commit the code, tests,
-  `docs/screenshots/` updates and `docs/design-mockups/<slug>-prototype/` (brief, README, patch,
-  `screens-chosen/`; not the other variants' screens).
+  prefix (for example "Show the next-game fix above the session line"). Commit the code, tests (with any
+  `Fixtures/`) and `docs/screenshots/` updates. Never commit `docs/design-mockups/`: it is gitignored and
+  stays local; do not force-add it.
 - **No attribution:** no `Co-Authored-By`, `Claude-Session`, "Requested by", attribution comments or
   "Generated with Claude Code" footers in commits, the PR body, PR comments or issues.
 - Push, open a PR to `develop` (`gh pr create --base develop`). The body describes the change in text, lists the
@@ -56,7 +56,8 @@ pre-release.
    `gh api repos/KifoPL/couch-debrief/git/ref/tags/dev`), and the assets include
    `CouchDebrief-dev-Setup.exe`, `CouchDebrief-dev-Portable.zip` and `releases.dev.json`.
 3. Then the `done` skill's clean-up: fast-forward local `develop`, remove the worktree, delete the merged
-   branch with `git branch -d`, `git pull --ff-only` in the main checkout.
+   branch locally with `git branch -d` **and on origin** with `git push origin --delete <branch>` (always,
+   right at merge; Michał's standing rule, no need to ask), `git pull --ff-only` in the main checkout.
 
 ## Report (your final message)
 

@@ -15,8 +15,11 @@ public partial class App : Application
     readonly CancellationTokenSource _cts = new();
     readonly System.Net.Http.HttpClient _http = new();
     readonly GitHubDeviceFlow _github;
+    readonly ChatGptAuth _chatGpt;
+    volatile bool _gptLimit; // the last ChatGPT take hit the plan's limit; Settings says so until a take goes through
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
     MainViewModel? _vm;
+    double _textScale = 1; // Windows' text size, applied to every window
     bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
@@ -28,7 +31,11 @@ public partial class App : Application
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
-    public App() => _github = new GitHubDeviceFlow(_http);
+    public App()
+    {
+        _github = new GitHubDeviceFlow(_http);
+        _chatGpt = new ChatGptAuth(_http);
+    }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
 
@@ -37,6 +44,8 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
+            Accessibility.ApplyContrast(this);
+            _textScale = Accessibility.TextScale();
             var settings = Settings.Load();
             var updater = new Updater();
             _installed = updater.IsInstalled;
@@ -51,11 +60,14 @@ public partial class App : Application
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
                 ApplyUpdate = updater.ApplyAndRestart,
                 AppVersion = updater.Version,
-                OpenSettings = ShowSettings, Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
+                OpenSettings = () => ShowSettings(coach: _vm!.NeedsKey),
+                OpenSettingsOnKey = () => { ShowSettings(coach: true); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                ApplyStartup = on => { _vm!.Settings.Save(); StartupRegistration.Apply(on, _installed); },
+                Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), game, ct,
-                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus),
+                    RocketLeague.Baseline.Compare(game, _vm.History.AllGames()), AskCopilot, _vm.Focus, AskChatGpt),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
-                    AskCopilot),
+                    AskCopilot, AskChatGpt),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
                 GameStartedAt = RocketLeagueStartedAt,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
@@ -126,6 +138,42 @@ public partial class App : Application
         return await CopilotCoach.AskAsync(token, system, user, ct);
     }
 
+    /// <summary>
+    /// Asks the player's ChatGPT plan with the saved connection. A token about to run out is refreshed first and the new pair saved
+    /// (encrypted, like the key); a connection OpenAI won't refresh reads as signed out. A take at the plan's limit is remembered for
+    /// Settings; the next one that goes through clears it.
+    /// </summary>
+    async Task<string> AskChatGpt(string system, string user, CancellationToken ct)
+    {
+        ChatGptToken token;
+        await _refreshing.WaitAsync(ct);
+        try
+        {
+            token = await ChatGptCoach.FreshTokenAsync(_vm!.Settings, _chatGpt.RefreshAsync, DateTimeOffset.UtcNow,
+                saved => Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    _vm.Settings = saved(_vm.Settings);
+                    _vm.Settings.Save();
+                }).GetTask(), ct);
+        }
+        finally { _refreshing.Release(); }
+        try
+        {
+            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct);
+            _gptLimit = false;
+            return take;
+        }
+        catch (CoachTakeException e) when (e.Kind == TakeState.UsedUp) { _gptLimit = true; throw; }
+    }
+
+    /// <summary>Settings' "Continue with ChatGPT": the browser sign-in, then one tiny call so a plan that can't be used in apps shows at once.</summary>
+    async Task<ChatGptAccount> SignInWithChatGpt(ChatGptSignIn request, CancellationToken ct)
+    {
+        var (token, email) = await _chatGpt.SignInAsync(request.Previous, request.Email, request.Consent, request.OpenBrowser, ct);
+        if (token.PlanUsage) await ChatGptCoach.CheckPlanAsync(_http, token.Access, email, ct);
+        return new ChatGptAccount(email, token);
+    }
+
     async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
     {
         var id = _vm!.Settings.PlayerId;
@@ -183,6 +231,7 @@ public partial class App : Application
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
             if (files.Count == 0) return;
+            var unread = files.Count(f => !history.Knows(f.Name));
 
             var id = _vm!.Settings.PlayerId;
             if (id is null)
@@ -211,6 +260,7 @@ public partial class App : Application
             _vm.Debriefs.SetPlayer(id);
 
             var added = 0;
+            if (unread > 0) Dispatcher.UIThread.Post(() => _vm.Scan = (0, unread));
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
             {
                 ct.ThrowIfCancellationRequested();
@@ -223,12 +273,15 @@ public partial class App : Application
                     else history.Skip(f.Name, id);
                 }
                 catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
-                if (++added % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
+                var done = ++added;
+                Dispatcher.UIThread.Post(() => _vm.Scan = (done, unread));
+                if (done % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
             }
             history.Save();
             Dispatcher.UIThread.Post(Landed);
         }
         catch (OperationCanceledException) { }
+        finally { Dispatcher.UIThread.Post(() => _vm!.Scan = null); }
     }
 
     /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>
@@ -256,16 +309,34 @@ public partial class App : Application
     void ShowMainWindow()
     {
         if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop) return;
-        desktop.MainWindow ??= new MainWindow { DataContext = _vm };
+        if (desktop.MainWindow is null)
+        {
+            var main = new MainWindow { DataContext = _vm };
+            Accessibility.ScaleText(main, _textScale);
+            main.HiddenToTray += OnHiddenToTray;
+            desktop.MainWindow = main;
+        }
         desktop.MainWindow.Show();
         if (desktop.MainWindow.WindowState == WindowState.Minimized) desktop.MainWindow.WindowState = WindowState.Normal;
         desktop.MainWindow.Activate();
     }
 
-    void ShowSettings()
+    /// <summary>The first close hides to the tray with a one-time note in the corner, so nobody thinks it quit or wonders why it's still there.</summary>
+    void OnHiddenToTray()
+    {
+        if (_vm is null || _vm.Settings.TrayHintShown) return;
+        _vm.Settings = _vm.Settings with { TrayHintShown = true };
+        _vm.Settings.Save();
+        TrayHint.Show();
+    }
+
+    void ShowSettings() => ShowSettings(coach: false);
+
+    /// <summary>Opens Settings; <paramref name="coach"/> scrolls to the AI coach section (from "Set up the coach").</summary>
+    void ShowSettings(bool coach)
     {
         if (_vm is null) return;
-        if (_settingsWindow is { } open) { open.Activate(); return; }
+        if (_settingsWindow is { } open) { open.Activate(); if (coach) open.ShowCoach(); return; }
         // Settings from before PlayerName: take the name from a game already read for this player.
         if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.AllGames().MaxBy(g => g.Date)?.Me is { } name)
         {
@@ -279,13 +350,17 @@ public partial class App : Application
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
             CheckPlan = (token, ct) => CopilotCoach.CheckPlanAsync(token, ct),
+            SignInWithChatGpt = SignInWithChatGpt,
+            GptLimitReached = _gptLimit && _vm.Settings.UseChatGpt,
         };
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
+        Accessibility.ScaleText(_settingsWindow, _textScale);
         vm.Saved += saved =>
         {
             saved.Save();
             StartupRegistration.Apply(saved.StartWithWindows, _installed);
+            if (saved.ChatGptTokenProtected != _vm.Settings.ChatGptTokenProtected) _gptLimit = false; // a new sign-in starts with no limit known
             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
             if (newPlayer)
             {
@@ -305,6 +380,7 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
         _ = LoadPlayersAsync();
         _settingsWindow.Show();
+        if (coach) _settingsWindow.ShowCoach();
     }
 
     /// <summary>Fills the open Settings window's "You" section from the recent replays; again when detection lands.</summary>
@@ -347,6 +423,14 @@ public partial class App : Application
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
+
+    /// <summary>Tray "Check for updates": checks now and opens Settings, whose Version section shows the answer.</summary>
+    void OnCheckUpdatesClicked(object? sender, EventArgs e)
+    {
+        if (_vm is null) return;
+        _ = _vm.CheckNowCommand.ExecuteAsync(null);
+        ShowSettings();
+    }
 
     void OnQuitClicked(object? sender, EventArgs e)
     {
