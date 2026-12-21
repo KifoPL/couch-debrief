@@ -4,9 +4,6 @@ var configuration = Argument("configuration", "Release");
 var version = Argument("app-version", "0.1.0-dev");
 var commit = Argument("commit", "");
 var channel = Argument("channel", "win"); // Velopack channel: "win" for tagged releases, "dev" for builds of develop
-// Azure Trusted Signing metadata (endpoint, account, certificate profile, as JSON). Given, vpk signs every exe it packs and the
-// installer, so SmartScreen knows the publisher. Empty (local builds, forks) packs unsigned.
-var signMetadata = Argument("sign-metadata", "");
 var artifacts = MakeAbsolute(Directory("artifacts"));
 
 DotNetMSBuildSettings Props() => new DotNetMSBuildSettings()
@@ -55,8 +52,7 @@ Task("Package").IsDependentOn("Test").Does(() =>
             .Append($"--packVersion {version} --channel {channel} --runtime win-x64 --mainExe CouchDebrief.exe --shortcuts StartMenuRoot")
             .Append("--packDir").AppendQuoted(output.FullPath)
             .Append("--icon").AppendQuoted(MakeAbsolute(File("src/CouchDebrief.App/Assets/couch-debrief.ico")).FullPath)
-            .Append("--outputDir").AppendQuoted(artifacts.Combine("releases").FullPath)
-            .Append(signMetadata.Length > 0 ? $"--azureTrustedSignFile \"{MakeAbsolute(File(signMetadata)).FullPath}\"" : ""),
+            .Append("--outputDir").AppendQuoted(artifacts.Combine("releases").FullPath),
     });
     if (exit != 0) throw new Exception($"vpk pack failed with exit code {exit}");
 });
