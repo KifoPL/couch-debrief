@@ -15,6 +15,7 @@ namespace CouchDebrief.App.John;
 /// the cursor while he sits idle. Runs only while its window is shown, not minimised and in front (active): a frame timer
 /// behind a game costs it frames, so with Rocket League in front John holds still. With motion off (Windows animations
 /// off, or <see cref="MainWindow.Motion"/> false) it draws the held pose of the current state and never starts a timer.
+/// In the background it draws <see cref="JohnRest"/>'s resting still once instead, so the app reads as paused, not frozen.
 /// </summary>
 public sealed class JohnView : Control
 {
@@ -46,6 +47,8 @@ public sealed class JohnView : Control
     public JohnFrame? Frame => _frame;
     /// <summary>What he is playing now; null with motion off.</summary>
     public JohnDirector? Director => _director;
+    /// <summary>The window is in the background (inactive, hidden or minimised): he holds the resting still.</summary>
+    public bool Resting { get; private set; }
 
     public JohnView()
     {
@@ -95,7 +98,8 @@ public sealed class JohnView : Control
         if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) Restart();
     }
 
-    bool ShouldRun => MainWindow.Motion && _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
+    bool InFront => _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
+    bool ShouldRun => MainWindow.Motion && InFront;
 
     /// <summary>Back to the start of the current state: on show, on motion changes, and while static on every state change.</summary>
     void Restart()
@@ -106,12 +110,22 @@ public sealed class JohnView : Control
         if (!run)
         {
             _director = null;
+            if (_window is not null && !InFront)
+            {
+                if (Resting) return; // already drawn: state changes while away cost nothing
+                Resting = true;
+                _frame = JohnRest.Frame;
+                InvalidateVisual();
+                return;
+            }
+            Resting = false;
             var held = JohnDirector.Held(Reaction, Asleep);
             _sim.Reset(JohnRig.Targets(held, 0, default)); // springs at rest: no lag, no sway
             _frame = new(held, _sim.Snapshot(), false, Reaction is { } r ? JohnClips.Get(r).Attach : null);
             InvalidateVisual();
             return;
         }
+        Resting = false;
         _director = new JohnDirector(Reaction, Asleep);
         _sim.Reset(JohnRig.Targets(_director.Current(), 0, default));
         _now = _acc = 0;
@@ -195,6 +209,9 @@ public sealed class JohnView : Control
         if (_frame is null || Bounds.Width <= 0) return;
         var (k, dx, dy) = Scale();
         using (context.PushTransform(Matrix.CreateTranslation(-JohnRig.Stage.X, -JohnRig.Stage.Y) * Matrix.CreateScale(k, k) * Matrix.CreateTranslation(dx, dy)))
+        {
             JohnRig.Draw(context, _frame, Tone, Variant);
+            if (Resting) JohnRest.DrawPause(context);
+        }
     }
 }
