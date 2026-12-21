@@ -5,9 +5,14 @@ portable zip's contents with [Azure Trusted Signing](https://learn.microsoft.com
 (`vpk pack --azureTrustedSignFile`) as soon as the repository variables below exist. Until then builds stay unsigned and
 the site and release notes keep the "More info, then Run anyway" note.
 
+Azure Trusted Signing is now called Azure Artifact Signing; the tooling still uses the old name. It costs about
+USD 9.99 a month (Basic). Public Trust is open to organizations in the EU (among others) but to individual developers only
+in the USA and Canada, so from Poland it needs a registered business. Signing does not remove SmartScreen at once: the
+warning fades as the signed publisher builds reputation.
+
 ## One-time setup (owner)
 
-1. In Azure, create a Trusted Signing account and a **Public Trust** certificate profile, and finish identity validation.
+1. In the Azure subscription, register the `Microsoft.CodeSigning` resource provider, then create a Trusted Signing account and a **Public Trust** certificate profile, and finish identity validation.
 2. Create an app registration with a federated credential for this repository (GitHub Actions OIDC, subject
    `repo:KifoPL/couch-debrief:ref:refs/heads/develop` and one for tags `repo:KifoPL/couch-debrief:ref:refs/tags/*`), and give it the
    **Trusted Signing Certificate Profile Signer** role on the account.
