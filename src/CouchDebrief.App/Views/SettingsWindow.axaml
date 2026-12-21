@@ -185,141 +185,10 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Your coach" />
-                    <!-- Three coaches, the same John drawn three ways; the name field below renames the picked one. Picks switch at once. -->
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,6" AutomationProperties.Name="Which coach">
-                        <RadioButton Grid.Column="0" GroupName="coach" Classes="coach" IsChecked="{Binding IsHe}"
-                                     AutomationProperties.Name="{Binding HeName, StringFormat='{}{0}, he/him'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.He}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding HeName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Grid.Column="1" GroupName="coach" Classes="coach" IsChecked="{Binding IsShe}"
-                                     AutomationProperties.Name="{Binding SheName, StringFormat='{}{0}, she/her'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.She}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding SheName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Grid.Column="2" GroupName="coach" Classes="coach" IsChecked="{Binding IsThey}"
-                                     AutomationProperties.Name="{Binding TheyName, StringFormat='{}{0}, they/them'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.They}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding TheyName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                    </Grid>
-                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap"
-                               Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
-
-                    <!-- How hard the coach goes: the picked coach's face, the tone's name and what it is like. Save keeps it; the next game's take uses it. -->
-                    <StackPanel Spacing="8" Margin="0,14,0,0" AutomationProperties.Name="How hard your coach goes">
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsGentle}" AutomationProperties.Name="Gentle"
-                                     AutomationProperties.HelpText="{Binding GentleAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-gentle.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Gentle" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding GentleAttitude}" />
-                                </StackPanel>
-                            </Grid>
-                        </RadioButton>
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsHonest}" AutomationProperties.Name="Honest"
-                                     AutomationProperties.HelpText="{Binding HonestAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-honest.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Honest" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding HonestAttitude}" />
-                                </StackPanel>
-                            </Grid>
-                        </RadioButton>
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsSavage}" AutomationProperties.Name="Savage"
-                                     AutomationProperties.HelpText="{Binding SavageAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-savage.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Savage" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding SavageAttitude}" />
-                                </StackPanel>
-                            </Grid>
-                        </RadioButton>
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Startup" />
-                    <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows, in the tray"
-                                  OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Replay folder" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
-                        <Button Grid.Column="1" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
-                    </Grid>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Changes apply after you restart Couch Debrief." />
-                </StackPanel>
-
                 <!-- AI coach: the pills split by what the player brings, a plan they already pay for or an API key; one radio group.
                      A plan route shows its states as plain lines and links under the pills; a key route fills the endpoint and model
                      and links to its key page. -->
-                <StackPanel Spacing="8">
+                <StackPanel Name="CoachSection" Spacing="8">
                     <TextBlock Classes="label" Text="AI coach" />
                     <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"
                           AutomationProperties.Name="How the coach reaches an AI">
@@ -458,6 +327,141 @@
                     </StackPanel>
                 </StackPanel>
 
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Your coach" />
+                    <!-- Three coaches, the same John drawn three ways; the name field below renames the picked one. Picks switch at once. -->
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,6" AutomationProperties.Name="Which coach">
+                        <RadioButton Grid.Column="0" GroupName="coach" Classes="coach" IsChecked="{Binding IsHe}"
+                                     AutomationProperties.Name="{Binding HeName, StringFormat='{}{0}, he/him'}">
+                            <StackPanel Spacing="6">
+                                <svg:Svg Width="64" Height="64">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john.svg" />
+                                            <Binding Source="{x:Static core:CoachVariant.He}" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel>
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding HeName}" />
+                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Grid.Column="1" GroupName="coach" Classes="coach" IsChecked="{Binding IsShe}"
+                                     AutomationProperties.Name="{Binding SheName, StringFormat='{}{0}, she/her'}">
+                            <StackPanel Spacing="6">
+                                <svg:Svg Width="64" Height="64">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john.svg" />
+                                            <Binding Source="{x:Static core:CoachVariant.She}" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel>
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding SheName}" />
+                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Grid.Column="2" GroupName="coach" Classes="coach" IsChecked="{Binding IsThey}"
+                                     AutomationProperties.Name="{Binding TheyName, StringFormat='{}{0}, they/them'}">
+                            <StackPanel Spacing="6">
+                                <svg:Svg Width="64" Height="64">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john.svg" />
+                                            <Binding Source="{x:Static core:CoachVariant.They}" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel>
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding TheyName}" />
+                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
+                                </StackPanel>
+                            </StackPanel>
+                        </RadioButton>
+                    </Grid>
+                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap"
+                               Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
+
+                    <!-- How hard the coach goes: the picked coach's face, the tone's name and what it is like. Save keeps it; the next game's take uses it. -->
+                    <StackPanel Spacing="8" Margin="0,14,0,0" AutomationProperties.Name="How hard your coach goes">
+                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsGentle}" AutomationProperties.Name="Gentle"
+                                     AutomationProperties.HelpText="{Binding GentleAttitude}">
+                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john-tone-gentle.svg" />
+                                            <Binding Path="Variant" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="display" FontSize="17" Text="Gentle" />
+                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding GentleAttitude}" />
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsHonest}" AutomationProperties.Name="Honest"
+                                     AutomationProperties.HelpText="{Binding HonestAttitude}">
+                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john-tone-honest.svg" />
+                                            <Binding Path="Variant" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="display" FontSize="17" Text="Honest" />
+                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding HonestAttitude}" />
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsSavage}" AutomationProperties.Name="Savage"
+                                     AutomationProperties.HelpText="{Binding SavageAttitude}">
+                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                    <svg:Svg.Source>
+                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                            <Binding Source="john-tone-savage.svg" />
+                                            <Binding Path="Variant" />
+                                        </MultiBinding>
+                                    </svg:Svg.Source>
+                                </svg:Svg>
+                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock Classes="display" FontSize="17" Text="Savage" />
+                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding SavageAttitude}" />
+                                </StackPanel>
+                            </Grid>
+                        </RadioButton>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Startup" />
+                    <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows, in the tray"
+                                  OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
+                </StackPanel>
+
+                <StackPanel Spacing="8">
+                    <TextBlock Classes="label" Text="Replay folder" />
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
+                        <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseReplayFolderCommand}" />
+                        <Button Grid.Column="2" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
+                    </Grid>
+                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding FolderWarning}"
+                               IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Where the game saves replays. A change takes effect when you save."
+                               IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                </StackPanel>
+
                 <!-- Which version this is, and the update state in one line with its one action. -->
                 <StackPanel Spacing="8" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Classes="label" Text="Version" />
@@ -473,6 +477,12 @@
                     <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Updates.UpdateProgress, FallbackValue=0}"
                                  IsIndeterminate="{Binding Updates.UpdateChecking, FallbackValue=False}"
                                  IsVisible="{Binding Updates.UpdateBusy, FallbackValue=False}" AutomationProperties.Name="Update progress" />
+                    <WrapPanel ItemSpacing="16">
+                        <Button Classes="link" Content="Check for updates" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}"
+                                IsVisible="{Binding Updates.CanCheckNow, FallbackValue=False}" />
+                        <Button Classes="link" Content="What's new" Command="{Binding OpenWhatsNewCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.ReleasesUrl}" />
+                        <Button Classes="link" Content="Report a problem" Command="{Binding ReportProblemCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.IssuesUrl}" />
+                    </WrapPanel>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

@@ -61,8 +61,8 @@ public class CoachTakeTests
 
         Assert.Equal(0, coach.Calls);
         Assert.Equal([TakeState.NoKey, TakeState.None], vm.Replays.Select(r => r.TakeState));
-        Assert.Equal("Add an AI key and John has a take on every game.", vm.HeroNote);
-        Assert.Equal("Add an AI key", vm.HeroAction);
+        Assert.Equal("Set up the coach in Settings and John has a take on every game.", vm.HeroNote);
+        Assert.Equal("Set up the coach", vm.HeroAction);
         Assert.Equal(vm.Coach, vm.HeroLine);
     }
 

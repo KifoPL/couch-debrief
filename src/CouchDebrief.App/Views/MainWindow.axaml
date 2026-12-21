@@ -148,6 +148,21 @@
                 </Grid>
             </Border>
 
+            <!-- First run only: ask once before writing the Run key, rather than starting with Windows unasked. -->
+            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding AskStartup}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Start Couch Debrief with Windows?" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                   Text="It waits in the tray and only wakes up when Rocket League starts. You can change this in Settings." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:False}" />
+                        <Button Classes="primary" Content="Start with Windows" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:True}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Next game: the one fix, before any number. -->
             <Border Classes="fix" IsVisible="{Binding NextGame, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
                 <Grid ColumnDefinitions="3,*">
@@ -162,8 +177,16 @@
             <!-- Before the first game: what to do, not a wall of dashes. -->
             <Border Classes="cushion" IsVisible="{Binding !HasGames}">
                 <StackPanel Spacing="14">
-                    <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" />
-                    <StackPanel Spacing="10">
+                    <!-- First start with older replays on disk: they are being read, the dashboard fills in as they land. -->
+                    <StackPanel Spacing="8" IsVisible="{Binding Scanning}">
+                        <TextBlock Classes="display" FontSize="22" Text="Reading your saved replays" />
+                        <TextBlock Classes="muted" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding ScanLine}"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <ProgressBar Classes="scanbar" IsIndeterminate="True" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
+                                     Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" IsVisible="{Binding !Scanning}" />
+                    <StackPanel Spacing="10" IsVisible="{Binding !Scanning}">
                         <Grid ColumnDefinitions="28,*">
                             <TextBlock Classes="label" FontFeatures="tnum" Text="1" />
                             <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Start Rocket League. Couch Debrief notices and starts watching." />
@@ -179,7 +202,7 @@
                     </StackPanel>
                     <StackPanel Spacing="4" IsVisible="{Binding NeedsKey}">
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding KeyHint}" />
-                        <Button Classes="link" HorizontalAlignment="Left" Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
+                        <Button Classes="link" HorizontalAlignment="Left" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -371,12 +394,12 @@
                 <Border Classes="cushion" IsVisible="{Binding NeedsKey}">
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
-                            <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI key to talk'}" />
+                            <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI to talk'}" />
                             <TextBlock Classes="muted" TextWrapping="Wrap"
                                        Text="{Binding NoKeyLine}" />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Center"
-                                Content="Add an AI key" Command="{Binding ShowSettingsCommand}" />
+                                Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
                     </Grid>
                 </Border>
             </StackPanel>
