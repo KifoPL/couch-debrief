@@ -20,7 +20,7 @@ namespace CouchDebrief.Tests;
 public class CopilotSigninScreenshotTests
 {
     static readonly Settings Fresh = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder };
-    static readonly Settings Saved = Fresh with { UseCopilot = true, CopilotLogin = "mika-flips", CopilotTokenProtected = "x" };
+    static readonly Settings Saved = Fresh with { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "x" };
     static readonly Settings SavedWithKey = Saved with { AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" };
 
     static void Pump() => Dispatcher.UIThread.RunJobs();
@@ -42,7 +42,7 @@ public class CopilotSigninScreenshotTests
         ("09-no-plan", Fresh, (vm, gh) =>
         {
             Start(vm); Code(gh); Approve(gh);
-            gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "mika-flips")); Pump();
+            gh.Plan.SetException(new CopilotSignInException(CopilotState.NoPlan, "example-player")); Pump();
         }),
         ("10-code-expired", Fresh, (vm, gh) => { Start(vm); Code(gh); gh.Approval.SetException(new CopilotSignInException(CopilotState.Expired)); Pump(); }),
         ("11-denied", Fresh, (vm, gh) => { Start(vm); Code(gh); gh.Approval.SetException(new CopilotSignInException(CopilotState.Denied)); Pump(); }),

@@ -333,7 +333,7 @@ public class ChatGptSigninTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
-            File.WriteAllText(path, """{"AiBaseUrl":"https://api.openai.com/v1","AiModel":"gpt-6-luna","AiKeyProtected":"x","UseCopilot":true,"CopilotLogin":"mika-flips","CopilotTokenProtected":"t"}""");
+            File.WriteAllText(path, """{"AiBaseUrl":"https://api.openai.com/v1","AiModel":"gpt-6-luna","AiKeyProtected":"x","UseCopilot":true,"CopilotLogin":"example-player","CopilotTokenProtected":"t"}""");
             var s = Settings.Load(path);
             Assert.Equal(("x", true, "t"), (s.AiKeyProtected, s.UseCopilot, s.CopilotTokenProtected));
             Assert.False(s.UseChatGpt);

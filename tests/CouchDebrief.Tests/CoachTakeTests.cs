@@ -270,7 +270,7 @@ public class CoachTakeTests
         Assert.Equal("Take 2 in Savage.", vm.HeroLine);
     }
 
-    static readonly Settings WithCopilot = new() { UseCopilot = true, CopilotLogin = "mika-flips", CopilotTokenProtected = "t" };
+    static readonly Settings WithCopilot = new() { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "t" };
 
     [Fact]
     public async Task With_copilot_signed_in_no_key_is_needed_and_the_take_is_asked()
