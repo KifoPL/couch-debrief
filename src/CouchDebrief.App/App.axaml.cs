@@ -19,6 +19,7 @@ public partial class App : Application
     volatile bool _gptLimit; // the last ChatGPT take hit the plan's limit; Settings says so until a take goes through
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
     MainViewModel? _vm;
+    double _textScale = 1; // Windows' text size, applied to every window
     bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
@@ -43,6 +44,8 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
+            Accessibility.ApplyContrast(this);
+            _textScale = Accessibility.TextScale();
             var settings = Settings.Load();
             var updater = new Updater();
             _installed = updater.IsInstalled;
@@ -309,6 +312,7 @@ public partial class App : Application
         if (desktop.MainWindow is null)
         {
             var main = new MainWindow { DataContext = _vm };
+            Accessibility.ScaleText(main, _textScale);
             main.HiddenToTray += OnHiddenToTray;
             desktop.MainWindow = main;
         }
@@ -351,6 +355,7 @@ public partial class App : Application
         };
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
+        Accessibility.ScaleText(_settingsWindow, _textScale);
         vm.Saved += saved =>
         {
             saved.Save();
