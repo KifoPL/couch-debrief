@@ -14,7 +14,7 @@ Everything to announce Couch Debrief once the repository is public (#39).
 
 ## Before posting
 
-- [ ] Repository public, social preview uploaded, Discussions turned on (the site footer links there).
+- [ ] Repository public, social preview uploaded.
 - [ ] `https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe` downloads.
 - [ ] couchdebrief.com link unfurls with the card on Discord and X.
 - [ ] winget: `pwsh tools/winget/New-WingetManifest.ps1 -Version <x.y.z>`, then `winget validate` and a PR to
