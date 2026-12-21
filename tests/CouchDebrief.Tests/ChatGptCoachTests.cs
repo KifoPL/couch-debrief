@@ -110,8 +110,8 @@ public class ChatGptCoachTests
     public async Task The_sign_in_check_says_not_eligible_and_lets_a_spent_plan_through()
     {
         var notEligible = new FakeApi(Status(403, """{"error":{"code":"subscription_sharing_user_not_eligible"}}"""));
-        var e = await Assert.ThrowsAsync<ChatGptSignInException>(() => ChatGptCoach.CheckPlanAsync(new HttpClient(notEligible), "at", "mika.flips@gmail.com", default));
-        Assert.Equal((ChatGptState.NotEligible, "mika.flips@gmail.com"), (e.State, e.Email));
+        var e = await Assert.ThrowsAsync<ChatGptSignInException>(() => ChatGptCoach.CheckPlanAsync(new HttpClient(notEligible), "at", "mika@example.com", default));
+        Assert.Equal((ChatGptState.NotEligible, "mika@example.com"), (e.State, e.Email));
 
         var refused = new FakeApi(Status(401, """{"error":{"code":"subscription_sharing_invalid_user"}}"""));
         Assert.Equal(ChatGptState.Failed, (await Assert.ThrowsAsync<ChatGptSignInException>(() => ChatGptCoach.CheckPlanAsync(new HttpClient(refused), "at", "m", default))).State);

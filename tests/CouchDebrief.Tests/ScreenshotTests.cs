@@ -237,7 +237,7 @@ public partial class ScreenshotTests
     {
         // The README shot: a player found, as most people will see it.
         var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" });
-        vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198041325977", "nightowl_rl", "Steam", 11, 15)], "epic:k");
+        vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198000000002", "nightowl_rl", "Steam", 11, 15)], "epic:k");
         Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
     }, CancellationToken.None);
 
@@ -336,7 +336,7 @@ public partial class ScreenshotTests
             switch (stage)
             {
                 case "gemini": vm.IsGemini = true; break;
-                case "anthropic-wrong-key": vm.IsAnthropic = true; vm.NewApiKey = "AIzaSyB3x-7qLmZf0pTcWv2KdR9nHsYgEoU41aQ"; break;
+                case "anthropic-wrong-key": vm.IsAnthropic = true; vm.NewApiKey = "AIzaSyFAKE7qLmZf0pTcWv2KdR9nHsYgEoU41aQ"; break;
                 case "custom": vm.IsCustom = true; break;
                 case "saved-openai-switched": vm.IsGemini = true; vm.SaveCommand.Execute(null); break;
             }

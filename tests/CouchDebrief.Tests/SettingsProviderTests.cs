@@ -7,7 +7,7 @@ namespace CouchDebrief.Tests;
 public class SettingsProviderTests
 {
     const string GeminiUrl = "https://generativelanguage.googleapis.com/v1beta/openai";
-    const string GeminiKey = "AIzaSyB3x-7qLmZf0pTcWv2KdR9nHsYgEoU41aQ";
+    const string GeminiKey = "AIzaSyFAKE7qLmZf0pTcWv2KdR9nHsYgEoU41aQ";
     static readonly Settings SavedOpenAi = new() { AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" };
 
     [Fact]

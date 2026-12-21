@@ -20,7 +20,7 @@ namespace CouchDebrief.Tests;
 public class ChatGptSigninScreenshotTests
 {
     static readonly Settings Fresh = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder };
-    static readonly Settings Saved = Fresh with { UseChatGpt = true, ChatGptEmail = "mika.flips@gmail.com", ChatGptTokenProtected = "x", ChatGptPlanUsage = true };
+    static readonly Settings Saved = Fresh with { UseChatGpt = true, ChatGptEmail = "mika@example.com", ChatGptTokenProtected = "x", ChatGptPlanUsage = true };
     static readonly Settings SavedPlanOff = Saved with { ChatGptPlanUsage = false };
 
     static void Pump() => Dispatcher.UIThread.RunJobs();
@@ -41,7 +41,7 @@ public class ChatGptSigninScreenshotTests
         ("08-cancelled-on-chatgpt", Fresh, (vm, ai) => { Start(vm); Fail(ai, new ChatGptSignInException(ChatGptState.Cancelled)); }),
         ("09-sign-in-failed", Fresh, (vm, ai) => { Start(vm); Fail(ai, new ChatGptSignInException(ChatGptState.Failed)); }),
         ("10-offline", Fresh, (vm, ai) => { Start(vm); Fail(ai, new HttpRequestException("No such host is known.")); }),
-        ("11-not-eligible", Fresh, (vm, ai) => { Start(vm); Fail(ai, new ChatGptSignInException(ChatGptState.NotEligible, "mika.flips@gmail.com")); }),
+        ("11-not-eligible", Fresh, (vm, ai) => { Start(vm); Fail(ai, new ChatGptSignInException(ChatGptState.NotEligible, "mika@example.com")); }),
         ("12-save-signed-out", Fresh, (vm, _) => { Pick(vm); vm.SaveCommand.Execute(null); }),
         ("13-saved-signed-in", Saved, (_, _) => { }),
         ("14-sign-out-pending", Saved, (vm, _) => vm.GptSignOutCommand.Execute(null)),
