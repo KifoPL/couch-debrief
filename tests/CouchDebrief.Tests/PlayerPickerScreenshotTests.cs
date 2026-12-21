@@ -12,23 +12,23 @@ namespace CouchDebrief.Tests;
 public class PlayerPickerScreenshotTests
 {
     const string Kestrel = "epic:a1b2c3d4e5f60718293a4b5c6d7e8f90"; // Epic, OnlineID 0
-    const string Nightowl = "76561198041325977";                    // Steam duo partner
+    const string Nightowl = "76561198000000002";                    // Steam duo partner
 
     static readonly PlayerIdentity.Candidate[] Found =
     [
         new(Kestrel, "Kestrel", "Epic", 15, 15), new(Nightowl, "nightowl_rl", "Steam", 11, 15),
-        new("76561198112204431", "Marrow", "Steam", 3, 15), new("4471902381156627412", "boost.goblin", "PlayStation", 2, 15),
+        new("76561198000000003", "Marrow", "Steam", 3, 15), new("4471902381156627412", "boost.goblin", "PlayStation", 2, 15),
     ];
     /// <summary>Detection picked the duo partner: they saved the replays on a shared PC, so they are in all 15.</summary>
     static readonly PlayerIdentity.Candidate[] Wrong =
     [
         new(Nightowl, "nightowl_rl", "Steam", 15, 15), new(Kestrel, "Kestrel", "Epic", 14, 15),
-        new("76561198112204431", "Marrow", "Steam", 3, 15), new("4471902381156627412", "boost.goblin", "PlayStation", 2, 15),
+        new("76561198000000003", "Marrow", "Steam", 3, 15), new("4471902381156627412", "boost.goblin", "PlayStation", 2, 15),
     ];
     /// <summary>A fixed duo: both in all 12 replays, so detection has no clear winner.</summary>
     static readonly PlayerIdentity.Candidate[] Unsure =
     [
-        new(Kestrel, "Kestrel", "Epic", 12, 12), new(Nightowl, "nightowl_rl", "Steam", 12, 12), new("76561198112204431", "Marrow", "Steam", 2, 12),
+        new(Kestrel, "Kestrel", "Epic", 12, 12), new(Nightowl, "nightowl_rl", "Steam", 12, 12), new("76561198000000003", "Marrow", "Steam", 2, 12),
     ];
 
     static readonly Settings Base = new() { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder, AiModel = "anthropic/claude-sonnet-5.5", AiKeyProtected = "x" };

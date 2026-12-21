@@ -10,7 +10,7 @@ using CouchDebrief.Core;
 namespace CouchDebrief.Tests;
 
 /// <summary>
-/// Issue #61: the stages of docs/design-mockups/coach-resting-prototype/screens-chosen/ rendered from the real main window,
+/// Issue #61: the approved stages rendered from the real main window,
 /// kept under SCREENSHOT_DIR/coach-resting when it is set: focused and in the background at 960×680 and 720×680, a 3× close-up
 /// of the header sprite, the resting still in every tone, and motion off in front.
 /// </summary>

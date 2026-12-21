@@ -572,7 +572,7 @@ public class JohnTests
         Assert.False(john.Animating);
     }, CancellationToken.None);
 
-    static readonly string RestArt = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../docs/design-mockups/coach-resting-prototype/art"));
+    static readonly string RestArt = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../Fixtures/john-resting"));
 
     /// <summary>The resting still, full 512 frame at 256 px on the light background, as the artist's PNGs.</summary>
     static SkiaSharp.SKBitmap RenderRest(CoachVariant coach, CoachTone tone)

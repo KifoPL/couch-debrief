@@ -3,7 +3,7 @@ namespace CouchDebrief.App.ViewModels;
 /// <summary>
 /// Where the AI key comes from. Picking a named one fills the endpoint and a default model; Custom keeps whatever is typed.
 /// Endpoints, models, key pages and request profiles checked against each provider's docs on 2026-12-18
-/// (sources in docs/design-mockups/easy-api-key-prototype/brief.md); the request profiles are not verified with live keys.
+/// (sources in the issue #24 prototype brief, not kept in the repo); the request profiles are not verified with live keys.
 /// </summary>
 /// <param name="TokenField">The reply budget's field: OpenAI's reasoning models want max_completion_tokens.</param>
 /// <param name="MaxTokens">The reply budget. Thinking counts against it on the named providers, so theirs is roomy; the prompt keeps the take short.</param>

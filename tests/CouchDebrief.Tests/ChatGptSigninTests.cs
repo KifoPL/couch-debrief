@@ -11,7 +11,7 @@ namespace CouchDebrief.Tests;
 /// test finishes by hand.</summary>
 public class ChatGptSigninTests
 {
-    const string Email = "mika.flips@gmail.com";
+    const string Email = "mika@example.com";
     static readonly DateTimeOffset Later = new(2026, 12, 21, 13, 0, 0, TimeSpan.Zero);
     internal static ChatGptToken Token(bool plan = true) =>
         new("oaiapp_test", "sub-1", "at-plain-secret", "rt-plain-secret", Later, plan ? "openid offline_access chatgpt.tokens.use.direct" : "openid offline_access");
