@@ -1,0 +1,29 @@
+# Code signing
+
+Unsigned builds make Windows SmartScreen show a full-screen warning on first run. CI signs every exe, the installer and the
+portable zip's contents with [Azure Trusted Signing](https://learn.microsoft.com/azure/trusted-signing/) through Velopack
+(`vpk pack --azureTrustedSignFile`) as soon as the repository variables below exist. Until then builds stay unsigned and
+the site and release notes keep the "More info, then Run anyway" note.
+
+## One-time setup (owner)
+
+1. In Azure, create a Trusted Signing account and a **Public Trust** certificate profile, and finish identity validation.
+2. Create an app registration with a federated credential for this repository (GitHub Actions OIDC, subject
+   `repo:KifoPL/couch-debrief:ref:refs/heads/develop` and one for tags `repo:KifoPL/couch-debrief:ref:refs/tags/*`), and give it the
+   **Trusted Signing Certificate Profile Signer** role on the account.
+3. Add these repository **variables** (Settings, Secrets and variables, Actions, Variables). None of them is a secret:
+
+| Variable | Example |
+|---|---|
+| `TRUSTED_SIGNING_ENDPOINT` | `https://weu.codesigning.azure.net/` |
+| `TRUSTED_SIGNING_ACCOUNT` | `couch-debrief` |
+| `TRUSTED_SIGNING_PROFILE` | `couch-debrief-public` |
+| `AZURE_CLIENT_ID` | app registration's client id |
+| `AZURE_TENANT_ID` | tenant id |
+| `AZURE_SUBSCRIPTION_ID` | subscription id |
+
+4. Push to develop and check that `Couch Debrief.exe` in the dev build shows the publisher under Properties, Digital Signatures.
+5. Drop the SmartScreen note from `site/index.html`, `README.md` and the release notes in `.github/workflows/ci.yml`.
+
+An alternative for open-source projects is [SignPath Foundation](https://signpath.org/), free once the repository is public;
+it signs through its own GitHub action instead of vpk's Azure step.
