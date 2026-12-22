@@ -102,7 +102,7 @@
                     </Grid>
                     <!-- Which game the take is about, or the pending/error line with its one action. -->
                     <StackPanel Margin="16,0,0,0" Spacing="6">
-                        <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" TextWrapping="Wrap"
+                        <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap"
                                    Text="{Binding HeroNote}" />
                         <!-- The newest game against your usual win or loss, in one line; the summary takes over once the game closes. -->
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HeroVerdict}">
@@ -112,7 +112,7 @@
                             <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
                                        Text="{Binding Latest.Verdict, FallbackValue=''}" />
                         </Grid>
-                        <ProgressBar Classes="pending" IsIndeterminate="{Binding !JohnUpdates}" Minimum="0" Maximum="100" Value="{Binding UpdateProgress}" Background="{StaticResource SeamBrush}"
+                        <ProgressBar Classes="pending" IsIndeterminate="{Binding HeroBarMoves}" Minimum="0" Maximum="100" Value="{Binding HeroBarValue}" Background="{StaticResource SeamBrush}"
                                      Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
                                      HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
                         <!-- The coach's own line about a game or the session: copy it, or save it as a picture card. -->
@@ -313,8 +313,20 @@
                             <TextBlock Classes="label" Text="Per match" />
                             <ItemsControl ItemsSource="{Binding PerMatch}">
                                 <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                    <!-- Four equal columns, but never too narrow for "shots on target" on one line and "100% ↑ 100 pts". -->
+                                    <ItemsPanelTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition /><ColumnDefinition MinWidth="102" /><ColumnDefinition /><ColumnDefinition MinWidth="132" />
+                                            </Grid.ColumnDefinitions>
+                                        </Grid>
+                                    </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
+                                <ItemsControl.Styles>
+                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(2)"><Setter Property="Grid.Column" Value="1" /></Style>
+                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(3)"><Setter Property="Grid.Column" Value="2" /></Style>
+                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(4)"><Setter Property="Grid.Column" Value="3" /></Style>
+                                </ItemsControl.Styles>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="vm:PerMatchNumber">
                                         <StackPanel Spacing="1" Margin="0,0,8,0">

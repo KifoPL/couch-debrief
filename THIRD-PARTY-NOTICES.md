@@ -8,11 +8,18 @@ Couch Debrief is MIT licensed (see [LICENSE](LICENSE)). It ships or builds on th
 | --- | --- | --- |
 | [rrrocket](https://github.com/nickbabcock/rrrocket) by Nick Babcock | MIT | `tools\rrrocket.exe`, license in `tools\rrrocket-LICENSE.txt` |
 | [Fredoka](https://github.com/hafontia/Fredoka-One) font, The Fredoka Project Authors | SIL Open Font License 1.1 | `src/CouchDebrief.App/Assets/fonts/OFL.txt`, also used on couchdebrief.com |
-| GitHub Copilot runtime (from [Microsoft.Copilot.SDK](https://github.com/github/copilot-sdk)) | GitHub Copilot CLI License | `runtimes\win-x64\native\` next to `CouchDebrief.exe`, license in `GitHub-Copilot-CLI-LICENSE.md` |
 | [.NET runtime](https://github.com/dotnet/runtime), .NET Foundation and Contributors | MIT | compiled into `CouchDebrief.exe` (Native AOT) |
 
 rrrocket is not stored in this repository. The build downloads the release named in
 `src/CouchDebrief.RocketLeague/CouchDebrief.RocketLeague.csproj` and ships its license next to it.
+
+## Downloaded by the player, not in the download
+
+| Component | License | Where |
+| --- | --- | --- |
+| GitHub Copilot runtime, from GitHub's own [copilot-cli release](https://github.com/github/copilot-cli/releases) | GitHub Copilot CLI License | `%LOCALAPPDATA%\CouchDebrief\copilot-runtime\`, license in its `LICENSE.md` |
+
+Couch Debrief does not host, change or repackage it. The app fetches it from GitHub only for players who pick GitHub Copilot.
 
 ## NuGet packages
 

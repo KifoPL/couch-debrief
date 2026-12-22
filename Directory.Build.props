@@ -6,5 +6,8 @@
          CI passes the commit in via SourceRevisionId instead. -->
     <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
     <EnableSourceLink>false</EnableSourceLink>
+    <!-- GitHub's Copilot runtime is closed source and never ships with the app: CopilotInstaller downloads it once a player
+         picks Copilot. Without this the SDK would download it at build time and copy it into the output. -->
+    <CopilotSkipCliDownload>true</CopilotSkipCliDownload>
   </PropertyGroup>
 </Project>
