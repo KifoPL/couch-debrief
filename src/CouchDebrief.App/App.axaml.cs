@@ -53,8 +53,23 @@ public partial class App : Application
 
             _playLog = PlayLog.Load();
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
+            var installer = new CopilotInstaller(CopilotCoach.RuntimeRoot, CopilotPackage.Pinned);
+            CopilotCoach.RuntimeExe = installer.Exe;
+            var runtime = new CopilotRuntime
+            {
+                Stage = installer.IsInstalled ? RuntimeStage.Ready : RuntimeStage.Missing,
+                Declined = settings.CopilotDownloadDeclined,
+                Drive = installer.DriveName,
+                Fetch = (report, ct) => installer.InstallAsync((stage, percent) => Dispatcher.UIThread.Post(() => report(stage, percent)), ct),
+                Delete = () => installer.Remove(CopilotCoach.Loaded),
+                Restore = installer.Restore,
+                IsOnDisk = () => CopilotCoach.Loaded || installer.IsInstalled,
+            };
+            _ = installer.SweepAsync(); // other versions, a removed runtime, what a crash left
             _vm = new MainViewModel(settings)
             {
+                Runtime = runtime,
+                SaveSettings = () => _vm!.Settings.Save(),
                 // Only an installed copy can update; a run from source shows its version and nothing else.
                 CheckUpdate = updater.IsInstalled ? updater.Check : null,
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
@@ -104,6 +119,7 @@ public partial class App : Application
                     watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
             };
 
+            _vm.FetchRuntimeIfNeeded(); // signed in to Copilot from before it was a download of its own
             if (!Environment.GetCommandLineArgs().Contains(StartupRegistration.MinimizedArg)) ShowMainWindow();
             SingleInstance.OnStartedAgain(() => Dispatcher.UIThread.Post(ShowMainWindow), _cts.Token);
             _ = _vm.CheckForUpdate(_cts.Token);
@@ -347,6 +363,7 @@ public partial class App : Application
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
         {
             Updates = _vm,
+            Runtime = _vm.Runtime,
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
             CheckPlan = (token, ct) => CopilotCoach.CheckPlanAsync(token, ct),

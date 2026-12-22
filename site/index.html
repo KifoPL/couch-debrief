@@ -138,7 +138,7 @@
   .beat h3 { font-size: 1.5rem; margin-top: 0.6rem; }
   .beat p { color: var(--muted); max-width: 34ch; }
   .token { width: 92px; transition: transform 900ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms, opacity 300ms ease 250ms; }
-  .reader { width: 210px; }
+  .reader { width: 210px; height: auto; overflow: visible; }
   .strip {
     /* the app's Next game strip (DESIGN.md): cushion fill, Marigold edge and label */
     background: var(--cushion); color: var(--paper); border: 1px solid var(--seam); border-left: 3px solid var(--marigold);
@@ -161,25 +161,122 @@
     .js .how:not(.in) .reader { transform: scale(0.7); }
     .js .how:not(.in) .token { transform: translateY(-90px) rotate(-24deg); opacity: 0; }
     .js .how:not(.in) .strip { transform: scale(0.85); opacity: 0; }
-    /* after it lands, the saved replay hops onto the cable and rides it to the coach, again and again */
-    .how.in .token { animation: ride 4.2s ease-in-out 2.2s infinite; }
-    .reader { transform-origin: 50% 100%; }
-    .how.in .reader { animation: catch 4.2s ease-out 2.2s infinite; }
+    /* One 9 s story, every part on the same clock: the saved replay rides the cable and jumps into the coach's hands,
+       the coach reads it line by line while the tape fills, then looks up and the fix pops out. */
+    .beat:first-child { z-index: 1; }
+    .reader g[class], .r-tape { transform-box: fill-box; }
+    .how.in :is(.token, .r-john, .r-brow, .r-look, .r-lid, .r-hold, .r-prop, .r-tape, .r-hand-l, .r-hand-r, .strip) { animation: 9s linear 2.2s infinite; }
+    .how.in .token { animation-name: ride; }
+    .how.in .track.stacked .token { animation-name: drop; }
+    .how.in .strip { animation-name: pop; }
+    .how.in .r-john { animation-name: r-john; animation-fill-mode: backwards; transform-origin: 50% 100%; }
+    .how.in .r-brow { animation-name: r-brow; animation-fill-mode: backwards; }
+    .how.in .r-look { animation-name: r-look; animation-fill-mode: backwards; }
+    .how.in .r-lid { animation-name: r-lid; animation-fill-mode: backwards; }
+    .how.in .r-hold { animation-name: r-hold; animation-fill-mode: backwards; transform-origin: 50% 50%; }
+    .how.in .r-prop { animation-name: r-prop; animation-fill-mode: backwards; transform-origin: 50% 50%; }
+    .how.in .r-tape { animation-name: r-tape; animation-fill-mode: backwards; transform-origin: 0 50%; }
+    .how.in .r-hand-l { animation-name: r-hand-l; animation-fill-mode: backwards; }
+    .how.in .r-hand-r { animation-name: r-hand-r; animation-fill-mode: backwards; }
+    .how.away * { animation-play-state: paused !important; }
   }
+  /* --to, --ty: from the token's spot to the coach's hands, measured in the script. 0.51 is the size of the one in the hands. */
   @keyframes ride {
-    0% { transform: none; opacity: 1; }
-    10% { transform: translateY(-26px) rotate(-8deg); }
-    18% { transform: translateY(0) rotate(0); }
-    58% { transform: translateX(var(--to, 0px)) translateY(-6px) scale(0.45) rotate(14deg); opacity: 1; }
-    64% { transform: translateX(var(--to, 0px)) translateY(4px) scale(0.3); opacity: 0; }
-    80% { transform: translateY(-12px) scale(0.8); opacity: 0; }
-    92%, 100% { transform: none; opacity: 1; }
+    0% { transform: none; opacity: 1; animation-timing-function: ease-out; }
+    4% { transform: translateY(-22px) rotate(-8deg); animation-timing-function: ease-in; }
+    7% { transform: none; animation-timing-function: ease-in-out; }
+    20% { transform: translateX(calc(var(--to, 0px) * 0.66)) translateY(6px) scale(0.86) rotate(5deg); animation-timing-function: ease-out; }
+    24% { transform: translateX(calc(var(--to, 0px) * 0.86)) translateY(calc(var(--ty, 0px) - 24px)) scale(0.66) rotate(-10deg); animation-timing-function: ease-in; }
+    28% { transform: translateX(var(--to, 0px)) translateY(var(--ty, 0px)) scale(0.51) rotate(-1deg); opacity: 1; animation-timing-function: step-end; }
+    28.1% { transform: translateY(-90px) rotate(-24deg); opacity: 0; }
+    88% { transform: translateY(-90px) rotate(-24deg); opacity: 0; animation-timing-function: ease-in; }
+    94% { transform: none; opacity: 1; animation-timing-function: ease-out; }
+    96% { transform: translateY(-8px); animation-timing-function: ease-in; }
+    98%, 100% { transform: none; opacity: 1; }
   }
-  @keyframes catch {
-    0%, 56% { transform: none; }
-    62% { transform: scale(1.06, 0.94); }
-    70% { transform: scale(0.98, 1.03); }
-    78%, 100% { transform: none; }
+  /* steps stacked on a small screen: it leaves its spot, then falls to the coach from above instead of crossing the text */
+  @keyframes drop {
+    0% { transform: none; opacity: 1; animation-timing-function: ease-out; }
+    5% { transform: translateY(-22px) rotate(-8deg); animation-timing-function: ease-in; }
+    11% { transform: translateY(26px) scale(0.8); opacity: 0; animation-timing-function: step-end; }
+    16% { transform: translateX(var(--to, 0px)) translateY(calc(var(--ty, 0px) - 96px)) scale(0.62) rotate(-14deg); opacity: 0; animation-timing-function: ease-out; }
+    20% { transform: translateX(var(--to, 0px)) translateY(calc(var(--ty, 0px) - 88px)) scale(0.6) rotate(-10deg); opacity: 1; animation-timing-function: ease-in; }
+    28% { transform: translateX(var(--to, 0px)) translateY(var(--ty, 0px)) scale(0.51) rotate(-1deg); opacity: 1; animation-timing-function: step-end; }
+    28.1% { transform: translateY(-60px) rotate(-24deg); opacity: 0; }
+    88% { transform: translateY(-60px) rotate(-24deg); opacity: 0; animation-timing-function: ease-in; }
+    94%, 100% { transform: none; opacity: 1; }
+  }
+  @keyframes r-prop {
+    0%, 28% { opacity: 0; transform: none; }
+    28.1%, 82% { opacity: 1; transform: none; animation-timing-function: ease-in; }
+    87%, 100% { opacity: 0; transform: scale(0.5); }
+  }
+  @keyframes r-john {
+    0%, 27.5% { transform: none; animation-timing-function: ease-out; }
+    30% { transform: scale(1.04, 0.95); animation-timing-function: ease-in-out; }
+    33% { transform: scale(0.99, 1.02); animation-timing-function: ease-in-out; }
+    36%, 72% { transform: none; animation-timing-function: ease-in-out; }
+    75% { transform: scale(0.99, 1.025); animation-timing-function: ease-in-out; }
+    78% { transform: scale(1.02, 0.97); animation-timing-function: ease-in-out; }
+    82%, 100% { transform: none; }
+  }
+  /* reaching: hands open towards the incoming replay, then close on it */
+  @keyframes r-hand-l {
+    0%, 14% { transform: translate(-16px, 4px); animation-timing-function: ease-in-out; }
+    23%, 27% { transform: translate(-34px, -30px) rotate(-14deg); animation-timing-function: ease-in; }
+    29%, 82% { transform: none; animation-timing-function: ease-in-out; }
+    88%, 100% { transform: translate(-16px, 4px); }
+  }
+  @keyframes r-hand-r {
+    0%, 14% { transform: translate(16px, 4px); animation-timing-function: ease-in-out; }
+    23%, 27% { transform: translate(34px, -30px) rotate(14deg); animation-timing-function: ease-in; }
+    29%, 82% { transform: none; animation-timing-function: ease-in-out; }
+    88%, 100% { transform: translate(16px, 4px); }
+  }
+  /* lifts it closer to read */
+  @keyframes r-hold {
+    0%, 32% { transform: none; animation-timing-function: ease-in-out; }
+    38%, 72% { transform: translateY(-12px) scale(1.25); animation-timing-function: ease-in-out; }
+    79%, 100% { transform: none; }
+  }
+  /* follows the replay in, reads four lines (slow across, quick back), then looks over at the fix */
+  @keyframes r-look {
+    0%, 7% { transform: translate(-28px, -8px); animation-timing-function: ease-in-out; }
+    20% { transform: translate(-24px, -2px); animation-timing-function: ease-out; }
+    24% { transform: translate(-18px, -26px); animation-timing-function: ease-in; }
+    29%, 35% { transform: translate(-2px, 6px); animation-timing-function: ease-in-out; }
+    38% { transform: translate(-19px, 0); }
+    45% { transform: translate(15px, 0); animation-timing-function: ease-out; }
+    46.5% { transform: translate(-19px, 2px); }
+    53.5% { transform: translate(15px, 2px); animation-timing-function: ease-out; }
+    55% { transform: translate(-19px, 4px); }
+    62% { transform: translate(15px, 4px); animation-timing-function: ease-out; }
+    63.5% { transform: translate(-19px, 6px); }
+    70% { transform: translate(12px, 6px); animation-timing-function: ease-in-out; }
+    74%, 85% { transform: translate(24px, -18px); animation-timing-function: ease-in-out; }
+    91%, 100% { transform: translate(-28px, -8px); }
+  }
+  @keyframes r-lid {
+    0%, 34% { transform: none; animation-timing-function: ease-in-out; }
+    38%, 70% { transform: translateY(6px); animation-timing-function: ease-out; }
+    73%, 100% { transform: none; }
+  }
+  @keyframes r-brow {
+    0%, 20% { transform: none; animation-timing-function: ease-out; }
+    24%, 28% { transform: translateY(-12px); animation-timing-function: ease-in-out; }
+    34% { transform: none; animation-timing-function: ease-in-out; }
+    38%, 70% { transform: translateY(5px); animation-timing-function: ease-out; }
+    74%, 82% { transform: translateY(-14px); animation-timing-function: ease-in-out; }
+    88%, 100% { transform: none; }
+  }
+  @keyframes r-tape {
+    0%, 37% { transform: scaleX(0.06); }
+    70%, 100% { transform: none; }
+  }
+  @keyframes pop {
+    0%, 74% { transform: none; animation-timing-function: ease-out; }
+    77% { transform: translateY(-8px) scale(1.03); animation-timing-function: ease-in-out; }
+    82%, 100% { transform: none; }
   }
 
   /* ---------- the app, as it looks after tonight ---------- */
@@ -192,7 +289,6 @@
   .head .cushion-say { background: var(--paper); color: var(--ink); border-radius: 22px; padding: 1.1rem 1.4rem; margin-bottom: 3rem; position: relative; }
   .head .cushion-say::after { content: ""; position: absolute; left: -20px; bottom: 26px; border: 12px solid transparent; border-right: 22px solid var(--paper); border-left: 0; }
   .head .cushion-say p:first-child { font: 600 1.5rem/1.15 var(--display); }
-  .head .cushion-say p + p { font-size: 0.8125rem; color: #6a6590; margin-top: 0.5rem; }
   .win .cable { border-top: 4px solid var(--shell-shade); margin-top: -2.4rem; }
   .win .strip { margin: 1.4rem 1.6rem 0; width: auto; transition: none; }
   .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1rem 1.6rem 1.6rem; }
@@ -200,8 +296,6 @@
   .cards small { color: var(--muted); font-size: 0.8125rem; display: block; }
   .cards b { display: block; font: 600 1.9rem/1.1 var(--display); margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
   .cards i { font-style: normal; font-size: 0.8125rem; color: var(--win); }
-  .app .cap { text-align: center; margin-top: 1.25rem; }
-  .real { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem 1.5rem; margin-top: 0.6rem; }
 
   /* ---------- the week: marigold, the number climbs ---------- */
   .week { background: var(--marigold); color: var(--ink); padding-block: clamp(4.5rem, 9vw, 7rem) 0; overflow-x: clip; }
@@ -235,8 +329,21 @@
   /* ---------- what it is not ---------- */
   .not { padding-block: clamp(5rem, 9vw, 7rem) clamp(3rem, 6vw, 4rem); }
   .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 2rem; margin: clamp(2rem, 4vw, 3rem) 0 0; padding-top: 2rem; border-top: 1px solid var(--seam); }
-  .facts dt { font: 600 1.25rem/1.25 var(--display); }
+  .facts dt { display: flex; align-items: center; gap: 0.6rem; font: 600 1.25rem/1.25 var(--display); }
   .facts dd { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9375rem; }
+  /* a red no beside each one; it pops in and the cross draws itself as the row scrolls into view */
+  .no { flex: none; width: 1.75rem; height: 1.75rem; fill: var(--shell-shade); }
+  .no path { fill: none; stroke: var(--paper); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 1 2; }
+  @media (prefers-reduced-motion: no-preference) {
+    .no { transition: transform 420ms var(--ease) var(--at, 0ms); }
+    .no path { transition: stroke-dashoffset 200ms ease-out calc(var(--at, 0ms) + 260ms), opacity 1ms linear calc(var(--at, 0ms) + 260ms); }
+    .no path + path { transition-delay: calc(var(--at, 0ms) + 430ms); }
+    .facts div:nth-child(2) { --at: 220ms; }
+    .facts div:nth-child(3) { --at: 440ms; }
+    .facts div:nth-child(4) { --at: 660ms; }
+    .js .not:not(.in) .no { transform: scale(0); }
+    .js .not:not(.in) .no path { stroke-dashoffset: 1; opacity: 0; }
+  }
 
   /* ---------- end ---------- */
   .end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: end; padding-top: clamp(3rem, 6vw, 5rem); overflow-x: clip; }
@@ -317,7 +424,6 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .take .w { animation: none; }
-    .token, .reader { animation: none !important; }
     .beat, .track::before { transition: none; }
     .token, .strip, .bars .b, .tones span { transition: none; }
   }
@@ -347,11 +453,11 @@
             <label><input type="radio" name="tone" value="honest" checked><span>Honest</span></label>
             <label><input type="radio" name="tone" value="savage"><span>Savage</span></label>
           </fieldset>
-          <div aria-live="polite"><p class="take"><span data-tone="gentle">In losses, <em>two in three</em> shots drift wide. Aim first, then swing.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage">You lose, and <em>two in three</em> shots miss. The net is huge.</span></p></div>
+          <div aria-live="polite"><p class="take"><span data-tone="gentle">Your aim is great when you win. In losses, <em>two in three</em> shots miss.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage"><em>Two in three</em> shots miss when you lose. What are you aiming at?</span></p></div>
           <div class="proof">
             <div class="n"><b>58%</b><small>on target in wins, example</small></div>
             <div class="n lose"><b>34%</b><small>on target in losses, example</small></div>
-            <p class="fix"><strong>Next game</strong>Pick a corner before you swing.</p>
+            <p class="fix"><strong>Next game</strong>Pick a corner before you shoot.</p>
           </div>
         </div>
         <div class="act">
@@ -380,8 +486,8 @@
   </section>
 
   <section id="how" class="how wrap" aria-labelledby="how-h">
-    <h2 id="how-h">You save a replay. That is the whole setup.</h2>
-    <p class="intro">No uploading, no reviewing footage, no spreadsheet. The coach watches the folder the game already writes to.</p>
+    <h2 id="how-h">All you do is save the replay.</h2>
+    <p class="intro">There's nothing to upload and no footage to sit through. The coach watches the folder the game already saves to.</p>
     <div class="track">
       <div class="beat">
         <div class="pic"><img class="token" src="assets/art/replay-token.svg" alt="" width="92" height="92"></div>
@@ -389,16 +495,80 @@
         <p>Save the replay like you normally would. Couch Debrief notices it on your PC, from Steam or Epic.</p>
       </div>
       <div class="beat">
-        <div class="pic"><img class="reader" src="assets/art/couch-reading.svg" alt="" width="210" height="158"></div>
+        <div class="pic"><svg class="reader" width="210" height="158" aria-hidden="true" viewBox="0 108 512 384">
+            <g transform="translate(256,478)">
+              <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+              <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
+              <rect x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
+              <rect x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/>
+              <rect x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+              <rect x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
+            </g>
+            <rect x="-46" y="-46" width="92" height="92" rx="22" transform="translate(378,330) rotate(14)" fill="#FFC531"/>
+            <ellipse cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
+            <g class="r-john"><g transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)">
+              <path d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+              <g class="r-brow"><path transform="translate(185.2,106.8) rotate(3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/></g>
+              <g class="r-brow"><path transform="translate(325.2,105.8) rotate(-3)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/></g>
+              <g>
+                <path d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z" fill="#FF5B3A"/>
+                <path d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z" fill="#D43D22" stroke="#D43D22" stroke-width="6" stroke-linejoin="round"/>
+                <circle cx="410" cy="298" r="13" fill="#FFC531"/>
+                <circle cx="438" cy="270" r="13" fill="#FFC531"/>
+              </g>
+              <g transform="translate(184.4,207.7)">
+                <circle r="54" fill="#FFF9F2"/>
+                <g class="r-look"><g transform="translate(2,21) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g></g>
+                <g class="r-lid"><path d="M-60,-60 L60,-60 L60,-39.4 L36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4 L-60,-39.4 Z" fill="#FF5B3A"/>
+                <path d="M-60,60 L60,60 L60,54 L0,54 C0,54 0,54 0,54 L-60,54 Z" fill="#FF5B3A"/>
+                <path d="M36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/></g>
+                <circle r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+              </g>
+              <g transform="translate(324.4,207.7)">
+                <circle r="54" fill="#FFF9F2"/>
+                <g class="r-look"><g transform="translate(2,21) scale(1)"><circle r="27" fill="#1D1B38"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="#FFF9F2"/></g></g>
+                <g class="r-lid"><path d="M-60,-60 L60,-60 L60,-39.4 L36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4 L-60,-39.4 Z" fill="#FF5B3A"/>
+                <path d="M-60,60 L60,60 L60,54 L0,54 C0,54 0,54 0,54 L-60,54 Z" fill="#FF5B3A"/>
+                <path d="M36.9,-39.4 C14.7,-41.4 -14.7,-41.4 -36.9,-39.4" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round"/></g>
+                <circle r="57" fill="none" stroke="#D43D22" stroke-width="9"/>
+              </g>
+              <g transform="translate(253.9,301.7)">
+                <path transform="translate(0,9)" d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#D43D22" stroke="#D43D22" stroke-width="8" stroke-linejoin="round"/>
+                <path d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="#1D1B38" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+                <path d="M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z" fill="#1D1B38" stroke="#1D1B38" stroke-width="8" stroke-linejoin="round"/>
+              </g>
+              <g class="r-hold"><g class="r-prop"><g transform="translate(256,424) rotate(6) scale(0.34) translate(-256,-256)">
+                <rect x="56" y="98" width="400" height="352" rx="60" fill="#E59F12"/>
+                <rect x="56" y="66" width="400" height="352" rx="60" fill="#FFC531"/>
+                <rect x="94" y="102" width="324" height="184" rx="30" fill="#FFF9F2"/>
+                <path d="M222,152 L302,194 L222,236 Z" fill="#FF5B3A" stroke="#FF5B3A" stroke-width="18" stroke-linejoin="round"/>
+                <rect x="122" y="316" width="268" height="72" rx="36" fill="#1D1B38"/>
+                <circle cx="160" cy="352" r="21" fill="#FFF9F2"/><circle cx="160" cy="352" r="7" fill="#1D1B38"/>
+                <circle cx="352" cy="352" r="21" fill="#FFF9F2"/><circle cx="352" cy="352" r="7" fill="#1D1B38"/>
+                <rect class="r-tape" x="196" y="344" width="120" height="16" rx="8" fill="#2E9CA3"/>
+              </g>
+              </g><g class="r-hand-l"><g transform="translate(182,430) rotate(14) scale(0.9,0.9)">
+                <path transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#D43D22"/>
+                <path d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#FF5B3A" stroke="#D43D22" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M24,-13 C20,-6 20,2 24,8" fill="none" stroke="#D43D22" stroke-width="5" stroke-linecap="round"/>
+              </g>
+              </g><g class="r-hand-r"><g transform="translate(330,436) rotate(-2) scale(-0.9,0.9)">
+                <path transform="translate(0,8)" d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#D43D22"/>
+                <path d="M-30,2 C-30,-18 -16,-32 2,-32 C13,-32 22,-27 27,-18 C33,-25 44,-20 43,-10 C42,-2 35,3 31,7 C29,22 16,32 0,32 C-17,32 -30,19 -30,2 Z" fill="#FF5B3A" stroke="#D43D22" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M24,-13 C20,-6 20,2 24,8" fill="none" stroke="#D43D22" stroke-width="5" stroke-linecap="round"/>
+              </g>
+              </g></g>
+            </g></g>
+          </svg></div>
         <h3>The coach reads it</h3>
-        <p>Shots, touches and positions are read locally in seconds, and set against the games you won.</p>
+        <p>Shots, touches and positions are read on your PC in seconds, and then compared with your other games.</p>
       </div>
       <div class="beat">
         <div class="pic">
-          <div class="strip"><div><small>Next game</small><strong>Pick a corner before you swing</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
+          <div class="strip"><div><small>Next game</small><strong>Pick a corner before you shoot</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
         </div>
         <h3>One fix comes out</h3>
-        <p>The habit with the biggest gap between your wins and losses, with the number behind it. Not twenty tips. One.</p>
+        <p>It's the habit with the biggest gap between your wins and losses, and you see the number behind it.</p>
       </div>
     </div>
   </section>
@@ -409,23 +579,21 @@
         <svg viewBox="0 0 84 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 6h10"/><rect x="37" y="1" width="10" height="10" rx="1"/><path d="M71 1l10 10M81 1 71 11"/></svg></div>
       <div class="head">
         <img src="assets/art/couch-smug.svg" alt="John on his couch in the app's header." width="300" height="225">
-        <div class="cushion-say"><p>Two in three of your shots in losses missed the net. It's the big white thing.</p><p>Example take. The coach writes their own from each replay.</p></div>
+        <div class="cushion-say"><p>Two in three of your shots in losses missed the net. I&nbsp;counted twice.</p></div>
       </div>
       <div class="cable"></div>
-      <div class="strip"><div><small>Next game</small><strong>Pick a corner before you swing</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
+      <div class="strip"><div><small>Next game</small><strong>Pick a corner before you shoot</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
       <div class="cards">
         <div><small>On target in wins</small><b>58%</b><i>24 points over losses</i></div>
         <div><small>Wins tonight</small><b>4 of 6</b><i>2v2</i></div>
         <div><small>Played tonight</small><b>1 h 40</b><i>6 games saved</i></div>
       </div>
     </div>
-    <p class="cap fine">Example data. The real screens:</p>
-    <p class="real fine"><a href="assets/screens/dashboard-full@2x.png">Dashboard</a><a href="assets/screens/coach-take@2x.png">A take on one game</a><a href="assets/screens/settings@2x.png">Settings</a></p>
   </section>
 
   <section class="week" aria-labelledby="week-h">
     <div class="wrap">
-      <h2 id="week-h">Then you watch the number move.</h2>
+      <h2 id="week-h">See if it's working.</h2>
       <p class="lede">The fix stays on top until it stops being your biggest gap. Every saved game adds to the chart, so a week later you can see if it stuck.</p>
       <div class="chart">
         <ol class="bars" aria-label="Shots on target in losses, night by night, example data">
@@ -450,40 +618,40 @@
   <section class="who wrap" aria-labelledby="who-h">
     <div>
       <h2 id="who-h">Pick your coach, and how hard they go on you.</h2>
-      <p>John (he/him), Jane (she/her) or Jules (they/them). Gentle, Honest or Savage. Rename them if you like; the surname Debrief stays. Every joke still carries a number you can check.</p>
+      <p>Choose John (he/him), Jane (she/her) or Jules (they/them), and set them to Gentle, Honest or Savage. You can rename them, but the surname Debrief stays. Every joke still comes with a number you can check.</p>
     </div>
     <a href="assets/screens/settings@2x.png"><figure class="shot"><img src="assets/screens/settings.png" srcset="assets/screens/settings.png 1x, assets/screens/settings@2x.png 2x" width="600" height="720" loading="lazy"
       alt="Settings: the coach's name, and Gentle, Honest and Savage tones with Honest picked."></figure></a>
   </section>
 
   <section class="not wrap" aria-labelledby="not-h">
-    <h2 id="not-h">What it does not do.</h2>
+    <h2 id="not-h">What it doesn't do</h2>
     <dl class="facts">
-      <div><dt>Get in your way</dt><dd>Starts with Windows, sleeps in the tray until the game runs.</dd></div>
-      <div><dt>Upload your replays</dt><dd>They are read on your PC, in the folder the game saves them to.</dd></div>
-      <div><dt>Need a key for the numbers</dt><dd>Stats and the fix work without one. For the takes, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
-      <div><dt>Cost anything</dt><dd>MIT licensed. Install it, or unzip and run Couch Debrief.exe. No .NET install needed.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Get in your way</dt><dd>Starts with Windows, sleeps in the tray until the game runs.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Upload your replays</dt><dd>They are read on your PC, in the folder the game saves them to.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Need a key for the numbers</dt><dd>Stats and the fix work without one. For the takes, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Cost anything</dt><dd>MIT licensed. Install it, or unzip and run Couch Debrief.exe. No .NET install needed.</dd></div>
     </dl>
   </section>
 
   <section id="privacy" class="privacy wrap" aria-labelledby="privacy-h">
-    <h2 id="privacy-h">What leaves your PC.</h2>
+    <h2 id="privacy-h">What leaves your PC</h2>
     <ul class="leaves">
       <li><b>Your replays: never.</b> They are read where the game saves them and stay there.</li>
-      <li><b>The coach gets numbers, not names.</b> With the coach on, that game's stats go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. Without it, nothing goes anywhere.</li>
-      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates.</li>
+      <li><b>The coach gets your stats, without player names.</b> With the coach on, that game's stats go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. With the coach off, no game data is sent.</li>
+      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates, and downloads Copilot from there if you pick it.</li>
     </ul>
   </section>
 
   <section id="faq" class="faq wrap" aria-labelledby="faq-h">
-    <h2 id="faq-h">Before you download.</h2>
+    <h2 id="faq-h">Before you download</h2>
     <div class="qs">
       <details><summary>Will it run on my PC?</summary><p>On Windows 10 or 11, 64-bit, with Rocket League on the same PC. Nothing else to install, not even .NET. There is no Mac, Linux or console version.</p></details>
-      <details><summary>Steam or Epic?</summary><p>Both. Couch Debrief finds the replay folder either way. No launch options, no mods, no BakkesMod.</p></details>
+      <details><summary>Steam or Epic?</summary><p>Both. Couch Debrief finds the replay folder either way. You don't need launch options, BakkesMod or any other mod.</p></details>
       <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there.</p></details>
       <details><summary>Will it cost me FPS?</summary><p>It sleeps in the tray and only watches the replay folder while you play. A replay is read after you save it, in a few seconds, not during the match.</p></details>
       <details><summary>Is it safe for my account?</summary><p>It never touches the running game: no injection, no reading its memory, no changes to its files. It checks whether Rocket League is running and reads the replays the game already saved, like any replay viewer.</p></details>
-      <details><summary>Why is the download so big?</summary><p>It carries everything it needs, so you install nothing else. Over half of it is the GitHub Copilot runtime, which makes Copilot sign-in work out of the box; the rest is .NET and the replay reader.</p></details>
+      <details><summary>How big is the download?</summary><p>The installer is 56 MB and carries everything the app needs, so you install nothing else. Only if you pick GitHub Copilot as your coach's AI does the app fetch one more thing: GitHub's own Copilot runtime, 112 MB, once, straight from GitHub. It takes 287 MB on your disk, and Settings can remove it.</p></details>
       <details><summary>What does the coach cost?</summary><p>The app, the stats and the Next game fix are free. The takes come from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. One take is one short request.</p></details>
       <details><summary>Why does Windows warn me?</summary><p>Couch Debrief is not code-signed yet, so SmartScreen does not know it. Click <b>More info</b>, then <b>Run anyway</b>. It asks once. <a href="#smartscreen">See the two clicks</a>.</p></details>
     </div>
@@ -491,7 +659,7 @@
 
   <section id="get" class="end wrap" aria-labelledby="end-h">
     <div class="go">
-      <h2 id="end-h">Your next game is the test.</h2>
+      <h2 id="end-h">Try it on your next game.</h2>
       <p>An installer that keeps itself up to date, or a portable zip you run from anywhere. No admin rights needed.</p>
       <div class="get">
         <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
@@ -562,21 +730,24 @@
   let pending = 0;
   say(document.querySelector('.take > span.on'));
   addEventListener('DOMContentLoaded', () => { if (pending && window.johnTalk) window.johnTalk(pending); });
-  // How far the replay token rides along the cable: from its spot to the reading coach (0 when the beats stack).
-  const tok = document.querySelector('.token'), rd = document.querySelector('.reader');
+  // Where the replay lands: from its spot to the coach's hands (at 46.7% and 67.7% of his picture).
+  const tok = document.querySelector('.token'), rd = document.querySelector('.reader'), track = document.querySelector('.track');
   const measure = () => {
-    if (!tok || !rd) return;
     const a = tok.parentElement.getBoundingClientRect(), b = rd.parentElement.getBoundingClientRect();   // the parents: no transforms
-    const side = Math.abs(a.top - b.top) < 80;
-    tok.style.setProperty('--to', side ? `${Math.round(b.left + rd.offsetWidth / 2 - (a.left + tok.offsetWidth / 2))}px` : '0px');
+    const w = rd.clientWidth, h = w * 0.75;
+    tok.style.setProperty('--to', `${Math.round(b.left + w * 0.467 - (a.left + tok.offsetWidth / 2))}px`);
+    tok.style.setProperty('--ty', `${Math.round(b.bottom - h * 0.323 - (a.bottom - tok.offsetHeight / 2))}px`);
+    track.classList.toggle('stacked', Math.abs(a.top - b.top) >= 80);
   };
   measure(); addEventListener('resize', measure);
 
   // Watch the moving part, not the whole section, so a tall section on a short screen still plays.
-  const parts = document.querySelectorAll('.track, .bars');
+  const parts = document.querySelectorAll('.track, .bars, .facts');
   if ('IntersectionObserver' in window) {
     const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.closest('section').classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0, rootMargin: '0px 0px -15% 0px' });
     parts.forEach(s => seen.observe(s));
+    // the reading loop rests while it is off screen
+    new IntersectionObserver(([e]) => e.target.closest('section').classList.toggle('away', !e.isIntersecting)).observe(track);
   } else parts.forEach(s => s.closest('section').classList.add('in'));
 
   // On a phone: hand the page to the share sheet (or the clipboard) so it can be opened on the PC.

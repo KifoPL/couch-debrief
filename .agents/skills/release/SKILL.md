@@ -76,6 +76,10 @@ in commits, PRs, tags or notes.
 
 ## 2. Cut the release (after the user's OK)
 
+That OK covers every step below, for a hotfix too: the PR into `main`, the merge, the tag, the merge back and
+deleting the branch. Don't ask again. Stop only if the approved version or changelog text has to change, or
+for a failure you can't fix.
+
 1. Branch `release/X.Y.Z` off `origin/develop` in a worktree.
 2. Insert the approved section into `docs/changelog.md` above the previous release (newest first, below
    the comment). Commit "Add the X.Y.Z changelog". Only release fixes go on this branch from now on.

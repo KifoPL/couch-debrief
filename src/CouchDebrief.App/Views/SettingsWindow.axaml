@@ -270,10 +270,43 @@
                                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignOutLine}" />
                                     <Button Classes="link" Content="Undo" Command="{Binding UndoSignOutCommand}" />
                                 </WrapPanel>
-                                <WrapPanel ItemSpacing="12">
+                                <WrapPanel ItemSpacing="12" LineSpacing="4" IsVisible="{Binding ShowSignInButton}">
                                     <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
                                     <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding CopilotHint}" IsVisible="{Binding ShowCopilotHint}" />
                                 </WrapPanel>
+                                <StackPanel Classes="swap" IsVisible="{Binding ShowRuntimeStart}">
+                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeStart}">
+                                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding Runtime.Error}" IsVisible="{Binding Runtime.HasError}" />
+                                        <WrapPanel ItemSpacing="12" LineSpacing="4">
+                                            <Button Content="{Binding Runtime.DownloadLabel}" Command="{Binding Runtime.StartCommand}" ToolTip.Tip="github.com/github/copilot-cli" />
+                                            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="From GitHub, once. Then you sign in." IsVisible="{Binding ShowRuntimeHint}" />
+                                            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="The files go when Couch Debrief restarts." IsVisible="{Binding Runtime.RemovedInUse}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Classes="swap" IsVisible="{Binding ShowRuntimeBusy}">
+                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeBusy}">
+                                        <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Runtime.Percent}"
+                                                     AutomationProperties.Name="Downloading Copilot" />
+                                        <WrapPanel ItemSpacing="16">
+                                            <TextBlock Classes="muted" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Runtime.Line}" AutomationProperties.LiveSetting="Polite" />
+                                            <Button Classes="link" Content="Cancel" AutomationProperties.Name="Cancel the download" Command="{Binding Runtime.CancelCommand}" IsVisible="{Binding Runtime.CanCancel}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <WrapPanel ItemSpacing="16" IsVisible="{Binding ShowInstalled}">
+                                    <TextBlock Classes="muted" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Runtime.InstalledLine}" />
+                                    <Button Classes="link" Content="Remove" AutomationProperties.Name="Remove Copilot's files" Command="{Binding AskRemoveCommand}" />
+                                </WrapPanel>
+                                <StackPanel Classes="swap" IsVisible="{Binding ShowSignedOutConfirm}">
+                                    <StackPanel Spacing="4" IsVisible="{Binding ShowSignedOutConfirm}">
+                                        <TextBlock TextWrapping="Wrap" Text="Remove Copilot's files? You can download them again." />
+                                        <WrapPanel ItemSpacing="16">
+                                            <Button Classes="link" Content="{Binding RemoveLabel}" Command="{Binding RemoveRuntimeCommand}" />
+                                            <Button Classes="link" Content="Keep it" Command="{Binding KeepRuntimeCommand}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Classes="swap" IsVisible="{Binding IsBusy}">
@@ -299,9 +332,38 @@
                                     <Run Text="Signed in as " /><Run FontWeight="SemiBold" Text="{Binding CopilotLogin}" /><Run Text="." />
                                 </TextBlock>
                                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignedInLine}" />
-                                <WrapPanel ItemSpacing="16" Margin="0,4,0,0">
+                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeStart}">
+                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeStart}">
+                                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding Runtime.Error}" IsVisible="{Binding Runtime.HasError}" />
+                                        <WrapPanel ItemSpacing="12" LineSpacing="4">
+                                            <Button Content="{Binding Runtime.DownloadLabel}" Command="{Binding Runtime.StartCommand}" ToolTip.Tip="github.com/github/copilot-cli" />
+                                            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="The files go when Couch Debrief restarts." IsVisible="{Binding Runtime.RemovedInUse}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeBusy}">
+                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeBusy}">
+                                        <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Runtime.Percent}"
+                                                     AutomationProperties.Name="Downloading Copilot" />
+                                        <WrapPanel ItemSpacing="16">
+                                            <TextBlock Classes="muted" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Runtime.Line}" AutomationProperties.LiveSetting="Polite" />
+                                            <Button Classes="link" Content="Cancel" AutomationProperties.Name="Cancel the download" Command="{Binding Runtime.CancelCommand}" IsVisible="{Binding Runtime.CanCancel}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                                <WrapPanel ItemSpacing="16" Margin="0,4,0,0" IsVisible="{Binding ShowLinks}">
                                     <Button Classes="link" Content="Sign out" Command="{Binding SignOutCommand}" />
+                                    <Button Classes="link" Content="Remove download" Command="{Binding AskRemoveCommand}" IsVisible="{Binding CanRemove}" />
                                 </WrapPanel>
+                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowSignedInConfirm}">
+                                    <StackPanel Spacing="4" IsVisible="{Binding ShowSignedInConfirm}">
+                                        <TextBlock TextWrapping="Wrap" Text="Remove Copilot's files? You stay signed in, but takes stop." />
+                                        <WrapPanel ItemSpacing="16">
+                                            <Button Classes="link" Content="{Binding RemoveLabel}" Command="{Binding RemoveRuntimeCommand}" />
+                                            <Button Classes="link" Content="Keep it" Command="{Binding KeepRuntimeCommand}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </StackPanel>
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>

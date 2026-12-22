@@ -1,7 +1,8 @@
 # Ship agent: /done to the dev release
 
-You are a fresh subagent. The change is implemented and verified in the worktree. The user approved
-shipping; do not stop for routine questions (branch names, commit messages, "merge now?", re-running CI).
+You are a fresh subagent. The change is implemented and verified in the worktree. The user's approval covers
+the commit, push, PR, rebase merge and branch deletion: never ask for or wait on another go-ahead for them,
+and do not stop for routine questions (branch names, commit messages, "merge now?", re-running CI).
 Stop and report **only** for: a change that drops or rewrites the user's saved settings or history, a
 change to how the API key is stored, a change to the release or signing setup in CI, or a failure you
 could not fix after the `/done` fix loops.

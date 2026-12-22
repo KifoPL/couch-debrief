@@ -43,6 +43,8 @@ public sealed record Settings
     public string? CopilotTokenProtected { get; init; }
     /// <summary>The signed-in GitHub login, so Settings can show it without a network call.</summary>
     public string? CopilotLogin { get; init; }
+    /// <summary>The player cancelled or removed the Copilot download: it never starts by itself again until they press Download.</summary>
+    public bool CopilotDownloadDeclined { get; init; }
     /// <summary>The coach talks through the player's ChatGPT plan (Sign in with ChatGPT) instead of the endpoint above, which stays saved for switching back.</summary>
     public bool UseChatGpt { get; init; }
     /// <summary>The issued client id and the OAuth tokens (as JSON), encrypted exactly like <see cref="AiKeyProtected"/>.</summary>

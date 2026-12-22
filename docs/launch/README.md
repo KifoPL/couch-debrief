@@ -4,9 +4,9 @@ Everything to announce Couch Debrief once the repository is public (#39).
 
 ## Media
 
-- `coach-loop.gif` (640 px, 18 s, 1.5 MB): the coach switching tones on couchdebrief.com, then "You save a replay" and the
-  dashboard. For the README, GitHub and Discord.
-- `coach-loop.mp4` (1280×720, 1 MB): the same loop for Reddit, X and anywhere that plays video.
+- `coach-loop.gif` (640 px, 23 s, 1.5 MB): the coach switching tones on couchdebrief.com, then how it works: the replay
+  reaches the coach and gets read. For the README, GitHub and Discord.
+- `coach-loop.mp4` (1280×720, 1.4 MB): the same loop for Reddit, X and anywhere that plays video.
 - `site/assets/share-card.png`: the link preview card. Also upload it as the repository's social preview
   (Settings, General, Social preview).
 - In the app, any take can be saved as a 1200×630 picture (Save as image under the take). Real takes from real games are

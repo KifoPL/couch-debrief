@@ -83,7 +83,7 @@ public partial class SettingsViewModel
     public partial bool PendingSignOut { get; set; }
 
     partial void OnPendingSignOutChanged(bool value) => Error = null;
-    partial void OnStateChanged(CopilotState value) => Error = null;
+    partial void OnStateChanged(CopilotState value) { Error = null; ConfirmingRemove = false; RaiseRuntime(); }
 
     public bool IsCopilotProvider { get => Provider is { IsCopilot: true }; set { if (value) Provider = AiProvider.Copilot; } }
     public bool ShowKeyFields => Provider is { IsPlan: false };
@@ -107,7 +107,9 @@ public partial class SettingsViewModel
     public string DeviceHost => VerificationUri.Replace("https://", "");
     public string BusyLine => State == CopilotState.Checking ? "Checking your Copilot plan…" : "Waiting for you to approve it on GitHub…";
 
-    public string SignedInLine => CopilotPlan is { } plan ? $"{plan}. Takes count against your plan." : "Takes count against your Copilot plan.";
+    public string SignedInLine => Runtime.IsBusy || Runtime.HasError ? "Copilot is a separate download now. You stay signed in."
+        : !Runtime.IsReady ? $"{Runtime.Absent}, so there are no takes."
+        : CopilotPlan is { } plan ? $"{plan}. Takes count against your plan." : "Takes count against your Copilot plan.";
 
     public string? CopilotError => State switch
     {
@@ -129,6 +131,8 @@ public partial class SettingsViewModel
     [RelayCommand]
     async Task SignIn()
     {
+        Runtime.CheckStillThere(); // the plan check needs it; without it the download shows again
+        if (!Runtime.IsReady) return;
         _signIn?.Cancel();
         var cts = _signIn = new CancellationTokenSource();
         Provider = AiProvider.Copilot;
@@ -157,10 +161,12 @@ public partial class SettingsViewModel
         catch (Exception e) when (_signIn == cts)
         {
             _turnedDown = (e as CopilotSignInException)?.Login;
+            Runtime.CheckStillThere();
             State = e switch
             {
                 CopilotSignInException s => s.State,
                 HttpRequestException => CopilotState.Offline,
+                CoachTakeException { Kind: TakeState.NoRuntime } => CopilotState.SignedOut, // removed meanwhile: the download shows again
                 _ => CopilotState.Failed, // the SDK or its runtime failed in a way we don't know
             };
         }
@@ -221,6 +227,11 @@ public partial class SettingsViewModel
     bool BlockCopilotSave()
     {
         if (State == CopilotState.SignedIn) return false;
+        if (ShowGate)
+        {
+            Error = Runtime.IsBusy ? "Wait for the download, then sign in with GitHub." : "Download Copilot and sign in first, or pick another provider.";
+            return true;
+        }
         Error = IsBusy || State == CopilotState.Starting ? "Finish signing in on GitHub first." : "Sign in with GitHub first, or pick an API key provider.";
         return true;
     }

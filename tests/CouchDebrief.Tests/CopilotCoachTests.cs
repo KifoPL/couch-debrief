@@ -45,6 +45,10 @@ public class CopilotCoachTests
     }
 
     [Fact]
+    public async Task Without_the_runtime_a_take_waits_for_it_instead_of_failing() =>
+        Assert.Equal(TakeState.NoRuntime, (await Assert.ThrowsAsync<CoachTakeException>(() => CopilotCoach.AskAsync(Token, "s", "u", default))).Kind);
+
+    [Fact]
     public async Task A_spent_allowance_at_the_check_still_is_a_plan() =>
         Assert.Equal("example-player", (await CopilotCoach.CheckPlanAsync(Token, default, Failing("session", "HTTP 402 Payment Required"))).Login);
 
