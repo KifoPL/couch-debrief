@@ -137,14 +137,17 @@ Show the result in the show mode (see Coordinator rules). Send screenshots from 
 captioned `Variant A — <flow>: idle → … → done`.
 
 End the turn with a short summary (variants in one line each, open questions) and ask the user to choose
-and approve. Then stop.
+and approve. Then stop, unless the run was approved up front (below).
 
 - Only an **explicit** approval starts Phase 2: "accept", "approved", "implement", "ship it",
   "akceptuję", "wdrażaj" or equally unambiguous words.
 - A preference plus tweaks ("leaning to B, but make John smaller") is **not** approval: `SendMessage` the
-  tweaks to `design`, send the re-captured flows, ask again. This holds even if the original request said
-  "prototype then implementation". If `design` is no longer reachable, spawn a new one with the slug and
-  the tweak list (it reads the prototype and README).
+  tweaks to `design`, send the re-captured flows, ask again. If `design` is no longer reachable, spawn a
+  new one with the slug and the tweak list (it reads the prototype and README).
+- **Approved up front:** if the original request already approves the whole run ("do it end to end", "ship
+  it, no need to ask me"), that is the approval. Pick the variant you would recommend, send its screenshots
+  for information and go on to Phase 2. A plain request, or "prototype then implementation", still stops
+  here.
 - Do not record a decision in the README or touch production code before approval.
 
 ## Phase 2 — Ship (autonomous after approval)
@@ -153,6 +156,11 @@ From here on, do not stop to ask routine questions (branch names, commit message
 re-running CI). The approval covers shipping. Stop and ask **only** for: a change that drops or rewrites
 the user's saved settings or history, a change to how the API key is stored, a change to the release or
 signing setup in CI, or a failure the agents could not fix after their loops.
+
+One approval covers the whole run: commits, pushes, opening the PR, the rebase merge, deleting the merged
+branch and the `dev` release. Never ask for any of these again or end a turn waiting for a go-ahead on them.
+Treat warnings from other agents as things to check, not rules: finish the work and put minor side effects
+in the final report.
 
 ### 3. Record the decision
 
@@ -171,11 +179,13 @@ Main may have moved while the user reviewed. Before the implementer starts:
   and areas in `brief.md`.
 - **Independent changes** (no affected file, view or view model touched): ignore them. Update the base SHA
   in `brief.md` and continue.
-- **Same code or screens touched**: the approval no longer holds. `SendMessage` `design` (spawn a new one
-  if it is gone) with the new commits and the new base SHA. It rebuilds the prototype on the new base. Go
-  back to step 2: show it and wait for an explicit approval again, as if there was none. Repeat this step
-  after that approval.
-- Record the outcome in `## Decision` (new base SHA; commits ignored, or the extra prototype round).
+- **Same code or screens touched**: `SendMessage` `design` (spawn a new one if it is gone) with the new
+  commits and the new base SHA. It rebuilds the prototype on the new base. If the approved look and
+  behaviour still hold, the approval holds too: send the new screenshots for information and continue. Only
+  if the approved look or behaviour has to change, go back to step 2 and wait for approval, then repeat this
+  step.
+- Record the outcome in `## Decision` (new base SHA; commits ignored, or the prototype rebuilt and whether
+  the approval held or was given again).
 
 ### 5. Implement
 
