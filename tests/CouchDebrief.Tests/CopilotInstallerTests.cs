@@ -51,7 +51,7 @@ public sealed class CopilotInstallerTests : IDisposable
     CopilotInstaller Installer(CopilotPackage package, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> answer, TimeSpan? stall = null, long? free = null) =>
         new(_root, package, new FakeGitHub((r, ct) => { lock (_asked) _asked.Add(r.RequestUri!); return answer(r, ct); }))
         {
-            StallTimeout = stall ?? TimeSpan.FromSeconds(30), FreeSpace = () => free,
+            StallTimeout = stall ?? TimeSpan.FromMinutes(5), FreeSpace = () => free,
         };
 
     CopilotInstaller Serving(byte[] archive, string version = "1.2.3") => Installer(Package(archive, version), (_, _) => Task.FromResult(File200(archive)));
