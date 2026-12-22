@@ -9,15 +9,19 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
-## [Unreleased]
+## [0.4.0] - 2026-12-22
 
-### Changed
-- GitHub Copilot is a separate download now: pick it in Settings and press Download (112 MB, once, straight from GitHub).
-  The installer shrinks from 214 MB to 56 MB. If you are already signed in, you stay signed in, and with Copilot
-  as your current pick the download starts by itself, unless you cancelled or removed it before (#82).
+John talks like a person now, and the installer is a quarter of its old size.
 
 ### Added
 - Remove Copilot's files in Settings to get 287 MB back (#82).
+
+### Changed
+- The coach's takes are shorter and sound like a person talking, with the odd meme or joke (#87).
+- The AI now gets an explanation of each stat, so it's less likely to mix them up (#87).
+- GitHub Copilot is a separate download now: pick it in Settings and press Download (112 MB, once, straight from GitHub).
+  The installer shrinks from 214 MB to 56 MB. If you are already signed in, you stay signed in, and with Copilot
+  as your current pick the download starts by itself, unless you cancelled or removed it before (#82).
 
 ### Fixed
 - In a narrow window, the change next to your shot accuracy is no longer cut off.
