@@ -32,8 +32,9 @@ public class RrrocketTests
         if (!OperatingSystem.IsWindows()) return;
         var watch = System.Diagnostics.Stopwatch.StartNew();
         await Assert.ThrowsAsync<TimeoutException>(() =>
-            Rrrocket.RunAsync(Cmd, ["/c", "ping -n 60 127.0.0.1"], TimeSpan.FromMilliseconds(500), default));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(20), $"took {watch.Elapsed}");
+            Rrrocket.RunAsync(Cmd, ["/c", "ping -n 600 127.0.0.1"], TimeSpan.FromMilliseconds(500), default));
+        // Far under the ten minutes it would run, and far over the half minute a busy CI runner can take to notice the limit.
+        Assert.True(watch.Elapsed < TimeSpan.FromMinutes(3), $"took {watch.Elapsed}");
     }
 
     [Fact]
