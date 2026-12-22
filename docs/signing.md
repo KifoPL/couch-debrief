@@ -3,16 +3,27 @@
 Builds are not code-signed yet, so Windows SmartScreen warns on first run ("More info", then "Run anyway"). The site,
 README and release notes say so.
 
-The plan is the free [SignPath Foundation](https://signpath.org/) program for open-source projects. It needs a public
-repository, so it is applied for after the repository goes public (#39). Paid options (Azure Artifact Signing, about
-USD 10 a month and only for businesses in Poland, or an OV certificate) are not worth it for a free project.
+The plan is the free [SignPath Foundation](https://signpath.org/) program for open-source projects. Paid options
+(Azure Artifact Signing, about USD 10 a month and only for businesses in Poland, or an OV certificate) are not worth it
+for a free project.
 
-## Once the repository is public
+## Before applying
+
+Checked on 2026-12-22 against https://signpath.org/terms:
+
+- **No proprietary code in the package.** The installer and zip carry the GitHub Copilot runtime, which is under the
+  proprietary GitHub Copilot CLI License. This has to be settled first, for example by downloading the runtime when a
+  player picks Copilot instead of shipping it.
+- **Reputation.** SignPath decides case by case whether a project is known well enough, and the form asks for evidence.
+- **Two-factor login** on GitHub and SignPath for everyone on the team.
+- **Code signing policy** on the home and download pages: the README has it.
+
+## Applying
 
 1. Apply at https://signpath.org/apply with the repository URL. They check the project (OSI licence, active, builds
-   from source in CI, releases on GitHub) and the code signing policy below.
-2. Add a "Code signing policy" section to the README as SignPath asks (who can sign, that only CI release builds are
-   signed, and the privacy note that the app sends nothing unless the coach is set up).
+   from source in CI, releases on GitHub) and the README's code signing policy.
+   A maintainer has to send it: it asks for their name and email, agreement to the code of conduct, and a reCAPTCHA.
+2. Keep the "Code signing policy" section in the README true as things change.
 3. When accepted, SignPath sets up an organization and project. Add the CI user's API token as the repository secret
    `SIGNPATH_API_TOKEN` and the organization id as the variable `SIGNPATH_ORGANIZATION_ID`.
 4. In `.github/workflows/ci.yml`, after the build uploads the unsigned package, add a job that runs
