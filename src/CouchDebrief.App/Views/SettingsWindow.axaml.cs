@@ -71,11 +71,11 @@ public partial class SettingsWindow : Window
         CoachSection.GetVisualDescendants().OfType<RadioButton>().FirstOrDefault()?.Focus(NavigationMethod.Tab);
     }, Avalonia.Threading.DispatcherPriority.Loaded);
 
-    /// <summary>Closing the window mid sign-in stops it: no polling GitHub for a window that is gone.</summary>
+    /// <summary>Closing the window mid sign-in stops it: no polling GitHub for a window that is gone. A Copilot download goes on.</summary>
     protected override void OnClosed(EventArgs e)
     {
         base.OnClosed(e);
-        (DataContext as SettingsViewModel)?.StopSignIn();
+        (DataContext as SettingsViewModel)?.Closed();
     }
 
     protected override void OnKeyDown(KeyEventArgs e)

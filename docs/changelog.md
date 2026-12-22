@@ -9,6 +9,19 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [Unreleased]
+
+### Changed
+- GitHub Copilot is a separate download now: pick it in Settings and press Download (112 MB, once, straight from GitHub).
+  The installer shrinks from 214 MB to 56 MB. If you are already signed in, you stay signed in, and with Copilot
+  as your current pick the download starts by itself, unless you cancelled or removed it before (#82).
+
+### Added
+- Remove Copilot's files in Settings to get 287 MB back (#82).
+
+### Fixed
+- In a narrow window, the change next to your shot accuracy is no longer cut off.
+
 ## [0.3.0] - 2026-12-21
 
 Sign in with ChatGPT to let your plan pay for the coach, share any take, and a smoother first run.

@@ -35,7 +35,13 @@ Windows account, like an API key. Sign out removes them from this PC; to disconn
 
 ### GitHub Copilot
 
-Pick **GitHub Copilot** in Settings and sign in with GitHub: Couch Debrief shows a code, you enter it at
+Pick **GitHub Copilot** in Settings and press **Download · 112 MB**: GitHub's Copilot runtime is not part of Couch
+Debrief, so the app fetches it once, straight from GitHub's own release, and checks it against a SHA-256 pinned in the
+source. It takes 287 MB in `%LOCALAPPDATA%\CouchDebrief`; *Remove* in Settings gives that back. If you are
+already signed in and GitHub Copilot is your current pick, it downloads by itself, unless you cancelled or removed it
+before. You stay signed in.
+
+Then sign in with GitHub: Couch Debrief shows a code, you enter it at
 github.com/login/device and approve the Couch Debrief GitHub App (device flow, no password or key pasted here).
 The coach then talks through the official Copilot SDK (`Microsoft.Copilot.SDK`), model `auto`, with no tools, and
 every take counts against your own Copilot allowance. The token is stored encrypted for your Windows account, like
@@ -45,11 +51,11 @@ an API key. Sign out removes it from this PC; to revoke the app's access too, us
 
 Get it from the [Releases page](https://github.com/KifoPL/couch-debrief/releases):
 
-- `CouchDebrief-win-Setup.exe` installs it for your Windows account (no admin), with a Start menu entry and an
+- `CouchDebrief-win-Setup.exe` (56 MB) installs it for your Windows account (no admin), with a Start menu entry and an
   uninstaller in Apps & features. It checks for a newer release on start and offers "Update and restart".
-- `CouchDebrief-win-Portable.zip` is the same app to unzip anywhere and run `Couch Debrief.exe`.
+- `CouchDebrief-win-Portable.zip` (49 MB) is the same app to unzip anywhere and run `Couch Debrief.exe`.
 
-Both are self-contained (no .NET install needed, the GitHub Copilot runtime included) and not code-signed yet,
+Both are self-contained (no .NET install needed) and not code-signed yet,
 so SmartScreen warns on first run: click **More info**, then **Run anyway**. Free signing through SignPath Foundation is planned ([docs/signing.md](docs/signing.md)).
 
 Every push to `develop` also updates the **dev** pre-release with `CouchDebrief-dev-Setup.exe` and
@@ -74,6 +80,8 @@ signed under this policy: free code signing provided by [SignPath.io](https://si
 
 - Replays never leave your PC, and there is no account and no analytics.
 - The app contacts GitHub on start to check for a newer release.
+- If you pick GitHub Copilot, the app downloads the Copilot runtime from GitHub (`github.com/github/copilot-cli`), again
+  when an update of Couch Debrief needs a newer one. Nobody else gets that download.
 - With the coach on, stats from your games go to the AI you picked, under its own privacy policy:
   [OpenAI](https://openai.com/policies/privacy-policy/) for ChatGPT,
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for Copilot, or
@@ -96,8 +104,9 @@ dotnet tool restore
 dotnet cake --target=Package
 ```
 
-The first build downloads rrrocket from its GitHub release into `obj/`, and the GitHub Copilot runtime
-(~118 MB, from the github/copilot-cli release the pinned SDK names) for win-x64.
+The first build downloads rrrocket from its GitHub release into `obj/`. The GitHub Copilot runtime is never part of a
+build: the Cake build fails if a file of it lands in the output or the packages. Its version, size and SHA-256 are
+pinned in `CopilotInstaller.cs` and change together with the `Microsoft.Copilot.SDK` version.
 
 The replay metrics are checked against the output of the original Python script. Those tests need real
 replays, which are not in git: set `RL_REPLAY_DIR` to a folder that holds them plus a `parity/` folder with the script output (see `PythonParityTests.cs`; and, outside Windows, have
@@ -120,8 +129,9 @@ Rocket League is a trademark of Psyonix LLC.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it). The bundled GitHub Copilot runtime is
-under the [GitHub Copilot CLI License](src/CouchDebrief.App/GitHub-Copilot-CLI-LICENSE.md), shipped next to `CouchDebrief.exe`.
+MIT, see [LICENSE](LICENSE). rrrocket is MIT too (license shipped next to it). The GitHub Copilot runtime is not
+part of the app: players who pick Copilot get it from GitHub under the
+[GitHub Copilot CLI License](https://github.com/github/copilot-cli/blob/main/LICENSE.md), and its license file stays with it.
 Everything else the app ships or builds on is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ## Contributing

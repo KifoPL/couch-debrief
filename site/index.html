@@ -639,7 +639,7 @@
     <ul class="leaves">
       <li><b>Your replays: never.</b> They are read where the game saves them and stay there.</li>
       <li><b>The coach gets your stats, without player names.</b> With the coach on, that game's stats go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. With the coach off, no game data is sent.</li>
-      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates.</li>
+      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates, and downloads Copilot from there if you pick it.</li>
     </ul>
   </section>
 
@@ -651,7 +651,7 @@
       <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there.</p></details>
       <details><summary>Will it cost me FPS?</summary><p>It sleeps in the tray and only watches the replay folder while you play. A replay is read after you save it, in a few seconds, not during the match.</p></details>
       <details><summary>Is it safe for my account?</summary><p>It never touches the running game: no injection, no reading its memory, no changes to its files. It checks whether Rocket League is running and reads the replays the game already saved, like any replay viewer.</p></details>
-      <details><summary>Why is the download so big?</summary><p>It carries everything it needs, so you install nothing else. Over half of it is the GitHub Copilot runtime, which makes Copilot sign-in work out of the box; the rest is .NET and the replay reader.</p></details>
+      <details><summary>How big is the download?</summary><p>The installer is 56 MB and carries everything the app needs, so you install nothing else. Only if you pick GitHub Copilot as your coach's AI does the app fetch one more thing: GitHub's own Copilot runtime, 112 MB, once, straight from GitHub. It takes 287 MB on your disk, and Settings can remove it.</p></details>
       <details><summary>What does the coach cost?</summary><p>The app, the stats and the Next game fix are free. The takes come from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. One take is one short request.</p></details>
       <details><summary>Why does Windows warn me?</summary><p>Couch Debrief is not code-signed yet, so SmartScreen does not know it. Click <b>More info</b>, then <b>Run anyway</b>. It asks once. <a href="#smartscreen">See the two clicks</a>.</p></details>
     </div>

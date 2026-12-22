@@ -46,6 +46,8 @@ install, including the Run key. A loose `dotnet publish` folder does not, on pur
 | Rocket League detection | copy a harmless exe (`ping.exe`) to a stand-in name, run `GameWatcher` on that name with a scratch replay folder | `GameRunningChanged(True)` within a poll, `ReplaySaved` for a replay copied in, `GameRunningChanged(False)` the moment it exits | pass with a stand-in name (`RocketLeagueE2E.exe`); the app's name is `RocketLeague` (`RocketLeague.Definition()`); the real name was not used because two Couch Debrief copies of the user were running |
 | A real replay | copy one or two replays from `Documents\My Games\Rocket League\TAGame\Demos` to a scratch folder; find the player, analyze, build the coach prompt | player found, metrics, prompt | pass: 2 replays (2v2 loss 1-4, 2v2 win 4-3), same results as the app's history |
 | AI coach | a live call | a take | not run: needs a real key |
+| Copilot download | on a PC without `%LOCALAPPDATA%\CouchDebrief\copilot-runtime`: Settings, GitHub Copilot, Download, sign in, save a replay | progress, "Installed v…", the code, then a take | new since this run: needs a real Copilot plan |
+| Copilot after an update | signed in to Copilot on 0.3.0, install the new version, start it | still signed in, the download runs by itself, the next take comes | new since this run |
 
 ## Found and fixed in this run
 

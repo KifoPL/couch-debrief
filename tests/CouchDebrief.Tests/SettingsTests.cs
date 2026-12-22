@@ -30,6 +30,18 @@ public sealed class SettingsTests : IDisposable
     }
 
     [Fact]
+    public void A_copilot_file_from_before_the_download_loads_unchanged_and_the_players_no_is_kept()
+    {
+        File.WriteAllText(_path, """{ "UseCopilot": true, "CopilotLogin": "example-player", "CopilotTokenProtected": "t", "CoachFirstName": "Agnes" }""");
+        var s = Settings.Load(_path);
+        Assert.Equal(new Settings { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "t", CoachFirstName = "Agnes" }, s);
+        Assert.False(s.CopilotDownloadDeclined);
+
+        (s with { CopilotDownloadDeclined = true }).Save(_path);
+        Assert.Equal(s with { CopilotDownloadDeclined = true }, Settings.Load(_path));
+    }
+
+    [Fact]
     public void An_empty_file_keeps_every_default()
     {
         File.WriteAllText(_path, "{}");

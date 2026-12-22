@@ -11,9 +11,9 @@ for a free project.
 
 Checked on 2026-12-22 against https://signpath.org/terms:
 
-- **No proprietary code in the package.** The installer and zip carry the GitHub Copilot runtime, which is under the
-  proprietary GitHub Copilot CLI License. This has to be settled first, for example by downloading the runtime when a
-  player picks Copilot instead of shipping it.
+- **No proprietary code in the package.** Settled: the GitHub Copilot runtime, which is under the proprietary GitHub
+  Copilot CLI License, is no longer in the installer or the zip. The app downloads it from GitHub when a player picks
+  Copilot, and the build fails if a file of it gets into the package.
 - **Reputation.** SignPath decides case by case whether a project is known well enough, and the form asks for evidence.
 - **Two-factor login** on GitHub and SignPath for everyone on the team.
 - **Code signing policy** on the home and download pages: the README has it.

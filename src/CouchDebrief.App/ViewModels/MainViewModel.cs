@@ -56,8 +56,9 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 /// <summary>What John is doing: picks his clip in the header and his tray icon.</summary>
 public enum JohnState { Idle, Watching, Notes, Roasting }
 
-/// <summary>UsedUp: the plan's allowance is spent (Copilot's comes back on the 1st; ChatGPT names no reset time), so nothing retries.</summary>
-public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, UsedUp, Failed }
+/// <summary>UsedUp: the plan's allowance is spent (Copilot's comes back on the 1st; ChatGPT names no reset time), so nothing retries.
+/// NoRuntime: waits for the Copilot download, then asks by itself.</summary>
+public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, UsedUp, Failed, NoRuntime }
 
 /// <summary>Why the coach could not answer: a bad key, rate limited (with the server's wait, if it gave one), or failed.</summary>
 public sealed class CoachTakeException(TakeState kind, TimeSpan? retryAfter = null) : Exception(kind.ToString())
@@ -112,12 +113,20 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [NotifyPropertyChangedFor(nameof(Coach), nameof(NoKeyLine), nameof(AskStartup))]
     public partial Settings Settings { get; set; } = settings;
 
-    partial void OnSettingsChanged(Settings value)
+    /// <summary>Everything that decides which AI is asked, and with what.</summary>
+    static object AiSetup(Settings s) =>
+        (s.UseCopilot, s.CopilotTokenProtected, s.UseChatGpt, s.ChatGptTokenProtected, s.ChatGptPlanUsage, s.AiKeyProtected, s.AiBaseUrl, s.AiModel);
+
+    partial void OnSettingsChanged(Settings oldValue, Settings newValue)
     {
         NotifyHero();
+        // Only a new setup can turn a refused take into a good one; settings are also saved for a name, a folder or a download answer.
+        if (AiSetup(oldValue).Equals(AiSetup(newValue))) return;
         // A key was just added or fixed in Settings: the newest game gets its take now.
         if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
         if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey && !_summaryWaits) _ = AskSummary();
+        if (RuntimeBlocks) FetchRuntimeIfNeeded(); // back on Copilot, still signed in, without its files
+        else AskWaiting(); // another provider picked while Copilot was downloading
     }
 
     [ObservableProperty]
@@ -161,6 +170,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // Rocket League starting begins a new session; closing it ends this one and brings up its summary.
         if (value) StartSession();
         else { _sessionEnd = Clock(); _ = EndSession(); }
+        if (!value && !DownloadsDuringGame) FetchRuntimeIfNeeded(); // it waited for the game to close
         Refresh();
     }
 
@@ -339,7 +349,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
-                     nameof(HeroShare), nameof(HeroCanShare)])
+                     nameof(HeroShare), nameof(HeroCanShare), nameof(HeroBarMoves), nameof(HeroBarValue)])
             OnPropertyChanged(n);
     }
 
@@ -357,7 +367,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>Roasting while his take holds the bubble; taking notes from the replay landing until the take is in (errors leave
     /// notes); watching while the game runs.</summary>
     public JohnState JohnState => HeroTakes ? JohnState.Roasting
-        : Latest is { Reading: true } or { TakeState: TakeState.Pending } ? JohnState.Notes
+        : Latest is { Reading: true } or { TakeState: TakeState.Pending } || TakeWaits && Runtime.IsBusy ? JohnState.Notes
         : GameRunning ? JohnState.Watching : JohnState.Idle;
 
     /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss, proud after a win, watching an update
@@ -379,6 +389,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         _ => HeroSums ? SessionMood : JohnUpdates ? JohnUpdateFace : Mood.ToString().ToLowerInvariant(),
     };
     public string HeroNote => JohnUpdates ? Update == UpdateStage.Available ? $"You're on {AppVersion}." : UpdateLine
+        : HeroRuntime ? RuntimeNote
         : HeroSession
         ? SummaryState is TakeState.Ready or TakeState.None ? $"{When}: {SummaryRecord}." : SummaryNote
         : Latest is { } l
@@ -389,8 +400,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             _ => l.TakeNote,
         }
         : Status;
-    public bool HeroPending => JohnUpdates ? Update == UpdateStage.Downloading : HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
-    public string HeroAction => JohnUpdates ? UpdateAction : Action(HeroSession ? SummaryState : Latest?.TakeState);
+    public bool HeroPending => JohnUpdates ? Update == UpdateStage.Downloading : HeroRuntime ? Runtime.IsBusy : HeroSession ? SummaryState == TakeState.Pending : Latest is { TakeState: TakeState.Pending };
+    public string HeroAction => JohnUpdates ? UpdateAction : HeroRuntime ? RuntimeAction : Action(HeroSession ? SummaryState : Latest?.TakeState);
     public bool HeroHasAction => HeroAction.Length > 0;
 
     string Action(TakeState? state) => state switch
@@ -425,6 +436,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void RunHeroAction()
     {
         if (JohnUpdates) { _ = RunUpdate(); return; }
+        if (HeroRuntime) { _ = Runtime.Start(); return; }
         if (ChatGptUsedUp) { OpenUrl(SettingsViewModel.GptUsageUrl); return; }
         if (HeroSession)
         {
@@ -442,11 +454,19 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         if (entry.Game is not { } game) return;
         var ask = ++entry.Asks;
+        if (Settings.UseCopilot) Runtime.CheckStillThere();
         if (NeedsKey)
         {
             // Only the newest game asks for a key; older ones stay quiet.
             foreach (var r in Replays.Where(r => r != entry && r.TakeState == TakeState.NoKey)) SetTake(r, TakeState.None);
             SetTake(entry, TakeState.NoKey);
+            return;
+        }
+        if (RuntimeBlocks)
+        {
+            foreach (var r in Replays.Where(r => r != entry && r.TakeState == TakeState.NoRuntime)) SetTake(r, TakeState.None);
+            SetTake(entry, TakeState.NoRuntime);
+            FetchRuntimeIfNeeded(); // each saved game tries a failed download again
             return;
         }
         if (AskCoach is null) return;
@@ -471,6 +491,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 if (ask != entry.Asks) return; // "Try now" already asked again
             }
             await AskTake(entry, ct, autoRetry: false); // retries once by itself; after that it waits for "Try now"
+        }
+        catch (CoachTakeException e) when (e.Kind == TakeState.NoRuntime && ask == entry.Asks)
+        {
+            // Copilot was removed after the take was asked: it waits for the next download. Already back: asked once more.
+            Runtime.CheckStillThere();
+            if (RuntimeBlocks || autoRetry) await AskTake(entry, ct, autoRetry: false);
+            else SetTake(entry, TakeState.Failed);
         }
         catch (CoachTakeException e) when (ask == entry.Asks) { SetTake(entry, e.Kind); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && ask == entry.Asks) { SetTake(entry, TakeState.Timeout); }
@@ -807,11 +834,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     /// <summary>Asks the coach for the summary and tracks the answer. Never throws but for cancellation.</summary>
-    public async Task AskSummary(CancellationToken ct = default)
+    public async Task AskSummary(CancellationToken ct = default, bool autoRetry = true)
     {
         if (Summary is not { } s) return;
         var ask = ++_summaryAsks;
+        if (Settings.UseCopilot) Runtime.CheckStillThere();
         if (NeedsKey) { SetSummary(TakeState.NoKey); return; }
+        if (RuntimeBlocks) { SetSummary(TakeState.NoRuntime); FetchRuntimeIfNeeded(); return; }
         if (AskSession is null) return;
         SetSummary(TakeState.Pending);
         try
@@ -823,6 +852,12 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             SummaryTake = take;
             SetSummary(TakeState.Ready);
             SaveSession(take);
+        }
+        catch (CoachTakeException e) when (e.Kind == TakeState.NoRuntime && ask == _summaryAsks) // as in AskTake
+        {
+            Runtime.CheckStillThere();
+            if (RuntimeBlocks || autoRetry) await AskSummary(ct, autoRetry: false);
+            else SetSummary(TakeState.Failed);
         }
         // No countdown here: a rate-limited summary waits for "Try now".
         catch (CoachTakeException e) when (ask == _summaryAsks) { SetSummary(e.Kind); }

@@ -6,14 +6,22 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.App;
 
 /// <summary>
-/// The coach through the player's own GitHub Copilot plan, with the official Copilot SDK and the runtime bundled next to the app.
+/// The coach through the player's own GitHub Copilot plan, with the official Copilot SDK and the runtime <see cref="CopilotInstaller"/> downloads.
 /// The SDK runs as a plain chat: <see cref="CopilotClientMode.Empty"/>, no tools, every permission request denied, model "auto"
 /// (Copilot Free only allows auto). Usage counts against the signed-in player's allowance.
 /// </summary>
 public static class CopilotCoach
 {
+    /// <summary>The app's own folder, one above Velopack's "current": it survives updates and goes with an uninstall. Tests and manual runs point it elsewhere.</summary>
+    public static string Folder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CouchDebrief");
     /// <summary>Where the runtime keeps its data; never the player's own ~/.copilot.</summary>
-    static string Home => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CouchDebrief", "copilot");
+    static string Home => Path.Combine(Folder, "copilot");
+    /// <summary>The runtime's files.</summary>
+    public static string RuntimeRoot => Path.Combine(Folder, "copilot-runtime");
+    /// <summary>The downloaded copilot-runtime.exe (<see cref="CopilotInstaller.Exe"/>). The app sets it on start.</summary>
+    public static string? RuntimeExe { get; set; }
+    /// <summary>A take or sign-in started the runtime in this process, so Windows won't delete its files before a restart.</summary>
+    public static bool Loaded { get; private set; }
 
     /// <summary>
     /// Asks Copilot with the system and user prompt and returns the reply. <paramref name="token"/> gives the token to use,
@@ -76,6 +84,10 @@ public static class CopilotCoach
 
     static async Task<CopilotClient> StartAsync(string accessToken, CancellationToken ct)
     {
+        if (!File.Exists(RuntimeExe)) throw new CoachTakeException(TakeState.NoRuntime); // removed since the take was asked
+        // The SDK looks here for a runtime it did not ship itself. Set over any value of the player's own: only the pinned version fits the SDK.
+        Environment.SetEnvironmentVariable("COPILOT_CLI_PATH", RuntimeExe);
+        Loaded = true;
         var client = new CopilotClient(new CopilotClientOptions
         {
             Mode = CopilotClientMode.Empty,

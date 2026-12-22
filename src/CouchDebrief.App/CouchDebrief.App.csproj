@@ -7,7 +7,6 @@
     <ApplicationIcon>Assets\couch-debrief.ico</ApplicationIcon>
     <AssemblyName>CouchDebrief</AssemblyName>
     <ImplicitUsings>enable</ImplicitUsings>
-    <!-- Microsoft.Copilot.SDK downloads the Copilot runtime for this RID at build time (~118 MB, cached in obj) and ships it in runtimes\. -->
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <!-- Native AOT: no JIT warm-up and no tiered re-JIT while a game runs, and less memory. Publish needs the C++ build tools. -->
     <PublishAot>true</PublishAot>
@@ -20,10 +19,9 @@
     <InternalsVisibleTo Include="CouchDebrief.Tests" />
   </ItemGroup>
 
-  <!-- The bundled Copilot runtime may be redistributed only with its license: copied from the runtime archive
-       (LICENSE.md of Copilot CLI 1.0.128, the one SDK 2.0.15 downloads). Check it again when the SDK version changes. -->
+  <!-- The runtime version the SDK names, so a test can compare it with the one CopilotPackage.Pinned downloads. -->
   <ItemGroup>
-    <None Include="GitHub-Copilot-CLI-LICENSE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <AssemblyMetadata Include="CopilotCliVersion" Value="$(CopilotCliVersion)" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,7 +34,7 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <!-- Pinned: a release every few days, and its build downloads a matching Copilot runtime. -->
+    <!-- Pinned: a release every few days, and each names a Copilot runtime version: update CopilotPackage.Pinned with it. -->
     <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.15" />
     <PackageReference Include="Svg.Controls.Skia.Avalonia" Version="12.2.0.1" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
