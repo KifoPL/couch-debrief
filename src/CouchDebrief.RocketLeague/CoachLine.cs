@@ -32,29 +32,29 @@ public static class CoachLine
         if (!hasLast && games.Count == 0)
             return gameRunning
                 ? new("I'm watching. Save a replay after your next match and I'll have opinions.", CoachMood.Watching)
-                : new("I haven't seen you play yet. Start the game and save a few replays, then we talk.", CoachMood.Asleep);
+                : new("I haven't seen you play yet. Play a few games and save the replays, and I'll tell you what I see.", CoachMood.Asleep);
 
         if (gameRunning && hasLast && now - last.End < TimeSpan.FromMinutes(10) && now - last.Start >= LongSession)
-            return new($"{Duration(now - last.Start)} straight. Your decisions don't get sharper after hour three. Stand up, drink some water, then queue.",
+            return new($"That's {Duration(now - last.Start)} straight, and we're past hour three. Get up and grab some water before you queue again.",
                 CoachMood.Asleep);
 
         if (!gameRunning && hasLast && now - last.End < RecentlyStopped && last.Length >= LongSession)
-            return new($"{Duration(last.Length)} of Rocket League, finished {Ago(now - last.End)}. That's the day done. Go touch some grass.",
+            return new($"{Duration(last.Length)} of Rocket League, and you finished {Ago(now - last.End)}. That's plenty for one day, so go touch some grass.",
                 CoachMood.Asleep);
 
         if (dated.Count > 0 && now - dated[^1].At < RecentlyStopped && dated[^1].Game.Result == "L" && Dashboard.MateLeft(dated[^1].Game))
-            return new($"Your teammate bailed on that one, {Ago(now - dated[^1].At)}. Not on you. "
-                       + $"It's happened in {stats.LossesMateLeft} of your {stats.Losses} losses this period, so don't read the score.", CoachMood.Shocked);
+            return new($"Your teammate bailed on that one, {Ago(now - dated[^1].At)}, so I'm not holding that loss against you. "
+                       + $"It's happened in {stats.LossesMateLeft} of your {stats.Losses} losses this period.", CoachMood.Shocked);
 
         if (Streak(dated, now, "L") is var losses and >= 3)
-            return new($"{Words(losses)} losses in a row. Queueing tilted is how it becomes {Words(losses + 1).ToLowerInvariant()}. Take five, then one more.",
+            return new($"{Words(losses)} losses in a row. If you're tilted, queueing again is how it gets to {Words(losses + 1).ToLowerInvariant()}, so take five minutes first.",
                 CoachMood.Unimpressed);
 
         if (Streak(dated, now, "W") is var wins and >= 3)
-            return new($"{Words(wins)} wins in a row. Whatever you're doing, don't fix it. Especially not the rotation.", CoachMood.Proud);
+            return new($"{Words(wins)} wins in a row. Whatever you're doing, keep doing it.", CoachMood.Proud);
 
         if (!gameRunning && hasLast && now - last.End >= LongBreak)
-            return new($"{(int)(now - last.End).TotalDays} days off. Ten minutes of free play or a training pack before ranked, or your first games pay for it.",
+            return new($"You've had {(int)(now - last.End).TotalDays} days off. Do ten minutes of free play before ranked so you've shaken the rust off by your first game.",
                 CoachMood.Asleep);
 
         if (games.Count < 5)
@@ -65,17 +65,17 @@ public static class CoachLine
 
         if (gameRunning && hasLast && now.Date == last.Start.Date && now - last.Start < TimeSpan.FromMinutes(15))
             return new(stats.WinRatePct is { } fresh
-                ? $"Fresh session. You win {fresh:0}% of the time, and never the first game cold. Five minutes of free play first."
-                : "Fresh session. Five minutes of free play before your first ranked game.", CoachMood.Watching);
+                ? $"Fresh session. You're winning {fresh:0}% of your games this period, so warm up with five minutes of free play before the first one."
+                : "Fresh session. Warm up with five minutes of free play before your first game.", CoachMood.Watching);
 
         if (stats.BiggestGap is { } gap)
             return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and one stat sets your losses apart from your wins. It's right below.",
                 gap.LossGap >= 0.4 ? CoachMood.Unimpressed : CoachMood.Smug);
 
         return stats.WinRatePct is { } wr
-            ? new($"{wr:0}% wins over {stats.Games} games. Nothing on fire, so pick one thing per game and own it.",
+            ? new($"{wr:0}% wins over {stats.Games} games, and nothing stands out as a problem. Pick one thing to work on each game.",
                 gameRunning ? CoachMood.Watching : CoachMood.Smug)
-            : new("Nothing new to roast. Go play.", gameRunning ? CoachMood.Watching : CoachMood.Smug);
+            : new("I've got nothing new for this period. Play a few games and I'll have a look.", gameRunning ? CoachMood.Watching : CoachMood.Smug);
     }
 
     /// <summary>
@@ -104,10 +104,10 @@ public static class CoachLine
 
     static string Fix(string key) => key switch
     {
-        "missed_shots" => "Fewer hopeful shots from distance; take the touch to set it up first.",
-        "double_commits" => "Call it early, out loud: mine or yours.",
-        "dc_behind" => "Going behind makes you both chase. Down a goal, the second man waits.",
-        "pct_zero_boost" => "You run dry when it goes wrong. Grab small pads on the way back.",
+        "missed_shots" => "Pick a corner before you shoot.",
+        "double_commits" => "Call it before you go, so only one of you goes for the ball.",
+        "dc_behind" => "When you're behind and your teammate's already going, wait for the next ball.",
+        "pct_zero_boost" => "Pick up the small pads on your way back so you don't run out.",
         _ => "Watch that one next game.",
     };
 

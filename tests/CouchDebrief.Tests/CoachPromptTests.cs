@@ -53,7 +53,31 @@ public class CoachPromptTests
             Assert.Contains("No swearing", CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John", tone).System);
         // Attitude only: a quoted example would come back word for word.
         Assert.All(blocks, b => Assert.DoesNotContain('"', b));
-        Assert.Contains("no catchphrases", CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John").System);
+    }
+
+    /// <summary>Issue 84: both prompts describe how the coach talks and what the stats mean, and quote no line a model would repeat.</summary>
+    [Fact]
+    public void Both_prompts_describe_the_voice_and_the_stats_without_an_example_line()
+    {
+        var game = DashboardFixture.Game(At, win: false);
+        foreach (var tone in Enum.GetValues<CoachTone>())
+            foreach (var system in new[] { CoachPrompt.Build(game, "John", tone).System,
+                         CoachPrompt.BuildSession(Baseline.Session([game], [], TimeSpan.FromMinutes(6)), "John", tone).System })
+            {
+                Assert.Contains("saying this out loud", system);
+                Assert.Contains("both went for the same ball", system);
+                Assert.DoesNotContain("catchphrases", system); // sayings and memes are welcome
+                Assert.DoesNotContain('"', system);
+            }
+    }
+
+    [Fact]
+    public void Some_games_invite_a_saying_or_a_meme_and_the_same_game_always_gets_the_same_prompt()
+    {
+        var systems = Enumerable.Range(0, 48).Select(i => CoachPrompt.Build(DashboardFixture.Game(At, win: true, length: 300 + i), "John").System).ToList();
+        Assert.True(systems.Distinct().Count() > 4); // the shape changes too
+        Assert.InRange(systems.Count(s => s.Contains("This time, work in")), 16, 32);
+        Assert.Equal(systems[0], CoachPrompt.Build(DashboardFixture.Game(At, win: true, length: 300), "John").System);
     }
 
     [Fact]
