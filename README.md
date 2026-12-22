@@ -59,6 +59,26 @@ Releases follow git flow (see [CONTRIBUTING](CONTRIBUTING.md#branches-and-releas
 makes CI publish that version, and its notes go into [the changelog](docs/changelog.md). Locally,
 `dotnet tool restore` and `dotnet cake --target=Package` pack the same files into `artifacts/releases`.
 
+## Code signing policy
+
+Releases are not code-signed yet. We are applying to the SignPath Foundation; once accepted, stable releases will be
+signed under this policy: free code signing provided by [SignPath.io](https://signpath.io), certificate by
+[SignPath Foundation](https://signpath.org).
+
+- **What gets signed:** only stable releases that CI builds from this repository, each approved by hand. Third-party
+  files in the package, such as rrrocket, are not signed as ours.
+- **Committers and reviewers:** [KifoPL](https://github.com/KifoPL)
+- **Approvers:** [KifoPL](https://github.com/KifoPL)
+
+### Privacy
+
+- Replays never leave your PC, and there is no account and no analytics.
+- The app contacts GitHub on start to check for a newer release.
+- With the coach on, stats from your games go to the AI you picked, under its own privacy policy:
+  [OpenAI](https://openai.com/policies/privacy-policy/) for ChatGPT,
+  [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for Copilot, or
+  the provider of your API key. With the coach off, no game data is sent.
+
 ## Build
 
 Needs the .NET 10 SDK.
