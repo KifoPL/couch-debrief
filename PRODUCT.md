@@ -16,7 +16,7 @@ Anyone who plays Rocket League, from total beginners to SSLs going pro. Current 
 
 ## Product Purpose
 
-Watch the replays a player already saves and turn them into one concrete thing to fix next game, delivered by a coach with personality. Success (confirmed): the user gets one specific, stat-backed fix per game, and over a week sees that stat move.
+Watch the replays a player already saves and turn them into one concrete thing to fix next game, delivered by a coach with personality. Success (confirmed): the user gets one specific, stat-backed fix when something in the game went wrong, otherwise praise or a word about the teammate and never an invented correction, and over a week sees the stat they fix move.
 
 ## Positioning
 
@@ -40,7 +40,7 @@ Runs locally on your own replays the moment they are saved, no uploading to a we
 
 - Name: Couch Debrief. Domain: couchdebrief.com.
 - Mascot and coach: **John Debrief**, a gamepad analog thumbstick with a face, lounging on a couch, roasting your replays. The surname "Debrief" is fixed; users may rename the first name (Agnes Debrief, Jarvis Debrief).
-- Voice (confirmed): dry and teasing, never mean. Every joke carries a real stat and one fix. No swearing by default. Roast-level settings are planned later.
+- Voice (confirmed): dry and teasing, never mean. Every joke carries a real stat, and one fix when something went wrong. No swearing by default. Roast-level settings are planned later.
 - Not affiliated with Psyonix or Epic Games; never use Rocket League logos or the name in branding.
 - Character must stay original: inspired by the idea of a cheeky animated guide, not a copy of any existing character.
 
