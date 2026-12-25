@@ -9,6 +9,24 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.5.0] - 2026-12-25
+
+John only tells you to fix something when something actually went wrong.
+
+### Changed
+- Win with good numbers and John says keep it up, with no advice attached (#92).
+- Lose because a teammate left early, stood still for 20 seconds or more, or missed far more shots than you, and
+  John puts it down to bad luck instead of correcting you (#92).
+- After any other loss, John gives advice only about something that went wrong in that game. If nothing did, he
+  says so (#92).
+- The session summary follows the same rules (#92).
+- "Next game" and "Fix this next" hide for up to 45 minutes after a take with nothing to fix (#92).
+
+### Fixed
+- John no longer tells you to work on a stat that was better than your usual (#92).
+- With another mode picked on the dashboard, John's advice uses the mode you actually played (#92).
+- After a session, John's face in the window matches his face in the tray (#92).
+
 ## [0.4.0] - 2026-12-22
 
 John talks like a person now, and the installer is a quarter of its old size.
