@@ -31,10 +31,23 @@ public sealed record GameVsUsual(bool Win, int UsualCount, IReadOnlyList<StatVsU
     public string Mode { get; init; } = "";
 }
 
-/// <summary>Tonight's wins against your usual win and tonight's losses against your usual loss.</summary>
+/// <summary>One stat of the session's wins or of its losses.</summary>
+public sealed record SessionStat(bool Win, StatVsUsual Stat);
+
+/// <summary>
+/// Tonight's wins against your usual win and tonight's losses against your usual loss. Losses that came down to a teammate count
+/// in the record, never in <paramref name="InLosses"/>.
+/// </summary>
 public sealed record SessionVsUsual(int Wins, int Losses, TimeSpan Played, GameVsUsual? InWins, GameVsUsual? InLosses)
 {
     public int Games => Wins + Losses;
+    /// <summary>The one stat to work on, from the games' own calls; null when nothing needs fixing.</summary>
+    public SessionStat? Fix { get; init; }
+    /// <summary>Losses that came down to a teammate.</summary>
+    public int TeammateLosses { get; init; }
+    /// <summary>The stat furthest on the good side of usual.</summary>
+    public SessionStat? WentWell => Stats.Where(s => s.Stat.Better).MaxBy(s => s.Stat.Gap);
+    public IEnumerable<SessionStat> Stats => new[] { InWins, InLosses }.OfType<GameVsUsual>().SelectMany(g => g.Stats.Select(s => new SessionStat(g.Win, s)));
 }
 
 /// <summary>
@@ -64,8 +77,12 @@ public static class Baseline
     /// <summary>A 3v3 game is only ever measured against 3v3 games, a 1v1 against 1v1.</summary>
     static bool SameMode(RocketLeagueMetrics a, RocketLeagueMetrics b) => (a.TeamSize ?? 2) == (b.TeamSize ?? 2);
 
-    /// <summary>The session's games against everything saved before it.</summary>
-    public static SessionVsUsual Session(IReadOnlyList<RocketLeagueMetrics> tonight, IReadOnlyList<RocketLeagueMetrics> history, TimeSpan played)
+    /// <summary>
+    /// The session's games against everything saved before it. <paramref name="callOf"/> gives the call already made on a game;
+    /// a game without one is judged here against the games before the session.
+    /// </summary>
+    public static SessionVsUsual Session(IReadOnlyList<RocketLeagueMetrics> tonight, IReadOnlyList<RocketLeagueMetrics> history, TimeSpan played,
+        Func<RocketLeagueMetrics, GameCall?>? callOf = null)
     {
         var files = tonight.Select(g => g.File).ToHashSet();
         // The stats compare tonight's main mode (most games); the record counts every game.
@@ -73,10 +90,21 @@ public static class Baseline
         var main = tonight.Where(g => (g.TeamSize ?? 2) == mode).ToList();
         var before = history.Where(h => !files.Contains(h.File) && (h.TeamSize ?? 2) == mode).ToList();
         var wins = main.Where(g => g.Result == "W").ToList();
-        var losses = main.Where(g => g.Result != "W").ToList();
-        return new(tonight.Count(g => g.Result == "W"), tonight.Count(g => g.Result != "W"), played,
+        var calls = main.Select(g => (Game: g, Win: g.Result == "W", Call: callOf?.Invoke(g) ?? GameCall.For(g, Compare(g, before)))).ToList();
+        var losses = calls.Where(c => !c.Win && !c.Call.OnTeammate).Select(c => c.Game).ToList();
+        var s = new SessionVsUsual(tonight.Count(g => g.Result == "W"), tonight.Count(g => g.Result != "W"), played,
             wins.Count > 0 ? Average(wins, true, before) : null,
-            losses.Count > 0 ? Average(losses, false, before) : null);
+            losses.Count > 0 ? Average(losses, false, before) : null)
+        { TeammateLosses = calls.Count(c => c.Call.OnTeammate) };
+
+        // The stat most games were told to fix, unless over the whole session it went better than usual. Ties: the worse
+        // average, then losses before wins, then the order of Stats (the sort keeps it).
+        int Fixes(SessionStat x) => calls.Count(c => c.Win == x.Win && c.Call.Kind == CallKind.Fix && c.Call.Stat?.Key == x.Stat.Key);
+        return s with
+        {
+            Fix = s.Stats.Where(x => !x.Stat.Better && Fixes(x) > 0)
+                .OrderByDescending(Fixes).ThenBy(x => x.Stat.Gap ?? 0).ThenBy(x => x.Win).FirstOrDefault(),
+        };
     }
 
     static GameVsUsual Average(IReadOnlyList<RocketLeagueMetrics> games, bool win, IReadOnlyList<RocketLeagueMetrics> before)

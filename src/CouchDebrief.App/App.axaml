@@ -99,6 +99,10 @@
             <Setter Property="Foreground" Value="{StaticResource MarigoldBrush}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
+        <!-- John just said there is nothing to fix: the row keeps its place, not its Marigold. -->
+        <Style Selector="ItemsControl.nofix Grid.row.worst TextBlock.name">
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+        </Style>
         <Style Selector="TextBlock.fixtag">
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
