@@ -18,7 +18,7 @@ John only tells you to fix something when something actually went wrong.
 - Lose because a teammate left early, stood still for 20 seconds or more, or missed far more shots than you, and
   John puts it down to bad luck instead of correcting you (#92).
 - After any other loss, John gives advice only about something that went wrong in that game. If nothing did, he
-  says so (#92).
+  leaves it at that (#92).
 - The session summary follows the same rules (#92).
 - "Next game" and "Fix this next" hide for up to 45 minutes after a take with nothing to fix (#92).
 
