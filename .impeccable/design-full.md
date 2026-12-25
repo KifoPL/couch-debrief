@@ -24,7 +24,7 @@ A whole gamepad seen from the front. The two thumbsticks are his eyes, a floatin
 | Ink | `#1D1B38` | text on coral, John's pupils and mouth |
 | Shell (accent) | `#FF5B3A` | John, primary buttons, checked pills, links: brand and action, never "bad" |
 | Shell shade | `#D43D22` | cable lines, accent on light theme |
-| Marigold | `#FFC531` | the fix only: the Next game strip edge and label, the worst wins-vs-losses row; inline errors in Settings |
+| Marigold | `#FFC531` | the fix only: the Next game strip edge and label, the worst wins-vs-losses row (neither while the coach says there is nothing to fix); inline errors in Settings |
 | Couch teal | `#2E9CA3` | the couch in the art |
 | Paper | `#FFF9F2` | primary text, focus rings, today's day bar |
 | Muted text | `#B8B3DB` | secondary text, labels (tinted, never grey) |
@@ -57,18 +57,18 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Mode pills: "2v2 · 3v3 · 1v1", only the modes you have played, in that order, 12 px before the period pills and styled like them. Hidden when there is only one mode. Open on the newest game's mode; everything below them is that mode, except "Played today" and the day bars.
 - Focus: 2 px Paper ring on every custom control.
 - Speech bubble: Cushion fill, no border, radius 18, a 14 px tail pointing at John, Fredoka 22.
-- Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix.
+- Next game strip: Cushion fill, radius 14, 3 px Marigold left edge, "Next game" label in Marigold, one 16 px semibold sentence with the stat and the fix. Hidden, with the "Fix this next" label and the row's Marigold, while a take or a session summary with nothing to fix is in the bubble (45 minutes at most); the row and its numbers stay.
 - Coach tiles (Settings, top of "Your coach"): one radio group of three Cushion tiles side by side (8 px apart), radius 14, Seam border, padding 8,12; the coach's 64 px face, Fredoka 16 first name, 13 px muted pronouns, a 14 px dot top right. John he/him, Jane she/her, Jules they/them; the picked tile shows a typed name. Picked, hover and focus as the tone rows. The name field below renames the picked coach; the header engineer and tone portraits show the picked coach at once.
 - Tone rows (Settings, under "Your coach"): one radio group of three Cushion rows, radius 14, Seam border; 64 px tone portrait, Fredoka 17 name, 13 px muted attitude, a 16 px dot on the right. Picked: Shell border and filled Shell dot, switched at once; hover: muted border.
-- Verdict chip: a game against your usual game with the same result. Seam-outlined pill (radius 10), 12 px semibold muted arrow + word ("↑ Better", "↓ Worse", "≈ Usual", "New bar"); teal text and outline only for Better. Followed by one 13 px sentence with both numbers. Under John's bubble for the newest game and on each session card.
-- Tonight strip: once the game closes, one cushion (padding 18,12) with the session's W/L dots and one 16 px semibold sentence naming the stat that moved most against usual. Sits right under the hero, above the Next game strip; gone when the game starts again.
+- Verdict chip: what the coach's take on this game is about, so it never names another stat: the game against your usual game with the same result, or what a teammate did in a loss. Seam-outlined pill (radius 10), 12 px semibold muted arrow + word ("↑ Better", "↓ Worse", "≈ Usual", "New bar"; "Tough luck", without an arrow, for a loss that came down to a teammate); teal text and outline only for Better. Followed by one 13 px sentence with both numbers, or the fact about the teammate, never a name. Under John's bubble for the newest game and on each session card.
+- Tonight strip: once the game closes, one cushion (padding 18,12) with the session's W/L dots and one 16 px semibold sentence naming the stat the summary is about: the one to fix, else the one that went well. Sits right under the hero, above the Next game strip; gone when the game starts again.
 - Fluent2 theme with the accent palette set to Shell (dark) / Shell shade (light).
 
 ## Layout
 
 - Main window: one scrolling column capped at 880 px. No big title (the window has one) and no footer art.
-- Hero (at most about 150 px): John on the couch on the left (168 x 126), his line in the speech bubble, the watcher status muted under it, Settings top right. John's face follows the line (`CoachMood`: asleep for idle or played too long, unimpressed for a loss streak or a big gap, proud for a win streak, watching while the game runs, shocked when the teammate just left, smug otherwise).
-- Next game strip right under the hero, full width, whenever there is a behaviour gap to fix.
+- Hero (at most about 150 px): John on the couch on the left (168 x 126), his line in the speech bubble, the watcher status muted under it, Settings top right. John's face follows the line (`CoachMood`: asleep for idle or played too long, unimpressed for a loss streak or a big gap, proud for a win streak, watching while the game runs, shocked when the teammate just left, smug otherwise). With a take: proud after a win, a roast after a loss with something to fix, watching (tray: shocked) after any other loss. A session summary does the same with the session's record (idle and smug when it was even). Both let go after 45 minutes.
+- Next game strip right under the hero, full width, whenever there is a behaviour gap to fix and the coach is not saying there is nothing to fix.
 - "Your numbers" with the period pills, then an asymmetric grid with one dominant tile:
   - Row 1 (3* / 2*): Win rate (52 px number, change vs the previous period, W/L dots for the last 10 games) and Played today (today as the number, 7 day bars with today in Paper, weekly average under them).
   - Row 2 (* / 196 px): Per match (four numbers with changes) and Teammate left early (N of M losses with a ring per loss, filled where the mate left).
