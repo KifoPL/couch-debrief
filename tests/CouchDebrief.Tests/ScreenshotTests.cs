@@ -214,8 +214,8 @@ public partial class ScreenshotTests
             "Five double commits, three of them after you went behind. Down a goal, the second man waits. That's you."),
         (DashboardFixture.Game(new(2026, 12, 17, 20, 16, 0), win: true, dc: 1, goals: 2),
             "One double commit and four shots on target. That's what calling it early looks like. Keep shouting \"mine\"."),
-        (DashboardFixture.Game(new(2026, 12, 17, 20, 24, 0), win: false, dc: 4),
-            "Four double commits, two while already behind. Down a goal, let your teammate go first and sit back."),
+        (DashboardFixture.Game(new(2026, 12, 17, 20, 24, 0), win: false, dc: 4, missed: 5),
+            "Five missed shots when a normal loss of yours has two. Take the touch to set it up before you shoot."),
     ];
 
     static RocketLeagueMetrics Game(string result, string score, int length, int dc, int strict, int shots, int missed, double lastMan) => new()

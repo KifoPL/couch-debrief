@@ -250,4 +250,58 @@ public class ReplayAnalyzerTests
         Assert.Equal(100, summary.ShootingAll.AccuracyPct);
         Assert.Null(summary.Conceded);
     }
+
+    static double Idle(FakeReplay replay, string who = "mate") =>
+        ReplayAnalyzer.Analyze(replay.Build(), "fake.replay", FakeReplay.Me)!.Players[who].GetValueOrDefault("idle_seconds", -1);
+
+    /// <summary>Half-second frames from <paramref name="from"/>, <paramref name="seconds"/> long; I drive back and forth the whole time.</summary>
+    static double Run(FakeReplay r, double from, double seconds, Action<double>? each = null)
+    {
+        for (var t = from + 0.5; t <= from + seconds + 0.01; t += 0.5) { r.Car(1, (int)(t * 2) % 2 * 1000, -2000); each?.Invoke(t); r.Frame(t, 0.5); }
+        return from + seconds;
+    }
+
+    static FakeReplay TwoCars() => new FakeReplay().Player(1, "me", 0).Player(2, "mate", 0).Ball(0, 0).Car(1, 0, -2000).Car(2, 0, -4000).Frame(0, delta: 0);
+
+    [Fact]
+    public void Standing_still_while_the_ball_is_in_play_is_summed_from_ten_seconds_up()
+    {
+        var r = TwoCars().Ball(500, 500);
+        var t = Run(r, 0, 20);
+        r.Car(2, 2000, -4000);
+        t = Run(r, t, 9); // a short stop is normal play
+        r.Car(2, 0, -4000);
+        Run(r, t, 12);
+        Assert.Equal(32, Idle(r), 1.0);
+        Assert.Equal(-1, Idle(r, "me")); // written only when it happened, so older saved games and the script's keys stay as they are
+    }
+
+    [Fact]
+    public void Goal_replays_and_kickoff_countdowns_are_not_standing_still()
+    {
+        var r = TwoCars();
+        var t = Run(r, 0, 15); // countdown: the ball waits on its spot
+        r.Ball(500, 500);
+        t = Run(r, t, 5);
+        r.Goal(1).Frame(t += 0.5, 0.5);
+        t = Run(r, t, 15, at => r.Ball(at * 10, 3000)); // the goal replay
+        r.Ball(0, 0);
+        t = Run(r, t, 15); // the next countdown
+        r.Ball(500, 500);
+        Run(r, t, 5);
+        Assert.Equal(-1, Idle(r));
+    }
+
+    /// <summary>Regression: overtime starts with a countdown but no goal before it, so its wait counted as standing still.</summary>
+    [Fact]
+    public void The_wait_before_overtime_is_not_standing_still()
+    {
+        var r = TwoCars().Ball(500, 500);
+        var t = Run(r, 0, 6);
+        r.Ball(0, 0);
+        t = Run(r, t, 8);
+        r.Ball(500, 500);
+        Run(r, t, 3);
+        Assert.Equal(-1, Idle(r));
+    }
 }

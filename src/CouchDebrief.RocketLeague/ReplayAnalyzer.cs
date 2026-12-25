@@ -63,6 +63,11 @@ public static class ReplayAnalyzer
     const double ShotMaxT = 3.0;       // s to reach the goal line
     const double ShotHalfW = 1300;     // uu, |x| at the goal line (goal half-width is ~893)
 
+    // standing still: the car stays within a car length or so while the ball is in play, long enough to be away from the keyboard.
+    // Longest seen from someone who kept playing: 12 s. After a goal nothing counts until the next kickoff is hit.
+    const double IdleRadius = 150;     // uu
+    const double IdleMin = 10;         // s, shorter stops are normal play
+
     const string Ball = "Archetypes.Ball.Ball_Default", Car = "Archetypes.Car.Car_Default";
 
     readonly record struct Vec(double X, double Y, double Z)
@@ -86,7 +91,7 @@ public static class ReplayAnalyzer
     {
         public int Team;
         public double T, Speed, Supersonic, Boost, ZeroBoost, FullBoost, DefThird, OffThird, AheadOfBall, Air, Ground,
-            DistBall, LastMan, MateDist, BothAhead, BoostCollected, BoostUsed;
+            DistBall, LastMan, MateDist, BothAhead, BoostCollected, BoostUsed, Idle;
         public int DoubleCommits, DcDef, DcMid, DcOff, DcAhead, DcTied, DcBehind, DcKickoff, DcStrict, DcsDef, DcsBehind,
             Whiffs, WhiffDef, WhiffOff, ShotAttempts;
         // the play in progress: when it started and was last close, and what was true where it started
@@ -146,6 +151,13 @@ public static class ReplayAnalyzer
         var demolished = new HashSet<int>();                      // cars already demolished (keyframes repeat the attribute)
         var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
         (double T, Vec Pos, Vec Vel)? prevBall = null;
+        bool inPlay = false, awaitKickoff = false;                // unlike live, not during goal replays and kickoff countdowns
+        double played = 0;
+        var stoodAt = new Dictionary<string, (Vec Pos, double Since)>();
+        void Moved(string name)
+        {
+            if (stoodAt.Remove(name, out var s) && played - s.Since >= IdleMin && acc.TryGetValue(name, out var a)) a.Idle += played - s.Since;
+        }
 
         // An approach that ended without a counted touch is a whiff only if the player went for the ball, nothing hit it
         // while they were next to it, and it was not a challenge, bump or demo.
@@ -275,7 +287,9 @@ public static class ReplayAnalyzer
             }
             if (goalFrames.TryGetValue(fi, out var scoringTeam))
             {
-                live = false;
+                live = inPlay = false;
+                awaitKickoff = true;
+                foreach (var n in stoodAt.Keys.ToList()) Moved(n);
                 // an approach still open when the goal goes in (a missed save) is judged now
                 foreach (var (wn, w) in whiffState) EndApproach(wn, w);
                 whiffState.Clear(); shotPending.Clear();
@@ -290,6 +304,23 @@ public static class ReplayAnalyzer
                 continue;
             }
             var dt = f.GetProperty("delta").GetDouble();
+            var onSpot = ball?.Pos is Vec bs && Math.Abs(bs.X) <= 5 && Math.Abs(bs.Y) <= 5;
+            if (onSpot) awaitKickoff = inPlay = false; // also before overtime, which no goal announces
+            else if (!awaitKickoff && ball is not null) inPlay = true;
+            if (inPlay && dt is > 0 and <= 0.5)
+            {
+                played += dt;
+                var here = new HashSet<string>();
+                foreach (var (car, (pos, _)) in carState)
+                {
+                    if (PriOfCar(car)?.Name is not { Length: > 0 } n || pos is not Vec at) continue;
+                    here.Add(n);
+                    if (stoodAt.TryGetValue(n, out var s) && (at - s.Pos).Length <= IdleRadius) continue;
+                    Moved(n);
+                    stoodAt[n] = (at, played);
+                }
+                foreach (var gone in stoodAt.Keys.Where(k => !here.Contains(k)).ToList()) Moved(gone); // demolished or left
+            }
             if (!live || dt <= 0 || dt > 0.5) continue;
 
             players.Clear();
@@ -441,6 +472,8 @@ public static class ReplayAnalyzer
             }
         }
 
+        foreach (var n in stoodAt.Keys.ToList()) Moved(n);
+
         var myTeam = acc.TryGetValue(myName, out var mine) ? mine.Team : Int(header[myName], "Team");
         var conceded = new List<ConcededGoal>();
         foreach (var (time, scoringTeam, snap) in scoredAgainst)
@@ -467,7 +500,7 @@ public static class ReplayAnalyzer
             var h = header.GetValueOrDefault(nm);
             var shots = Int(h, "Shots");
             var attempts = Math.Max(a.ShotAttempts, shots);
-            stats[nm] = new Dictionary<string, double>
+            var row = new Dictionary<string, double>
             {
                 ["team"] = a.Team, ["minutes"] = Round(t / 60, 2),
                 ["avg_speed"] = Round(a.Speed / t), ["pct_supersonic"] = Pct(a.Supersonic),
@@ -487,6 +520,8 @@ public static class ReplayAnalyzer
                 ["score"] = Int(h, "Score"), ["goals"] = Int(h, "Goals"), ["assists"] = Int(h, "Assists"),
                 ["saves"] = Int(h, "Saves"), ["shots"] = shots,
             };
+            if (a.Idle > 0) row["idle_seconds"] = Round(a.Idle); // only when it happened: not one of the script's numbers
+            stats[nm] = row;
         }
 
         int myScore = Int(props, $"Team{myTeam}Score"), opScore = Int(props, $"Team{1 - myTeam}Score");

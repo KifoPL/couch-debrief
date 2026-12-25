@@ -40,10 +40,14 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [NotifyPropertyChangedFor(nameof(HasVs), nameof(Verdict), nameof(VerdictBetter), nameof(VerdictMark))]
     public partial GameVsUsual? Vs { get; set; }
     public bool HasVs => Vs is not null;
-    public string Verdict => Vs is { } v ? Baseline.Verdict(v) : "";
-    public bool VerdictBetter => Vs?.Standout?.Better == true;
+    /// <summary>What this game's take is about. The line, John's face and the Next game strip follow it too.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Verdict), nameof(VerdictBetter), nameof(VerdictMark))]
+    public partial GameCall? Call { get; set; }
+    public string Verdict => Vs is not { } v ? "" : Call is { } c ? c.Line(v) : Baseline.Verdict(v);
+    public bool VerdictBetter => Call is { } c ? c.Stat?.Better == true && Vs is { FirstOfKind: false } : Vs?.Standout?.Better == true;
     /// <summary>Arrow and word, so the verdict never rests on colour.</summary>
-    public string VerdictMark => Vs switch
+    public string VerdictMark => Call is { } c && Vs is { } v ? c.Mark(v) : Vs switch
     {
         null => "",
         { FirstOfKind: true } => "New bar",
@@ -102,6 +106,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public Func<RocketLeagueMetrics, CancellationToken, Task<string>>? AskCoach { get; init; }
     /// <summary>The dashboard's "Fix this next" stat, passed to the coach so his take and the dashboard agree.</summary>
     public WinLossStat? Focus { get; private set; }
+    /// <summary>The "Fix this next" stat of the mode <paramref name="game"/> was played in, also when the dashboard shows another one.</summary>
+    public WinLossStat? FocusFor(RocketLeagueMetrics game) => (game.TeamSize ?? 2) == Mode ? Focus
+        : Dashboard.Build(History.Games(game.TeamSize ?? 2), PlaySessions, Period, Clock()).BiggestGap;
     public TimeSpan TakeTimeout { get; init; } = TimeSpan.FromSeconds(20);
     /// <summary>The rate-limit countdown's one-second tick.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
@@ -189,7 +196,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public partial CoachMood Mood { get; private set; } = CoachMood.Smug;
     /// <summary>Days off: idle John starts asleep on the couch, unless he is telling you about an update.</summary>
     public bool JohnAsleep => Mood == CoachMood.Asleep && !JohnUpdates;
-    [ObservableProperty] public partial string? NextGame { get; private set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowNextGame))]
+    public partial string? NextGame { get; private set; }
+    /// <summary>While John says there is nothing to fix (a take or a summary), the dashboard names no fix either, for 45 minutes at most.</summary>
+    public bool ShowsFix => !(HeroTakes && Latest is { Call.NothingToFix: true })
+                            && !(HoldsSummary && Summary is { Fix: null });
+    public bool ShowNextGame => ShowsFix && !string.IsNullOrEmpty(NextGame);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSession))]
@@ -349,7 +362,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
-                     nameof(HeroShare), nameof(HeroCanShare), nameof(HeroBarMoves), nameof(HeroBarValue)])
+                     nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue)])
             OnPropertyChanged(n);
     }
 
@@ -360,6 +373,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>The newest game's verdict chip shows under John's note until the summary takes over.</summary>
     public bool HeroVerdict => !HeroSession && !Restored && Latest is { HasVs: true };
     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
+    /// <summary>His face (window and tray) follows the summary for 45 minutes after the session, as it does a take.</summary>
+    bool HoldsSummary => HeroSums && Clock() - _sessionEnd < TakeHold;
     /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
     public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : JohnUpdates ? JohnUpdateLine : Coach;
@@ -370,23 +385,26 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         : Latest is { Reading: true } or { TakeState: TakeState.Pending } || TakeWaits && Runtime.IsBusy ? JohnState.Notes
         : GameRunning ? JohnState.Watching : JohnState.Idle;
 
-    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss, proud after a win, watching an update
-    /// download; null while idle.</summary>
+    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss with something to fix, watching after any
+    /// other loss, proud after a win, the same for a session's summary (idle when it was even), watching an update download; null while idle.</summary>
     public string? JohnReaction => JohnState switch
     {
         JohnState.Watching => "watching",
         JohnState.Notes => "notes",
-        JohnState.Roasting => Latest!.IsWin ? "proud" : $"roast-{Settings.CoachTone.ToString().ToLowerInvariant()}",
+        JohnState.Roasting => Latest!.IsWin ? "proud" : Latest.Call is { NothingToFix: true } ? "watching" : Roast,
+        _ when HoldsSummary => SessionMood switch { "proud" => "proud", "shocked" => "watching", "unimpressed" => Roast, _ => null },
         _ when JohnUpdates && Update == UpdateStage.Downloading => "watching",
         _ => null,
     };
 
-    /// <summary>His face for the tray icon: the result, not the model, with a take (proud or roast); his mood otherwise.</summary>
+    string Roast => $"roast-{Settings.CoachTone.ToString().ToLowerInvariant()}";
+
+    /// <summary>His face for the tray icon: the result, not the model, with a take (proud, roast, or shocked after a loss with nothing to fix); his mood otherwise.</summary>
     public string HeroPose => JohnState switch
     {
-        JohnState.Roasting => Latest!.IsWin ? "proud" : "roast",
+        JohnState.Roasting => Latest!.IsWin ? "proud" : Latest.Call is { NothingToFix: true } ? "shocked" : "roast",
         JohnState.Notes => "notes",
-        _ => HeroSums ? SessionMood : JohnUpdates ? JohnUpdateFace : Mood.ToString().ToLowerInvariant(),
+        _ => HoldsSummary ? SessionMood : JohnUpdates ? JohnUpdateFace : Mood.ToString().ToLowerInvariant(),
     };
     public string HeroNote => JohnUpdates ? Update == UpdateStage.Available ? $"You're on {AppVersion}." : UpdateLine
         : HeroRuntime ? RuntimeNote
@@ -615,6 +633,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             }
             entry.Vs = Baseline.Compare(game, History.AllGames());
             Refresh();
+            entry.Call = GameCall.For(game, entry.Vs, FocusFor(game));
             analysed = true;
         }
         catch (Exception e) when (e is not OperationCanceledException)
@@ -692,22 +711,22 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public bool HasStripTake => StripTake.Length > 0;
     public string SummaryRecord => Summary is { } s ? $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}" : "";
     public IReadOnlyList<ResultDot> SummaryDots => [.. SessionGames().Select(g => new ResultDot(g.Result == "W"))];
-    /// <summary>John's face for the summary: proud with more wins, unimpressed with more losses, smug when even.</summary>
-    public string SessionMood => Summary is { } s && s.Wins != s.Losses ? s.Wins > s.Losses ? "proud" : "unimpressed" : "smug";
+    /// <summary>John's face for the summary: proud with more wins, smug when even; with more losses unimpressed, or shocked when nothing
+    /// needs fixing.</summary>
+    public string SessionMood => Summary is { } s && s.Wins != s.Losses ? s.Wins > s.Losses ? "proud" : s.Fix is null ? "shocked" : "unimpressed" : "smug";
 
-    /// <summary>The one stat of the session that moved most against usual, as a sentence with both numbers.</summary>
+    /// <summary>The stat John's summary is about (the one to fix, else the one that went well), as a sentence with both numbers.</summary>
     public string SummaryLine
     {
         get
         {
             if (Summary is not { } s) return "";
-            var groups = new[] { s.InWins, s.InLosses }.OfType<GameVsUsual>().ToList();
-            var pick = groups.Where(g => g.Standout is not null).MaxBy(g => Math.Abs(g.Standout!.Gap!.Value));
-            if (pick?.Standout is { } st)
-                return $"{st.Label} in {WhenOf}'s {(pick.Win ? "wins" : "losses")}: {st.ThisText} a game, your usual {pick.Kind} has {st.UsualText}.";
-            return groups.Any(g => g.FirstOfKind)
-                ? $"Not enough history to compare yet. {When} sets the bar."
-                : $"{When} looked like your usual games. Nothing stands out.";
+            if ((s.Fix ?? s.WentWell) is var (win, st))
+                return $"{st.Label} in {WhenOf}'s {(win ? "wins" : "losses")}: {st.ThisText} a game"
+                       + (st.Usual is null ? "." : $", your usual {(win ? "win" : "loss")} has {st.UsualText}.");
+            if (s.InWins is { FirstOfKind: true } || s.InLosses is { FirstOfKind: true }) return $"Not enough history to compare yet. {When} sets the bar.";
+            // A stat that got worse, or a loss a teammate decided: not a usual night, and nothing to correct either.
+            return s.TeammateLosses > 0 || s.Stats.Any(x => x.Stat.Worse) ? "Nothing stands out." : $"{When} looked like your usual games. Nothing stands out.";
         }
     }
 
@@ -715,6 +734,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     /// <summary>This session's analysed games, oldest first.</summary>
     IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+
+    /// <summary>The call already made on a game of this session.</summary>
+    GameCall? CallOf(RocketLeagueMetrics game) => Replays.FirstOrDefault(r => ReferenceEquals(r.Game, game))?.Call;
 
     /// <summary>When the running game process started (App reads it from the process); null when it is not running.</summary>
     public Func<DateTime?> GameStartedAt { get; init; } = () => null;
@@ -749,6 +771,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 Saved = at, Path = ReplayPath(g.File), Game = g, Details = GameNotes.Details(g), IsWin = g.Result == "W",
                 Vs = Baseline.Compare(g, [.. all.Where(h => Dashboard.PlayedAt(h) <= at)]),
             };
+            e.Call = GameCall.For(g, e.Vs, FocusFor(g));
             if (Debriefs.Game(g.File)?.Take is { } take) { e.Take = take; e.TakeState = TakeState.Ready; }
             var i = 0;
             while (i < Replays.Count && Replays[i].Saved > at) i++; // newest first, also between games saved in this run
@@ -798,7 +821,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // Played time as the summary had it: the play log's session around its end, else the games' own lengths.
         var played = PlaySessions.LastOrDefault(p => p.Start <= last.End && p.End >= last.End.AddMinutes(-5)) is { End.Ticks: > 0 } p
             ? p.Length : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
-        Summary = Baseline.Session(games, [.. all.Where(g => Dashboard.PlayedAt(g) < last.Start)], played);
+        Summary = Baseline.Session(games, [.. all.Where(g => Dashboard.PlayedAt(g) < last.Start)], played, CallOf);
         SummaryTake = last.Summary ?? "";
         SetSummary(last.Summary is not null ? TakeState.Ready : NeedsKey ? TakeState.NoKey : TakeState.None);
         Restored = true;
@@ -825,7 +848,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             var played = PlaySessions.Count > 0 && PlaySessions[^1].End >= _sessionEnd.AddMinutes(-5)
                 ? PlaySessions[^1].Length
                 : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
-            Summary = Baseline.Session(games, History.AllGames(), played);
+            Summary = Baseline.Session(games, History.AllGames(), played, CallOf);
             SaveSession(null);
         }
         if (Summary is null) return;
