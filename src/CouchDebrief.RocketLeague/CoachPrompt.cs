@@ -17,19 +17,17 @@ public static class CoachPrompt
 
     /// <summary>
     /// The take on one game. With <paramref name="usual"/>, the user JSON also carries the player's usual game with the same
-    /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss",
-    /// and <c>stands_out</c> names the stat furthest from usual. With <paramref name="focus"/>, <c>focus</c> carries the stat the
-    /// dashboard shows as "Fix this next" (worst in losses against wins), so the take and the dashboard point the same way.
+    /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss".
+    /// <paramref name="call"/> (made here when left out) decides what he talks about: <c>fix</c> or <c>went_well</c> names its stat, and only
+    /// a fix asks for advice. With <paramref name="focus"/>, the dashboard's "Fix this next" stat, <c>focus</c> carries its averages when
+    /// it is the stat being fixed.
     /// </summary>
     public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
-        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He)
+        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He, GameCall? call = null)
     {
-        const string rules = "Give your take on this one game in one or two short sentences: 30 words at most, under 220 characters. Leave things out to fit. "
-                             + "If teammate_left_early is true, talk about that: they played short-handed. "
-                             + "Otherwise talk about one thing: the stat named in stands_out if there is one, or else the focus stat the player is working on "
-                             + "(focus gives its average per win and per loss), or else whatever decided the result. "
-                             + "A stat close to its usual value is normal for this player, however big the number, so leave it out. "
-                             + "Use one or two numbers from the stats and give one concrete thing to try next, said once.";
+        call ??= GameCall.For(game, usual, focus);
+        var rules = "Give your take on this one game in one or two short sentences: 30 words at most, under 220 characters. Leave things out to fit. "
+                             + Rules(call);
         var stats = new Dictionary<string, object>
         {
             ["result"] = game.Result == "W" ? "win" : "loss",
@@ -47,16 +45,52 @@ public static class CoachPrompt
             stats["usual_games"] = usual.UsualCount;
             foreach (var s in usual.Stats)
                 if (s.Usual is { } u) stats[$"usual_{s.Key}"] = Math.Round(u, 1);
-            if (usual.Standout is { } so) stats["stands_out"] = so.Key;
         }
-        if (focus is not null)
+        // A take that corrects nothing carries no number that invites a correction: a count of mistakes stays only when it is 0 or
+        // the player's usual game shows it was no worse. Whiffs have no usual.
+        if (call.NothingToFix)
+            foreach (var key in Baseline.Stats.Select(s => s.Key).Append("whiffs"))
+            {
+                if (!(me?.GetValueOrDefault(key) > 0) || usual?.Stats.FirstOrDefault(s => s.Key == key) is { Usual: not null, Worse: false }) continue;
+                stats.Remove(key);
+                stats.Remove($"usual_{key}");
+                if (key == "missed_shots") stats.Remove("shot_attempts"); // attempts minus shots gives it away
+            }
+        if (call.Stat is { } stat) stats[call.NothingToFix ? "went_well" : "fix"] = stat.Key;
+        if (call.Kind == CallKind.TeammateMissed) { stats["missed_shots"] = call.Mine; stats["teammate_missed_shots"] = call.Teammate; }
+        if (call.Kind == CallKind.TeammateIdle) stats["teammate_idle_seconds"] = call.Teammate;
+        if (focus is not null && !call.NothingToFix && call.Stat?.Key == focus.Key)
             stats["focus"] = new Dictionary<string, object>
             {
                 ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
             };
 
-        return (System(coachFirst, variant, tone, rules, seed), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, variant, tone, rules, seed, !call.NothingToFix), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
+
+    /// <summary>What to talk about, per <see cref="GameCall"/>. Only a fix asks for advice.</summary>
+    static string Rules(GameCall call) => call.Kind switch
+    {
+        CallKind.Fix => "Talk about one thing: the stat named in fix. If focus is there, it is the same stat's average per win and per loss. "
+                        + "Leave every other stat out, or use one that beat its usual value as praise. "
+                        + "Use one or two numbers from the stats and give one concrete thing to try next, said once.",
+        CallKind.KeepItUp => "They won and nothing in the numbers needs fixing, so this take is praise: the stat named in went_well if there is one, "
+                             + "or else what won it (if teammate_left_early is true, that they won short-handed). Use one or two numbers from the stats and let them know to carry on like this. " + NoAdvice,
+        CallKind.CleanLoss => "They lost, but nothing in their own numbers explains it, so take their side: the loss isn't down to a mistake the stats can show. "
+                              + "Use one or two numbers from the stats, the one named in went_well if there is one. " + NoAdvice,
+        _ => call.Kind switch
+             {
+                 CallKind.TeammateLeft => "They lost short-handed, because a teammate quit before the end. ",
+                 CallKind.TeammateIdle => "They lost while a teammate stood still for teammate_idle_seconds seconds with the ball in play. ",
+                 _ => "They lost while a teammate missed far more shots than they did: teammate_missed_shots against their own missed_shots. ",
+             }
+             + "That's the story, so commiserate and make clear this loss isn't on them. Use one or two numbers from the stats. "
+             + AboutTeammate + NoAdvice,
+    };
+
+    const string AboutTeammate = "Say what the teammate did in this game and nothing more: no name, no insult, no guess at why, no verdict on how good they are. ";
+
+    const string NoAdvice = "Correct nothing, give no advice for the next game and don't mention anything that could be better.";
 
     /// <summary>
     /// The coach's sum-up of a whole session: the record, time played, tonight's wins against the usual win and tonight's
@@ -65,28 +99,44 @@ public static class CoachPrompt
     public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest,
         CoachVariant variant = CoachVariant.He)
     {
-        const string rules = "The player just closed Rocket League. Sum up the session in one or two short sentences: 30 words at most, under 220 characters. "
-                             + "Leave things out to fit. wins, losses and minutes_played cover the whole session; tonights_wins and tonights_losses hold "
-                             + "per-game averages next to the usual_ average for the same result. Talk about the one stat furthest from its usual, "
-                             + "or the record if nothing moved. Use one or two numbers from the stats and give one concrete thing to work on, said once.";
+        // Mentioned only when they are the story of the losses, and never next to a fix.
+        var teammates = session.Fix is null && session.TeammateLosses > 0 && session.TeammateLosses * 2 >= session.Losses;
+        var rules = "The player just closed Rocket League. Sum up the session in one or two short sentences: 30 words at most, under 220 characters. "
+                    + "Leave things out to fit. wins, losses and minutes_played cover the whole session; tonights_wins and tonights_losses hold "
+                    + "per-game averages next to the usual_ average for the same result. "
+                    + (session.Fix is not null
+                        ? "Talk about one thing: the stat named in fix, in the games fix points to. "
+                          + "Leave every other stat out, or use one that beat its usual value as praise. "
+                          + "Use one or two numbers from the stats and give one concrete thing to work on, said once."
+                        : "Nothing in the numbers needs fixing, so talk about the stat named in went_well, in the games it points to, if there is one, "
+                          + "or else about the record. Use one or two numbers from the stats. "
+                          + (teammates
+                              ? "teammate_losses is how many of the losses came down to a teammate who quit, stood still or missed far more shots than the player; "
+                                + "you may say those weren't on the player, with no name, no insult and no guess at why. "
+                              : "")
+                          + NoAdvice);
         var stats = new Dictionary<string, object>
         {
             ["wins"] = session.Wins,
             ["losses"] = session.Losses,
             ["minutes_played"] = (int)Math.Round(session.Played.TotalMinutes),
         };
-        foreach (var (name, group) in new[] { ("tonights_wins", session.InWins), ("tonights_losses", session.InLosses) })
+        static string Group(bool win) => win ? "tonights_wins" : "tonights_losses";
+        if ((session.Fix ?? session.WentWell) is { } about)
+            stats[session.Fix is null ? "went_well" : "fix"] = new Dictionary<string, object> { ["stat"] = about.Stat.Key, ["games"] = Group(about.Win) };
+        if (teammates) stats["teammate_losses"] = session.TeammateLosses;
+        foreach (var group in new[] { session.InWins, session.InLosses }.OfType<GameVsUsual>())
         {
-            if (group is null) continue;
             var g = new Dictionary<string, object> { ["usual_games"] = group.UsualCount };
             foreach (var s in group.Stats)
             {
+                if (session.Fix is null && s.This > 0 && (s.Worse || s.Usual is null)) continue; // as for a game: nothing that invites a correction
                 g[s.Key] = Math.Round(s.This, 1);
                 if (s.Usual is { } u) g[$"usual_{s.Key}"] = Math.Round(u, 1);
             }
-            stats[name] = g;
+            stats[Group(group.Win)] = g;
         }
-        return (System(coachFirst, variant, tone, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, variant, tone, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes, session.Fix is not null), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>Who the coach is: name, pronouns and character. Personality only, never lines to say.</summary>
@@ -94,8 +144,8 @@ public static class CoachPrompt
         $"You are {coachFirst} Debrief ({Coaches.PronounsOf(variant).Label}), a gamepad thumbstick on a couch who coaches Rocket League players. "
         + "No swearing, no slurs, nothing about the player's looks, family or life outside the game.";
 
-    static string System(string coachFirst, CoachVariant variant, CoachTone tone, string rules, int seed) =>
-        $"{Persona(coachFirst, variant)}\n\n{rules}{Shape(seed)}{Joke(seed)}\n\n{Voice}\n\n{Stats}\n\n{ToneBlock(tone)}";
+    static string System(string coachFirst, CoachVariant variant, CoachTone tone, string rules, int seed, bool advice = true) =>
+        $"{Persona(coachFirst, variant)}\n\n{rules}{(advice ? Shape(seed) : PlainShape(seed))}{Joke(seed)}\n\n{Voice}\n\n{Stats}\n\n{(advice ? ToneBlock(tone) : PlainToneBlock(tone))}";
 
     /// <summary>
     /// How this take is put together. The game's own numbers pick it, because each take is a separate call and the model
@@ -107,6 +157,14 @@ public static class CoachPrompt
         1 => " Start with the advice and let the number explain it.",
         2 => " Give only this game's number, without the usual one.",
         _ => " Give only the difference from usual, not both figures.",
+    };
+
+    /// <summary>The same for a take without advice.</summary>
+    static string PlainShape(int seed) => (Math.Abs(seed) % 3) switch
+    {
+        0 => " Start with the number.",
+        1 => " Finish with the number.",
+        _ => " Give only this game's number, without the usual one.",
     };
 
     /// <summary>
@@ -138,9 +196,22 @@ public static class CoachPrompt
         + "pct_last_man: percent of the game the player was the one closest to their own goal. pct_zero_boost: percent of the game with no boost. "
         + "whiffs: times the player went for the ball and missed it. missed_shots: attempts that weren't on target; shots are the ones on target. "
         + "For double commits, missed shots, whiffs and zero boost, lower is better, so fewer than usual is good news. "
-        + "teammate_left_early: the teammate quit before the end. usual_ values are this player's averages over earlier games with the same result.";
+        + "teammate_left_early: the teammate quit before the end. teammate_missed_shots: the teammate's attempts that weren't on target. "
+        + "teammate_idle_seconds: how long the teammate's car stood still while the ball was in play. usual_ values are this player's averages over earlier games with the same result.";
 
-    /// <summary>The last block of the system prompt; the only part that depends on the tone.</summary>
+    /// <summary>The tone for a take that corrects nothing: nothing in it asks for a fix or a dig at the player.</summary>
+    public static string PlainToneBlock(CoachTone tone) => tone switch
+    {
+        CoachTone.Gentle => "Tone: gentle. You're on their side: warm, never sarcastic. "
+                            + "When a saying or joke is allowed, use it only to laugh along with them; skip it if it would sting.",
+        CoachTone.Honest => "Tone: honest. Say it straight, the way a friend who plays with them would: no gushing and no digs. "
+                            + "Dry is fine. When a saying or joke is allowed, drop it in passing.",
+        CoachTone.Savage => "Tone: savage. Still blunt and cocky, but there's nothing to go after them for this time, so credit comes grudgingly and any bite goes at the match, "
+                            + "never at a person. When a saying or joke is allowed, turn it on the match.",
+        _ => throw new ArgumentOutOfRangeException(nameof(tone)),
+    };
+
+    /// <summary>The last block of the system prompt when there is something to fix; the only part that depends on the tone.</summary>
     public static string ToneBlock(CoachTone tone) => tone switch
     {
         CoachTone.Gentle => "Tone: gentle. You're on their side. Open with a few words on something the numbers show went well, then bring up the one thing to fix "

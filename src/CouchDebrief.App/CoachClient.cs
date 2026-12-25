@@ -20,10 +20,18 @@ public static class CoachClient
     /// <see cref="Settings.UseChatGpt"/> to <paramref name="chatGpt"/>.
     /// </summary>
     public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
-        GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null)
+        GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null, GameCall? call = null)
     {
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant, call);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
+    }
+
+    /// <summary>Asks about a game in the window: with the numbers and the call its card shows, and the focus of its own mode.</summary>
+    public static Task<string> AskAsync(HttpClient http, MainViewModel vm, RocketLeagueMetrics game, CancellationToken ct, PlanAsk? copilot = null, PlanAsk? chatGpt = null)
+    {
+        var entry = vm.Replays.FirstOrDefault(r => ReferenceEquals(r.Game, game));
+        return AskAsync(http, vm.Settings, ApiKeyProtector.Unprotect(vm.Settings.AiKeyProtected), game, ct,
+            entry?.Vs ?? Baseline.Compare(game, vm.History.AllGames()), copilot, vm.FocusFor(game), chatGpt, entry?.Call);
     }
 
     /// <summary>The coach's sum-up of a session against the player's usual games; same errors as <see cref="AskAsync"/>.</summary>

@@ -7,7 +7,8 @@ static class DashboardFixture
 {
     /// <param name="teamSize">2 by default; a 1v1 game has no teammate (and so no teammate stats), a 3v3 game two.</param>
     public static RocketLeagueMetrics Game(DateTime playedAt, bool win, double dc = 3, double missed = 1, double goals = 1,
-        double shots = 2, double saves = 1, double mateMinutes = 5, int length = 300, int teamSize = 2)
+        double shots = 2, double saves = 1, double mateMinutes = 5, int length = 300, int teamSize = 2,
+        double mateMissed = 0, double mateShots = 0, double mateIdle = 0)
     {
         var me = new Dictionary<string, double>
         {
@@ -18,6 +19,14 @@ static class DashboardFixture
         if (teamSize == 1) { me["double_commits"] = 0; me["dc_behind"] = 0; me["assists"] = 0; } // what the analyzer gives a solo player
         var players = new Dictionary<string, IReadOnlyDictionary<string, double>> { ["me"] = me };
         for (var i = 1; i < teamSize; i++) players[i == 1 ? "mate" : $"mate{i}"] = new Dictionary<string, double> { ["team"] = 0, ["minutes"] = mateMinutes };
+        if (teamSize > 1)
+        {
+            // the last teammate, so 3v3 also shows that any one of them is enough
+            var mate = (Dictionary<string, double>)players[teamSize == 2 ? "mate" : "mate2"];
+            if (mateMissed > 0) mate["missed_shots"] = mateMissed;
+            if (mateShots > 0) mate["shots"] = mateShots;
+            if (mateIdle > 0) mate["idle_seconds"] = mateIdle;
+        }
         for (var i = 0; i < teamSize; i++) players[$"opp-{playedAt:MMddHHmm}{(char)('a' + i)}"] = new Dictionary<string, double> { ["team"] = 1, ["minutes"] = 5 };
         return new()
         {

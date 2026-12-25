@@ -145,7 +145,7 @@ public partial class ScreenshotTests
         w.Close();
     }, CancellationToken.None);
 
-    /// <summary>B10: John's summary face (unimpressed after 1 W 2 L) wears the saved tone's colours.</summary>
+    /// <summary>B10: John's summary face (a roast after 1 W 2 L) wears the saved tone's colours.</summary>
     [Theory]
     [InlineData(CoachTone.Gentle)]
     [InlineData(CoachTone.Honest)]
@@ -159,7 +159,7 @@ public partial class ScreenshotTests
             vm.GameRunning = false;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
-            Assert.Equal("unimpressed", vm.HeroPose); // the tray face; the header plays idle (the game closed)
+            Assert.Equal(("unimpressed", $"roast-{tone.ToString().ToLowerInvariant()}"), (vm.HeroPose, vm.JohnReaction)); // tray and header
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {tone} {size}");
