@@ -56,6 +56,12 @@ public static class CoachPrompt
                 stats.Remove($"usual_{key}");
                 if (key == "missed_shots") stats.Remove("shot_attempts"); // attempts minus shots gives it away
             }
+        // Only there as the thing to fix: 0 mostly means the team never trailed, and he would praise it.
+        if (call.NothingToFix || call.Stat?.Key != Baseline.WhileBehind)
+        {
+            stats.Remove(Baseline.WhileBehind);
+            stats.Remove($"usual_{Baseline.WhileBehind}");
+        }
         if (call.Stat is { } stat) stats[call.NothingToFix ? "went_well" : "fix"] = stat.Key;
         if (call.Kind == CallKind.TeammateMissed) { stats["missed_shots"] = call.Mine; stats["teammate_missed_shots"] = call.Teammate; }
         if (call.Kind == CallKind.TeammateIdle) stats["teammate_idle_seconds"] = call.Teammate;
@@ -130,6 +136,7 @@ public static class CoachPrompt
             var g = new Dictionary<string, object> { ["usual_games"] = group.UsualCount };
             foreach (var s in group.Stats)
             {
+                if (s.Key == Baseline.WhileBehind && session.Fix?.Stat.Key != s.Key) continue; // as for a game: only as the fix
                 if (session.Fix is null && s.This > 0 && (s.Worse || s.Usual is null)) continue; // as for a game: nothing that invites a correction
                 g[s.Key] = Math.Round(s.This, 1);
                 if (s.Usual is { } u) g[$"usual_{s.Key}"] = Math.Round(u, 1);

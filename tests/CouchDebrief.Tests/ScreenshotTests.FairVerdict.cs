@@ -132,4 +132,36 @@ public partial class ScreenshotTests
         }
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
+
+    /// <summary>The evening with every shot on target: the loss under the bubble, its card, and the Tonight strip.</summary>
+    [Fact]
+    public Task Every_shot_on_target_renders() => Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try
+        {
+            var playing = ReportedGames.Played();
+            while (!playing.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            var vm = playing.Result;
+            foreach (var (size, width, full) in BaselineSizes)
+            {
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"perfect shots {size}");
+                Assert.Equal(2, Showing(w, "Better than your usual loss: 5 of 5 shots on target."));
+                Assert.Equal(1, Showing(w, "Better than your usual win: 3 of 3 shots on target."));
+                Assert.Equal(2, Showing(w, "About your usual win. Nothing stands out."));
+                Keep(w, $"perfect-shots-{size}");
+                w.Close();
+            }
+            vm.GameRunning = false;
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            foreach (var (size, width, full) in BaselineSizes)
+            {
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"perfect shots summary {size}");
+                Assert.Equal(1, Showing(w, "Shots on target in tonight's losses: 5 of 5."));
+                Keep(w, $"perfect-shots-summary-{size}");
+                w.Close();
+            }
+        }
+        finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
 }
