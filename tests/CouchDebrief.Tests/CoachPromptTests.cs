@@ -168,7 +168,7 @@ public class CoachPromptTests
         Assert.Equal(Math.Round(usual.Stats.Single(s => s.Key == "double_commits").Usual!.Value, 1),
             json.RootElement.GetProperty("usual_double_commits").GetDouble());
         Assert.True(json.RootElement.TryGetProperty("usual_missed_shots", out _));
-        Assert.True(json.RootElement.TryGetProperty("usual_dc_behind", out _));
+        Assert.False(json.RootElement.TryGetProperty("usual_dc_behind", out _)); // only when it is the fix
         Assert.True(json.RootElement.TryGetProperty("usual_pct_zero_boost", out _));
         using var bare = JsonDocument.Parse(plain.User);
         Assert.False(bare.RootElement.TryGetProperty("usual_games", out _));

@@ -45,13 +45,13 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [NotifyPropertyChangedFor(nameof(Verdict), nameof(VerdictBetter), nameof(VerdictMark))]
     public partial GameCall? Call { get; set; }
     public string Verdict => Vs is not { } v ? "" : Call is { } c ? c.Line(v) : Baseline.Verdict(v);
-    public bool VerdictBetter => Call is { } c ? c.Stat?.Better == true && Vs is { FirstOfKind: false } : Vs?.Standout?.Better == true;
+    public bool VerdictBetter => Call is { } c ? c.Stat?.Praise == true && Vs is { FirstOfKind: false } : Vs?.Standout?.Praise == true;
     /// <summary>Arrow and word, so the verdict never rests on colour.</summary>
     public string VerdictMark => Call is { } c && Vs is { } v ? c.Mark(v) : Vs switch
     {
         null => "",
         { FirstOfKind: true } => "New bar",
-        { Standout.Better: true } => "↑ Better",
+        { Standout.Praise: true } => "↑ Better",
         { Standout.Worse: true } => "↓ Worse",
         _ => "≈ Usual",
     };
@@ -715,12 +715,14 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// needs fixing.</summary>
     public string SessionMood => Summary is { } s && s.Wins != s.Losses ? s.Wins > s.Losses ? "proud" : s.Fix is null ? "shocked" : "unimpressed" : "smug";
 
-    /// <summary>The stat John's summary is about (the one to fix, else the one that went well), as a sentence with both numbers.</summary>
+    /// <summary>The stat John's summary is about (the one to fix, else the one that went well), as a sentence with its numbers.</summary>
     public string SummaryLine
     {
         get
         {
             if (Summary is not { } s) return "";
+            if (s.Fix is null && s.WentWell is (var inWins, { PerfectShots: > 0 and var shots }))
+                return $"Shots on target in {WhenOf}'s {(inWins ? "wins" : "losses")}: {shots} of {shots}.";
             if ((s.Fix ?? s.WentWell) is var (win, st))
                 return $"{st.Label} in {WhenOf}'s {(win ? "wins" : "losses")}: {st.ThisText} a game"
                        + (st.Usual is null ? "." : $", your usual {(win ? "win" : "loss")} has {st.UsualText}.");

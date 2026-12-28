@@ -13,6 +13,17 @@ public sealed record StatVsUsual(string Key, string Label, double This, double? 
     public bool Better => Gap >= Baseline.Notable;
     public bool Worse => Gap <= -Baseline.Notable;
 
+    /// <summary>
+    /// Better by enough to be praised for: a count needs one whole time fewer than usual (0 against a usual 0.2 is no news) or every shot
+    /// on target. Double commits while behind never are: they are 0 whenever the team hardly trailed.
+    /// </summary>
+    public bool Praise => Better && Key != Baseline.WhileBehind
+        && (Percent || PerfectShots > 0 || Math.Round(Usual!.Value - This, 6) >= 1); // rounded: averages one apart can differ by 0.9999999
+    /// <summary>On missed shots: how many shots were taken when every one was on target, from <see cref="Baseline.MinPerfectShots"/> a game; else 0.</summary>
+    public int PerfectShots { get; init; }
+    /// <summary>The stat with its numbers, to end a sentence with.</summary>
+    public string Fact => Praise && PerfectShots > 0 ? $"{PerfectShots} of {PerfectShots} shots on target" : $"{Label.ToLowerInvariant()} {ThisText}, you average {UsualText}";
+
     public string ThisText => Baseline.Format(this, This);
     public string UsualText => Usual is { } u ? Baseline.Format(this, u) : "–";
 }
@@ -23,8 +34,8 @@ public sealed record GameVsUsual(bool Win, int UsualCount, IReadOnlyList<StatVsU
     /// <summary>No earlier game with this result: this one sets the bar.</summary>
     public bool FirstOfKind => UsualCount == 0;
 
-    /// <summary>The stat furthest from usual, either way, when one is far enough to mention.</summary>
-    public StatVsUsual? Standout => Stats.Where(s => s.Gap is { } g && Math.Abs(g) >= Baseline.Notable).MaxBy(s => Math.Abs(s.Gap!.Value));
+    /// <summary>The stat furthest from usual, either way, when one is good enough to praise or worse than usual.</summary>
+    public StatVsUsual? Standout => Stats.Where(s => s.Praise || s.Worse).MaxBy(s => Math.Abs(s.Gap!.Value));
 
     public string Kind => Win ? "win" : "loss";
     /// <summary>"3v3 " or "1v1 " so a first game in a new mode says which; empty for 2v2, which reads as before.</summary>
@@ -45,8 +56,8 @@ public sealed record SessionVsUsual(int Wins, int Losses, TimeSpan Played, GameV
     public SessionStat? Fix { get; init; }
     /// <summary>Losses that came down to a teammate.</summary>
     public int TeammateLosses { get; init; }
-    /// <summary>The stat furthest on the good side of usual.</summary>
-    public SessionStat? WentWell => Stats.Where(s => s.Stat.Better).MaxBy(s => s.Stat.Gap);
+    /// <summary>The stat to praise: the one furthest on the good side of usual.</summary>
+    public SessionStat? WentWell => Stats.Where(s => s.Stat.Praise).MaxBy(s => s.Stat.Gap);
     public IEnumerable<SessionStat> Stats => new[] { InWins, InLosses }.OfType<GameVsUsual>().SelectMany(g => g.Stats.Select(s => new SessionStat(g.Win, s)));
 }
 
@@ -60,13 +71,17 @@ public static class Baseline
     public static readonly (string Key, string Label, bool LowerIsBetter, bool Percent)[] Stats =
     [
         ("double_commits", "Double commits", true, false),
-        ("dc_behind", "Double commits while behind", true, false),
+        (WhileBehind, "Double commits while behind", true, false),
         ("missed_shots", "Missed shots", true, false),
         ("pct_zero_boost", "Time on zero boost", true, true),
     ];
 
     /// <summary>Gaps smaller than this (15% of the bigger value) count as "about usual".</summary>
     public const double Notable = 0.15;
+    /// <summary>The key of double commits while behind: something to fix, never to praise.</summary>
+    public const string WhileBehind = "dc_behind";
+    /// <summary>Fewer shots a game than this, all on target, is luck.</summary>
+    public const int MinPerfectShots = 3;
 
     /// <summary>
     /// <paramref name="game"/> against the games in <paramref name="history"/> with the same result, the game itself left out.
@@ -112,9 +127,12 @@ public static class Baseline
         var same = before.Where(h => (h.Result == "W") == win).ToList();
         static double Avg(IEnumerable<RocketLeagueMetrics> sel, string key) =>
             sel.Select(g => g.Players.TryGetValue(g.Me, out var m) ? m.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Average();
+        var perfect = Avg(games, "missed_shots") == 0 && Avg(games, "shot_attempts") is var attempts && attempts >= MinPerfectShots
+            ? (int)Math.Round(attempts * games.Count) : 0;
         var teammates = games.Count == 0 || ReplaySet.HasTeammates(games[0].TeamSize);
         return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key)).Select(s =>
-            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent))])
+            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent)
+            { PerfectShots = s.Key == "missed_shots" ? perfect : 0 })])
         { Mode = games.Count > 0 && games[0].TeamSize is 1 or 3 ? ReplaySet.ModeName(games[0].TeamSize) + " " : "" };
     }
 
@@ -123,11 +141,11 @@ public static class Baseline
         ? v.ToString("0", CultureInfo.InvariantCulture) + "%"
         : Math.Abs(v - Math.Round(v)) < 0.05 ? Math.Round(v).ToString("0", CultureInfo.InvariantCulture) : v.ToString("0.0", CultureInfo.InvariantCulture);
 
-    /// <summary>The one-line verdict for a game: which stat stood out against your usual win or loss, with both numbers.</summary>
+    /// <summary>The one-line verdict for a game: which stat stood out against your usual win or loss, with its numbers.</summary>
     public static string Verdict(GameVsUsual vs)
     {
         if (vs.FirstOfKind) return $"Your first {vs.Mode}{vs.Kind} on record. It sets the bar.";
         if (vs.Standout is not { } s) return $"About your usual {vs.Mode}{vs.Kind}. Nothing stands out.";
-        return $"{(s.Better ? "Better" : "Worse")} than your usual {vs.Mode}{vs.Kind}: {s.Label.ToLowerInvariant()} {s.ThisText}, you average {s.UsualText}.";
+        return $"{(s.Praise ? "Better" : "Worse")} than your usual {vs.Mode}{vs.Kind}: {s.Fact}.";
     }
 }

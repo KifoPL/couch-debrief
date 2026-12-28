@@ -9,6 +9,16 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [Unreleased]
+
+### Fixed
+- "Better" and John's praise now need something that really stood out: at least one fewer missed shot or double
+  commit than your usual, or clearly less time on zero boost. A 0 against your usual 0.2 no longer counts.
+- John no longer praises you for zero double commits while behind in games where you were hardly ever behind.
+
+### Changed
+- Put every shot on target, 3 or more, and the line under John counts them: "3 of 3 shots on target".
+
 ## [0.5.0] - 2026-12-25
 
 John only tells you to fix something when something actually went wrong.
