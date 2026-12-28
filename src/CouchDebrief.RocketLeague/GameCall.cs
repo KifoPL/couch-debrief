@@ -33,7 +33,7 @@ public sealed record GameCall(CallKind Kind, StatVsUsual? Stat = null, double Te
         var me = game.Players.GetValueOrDefault(game.Me);
         var candidates = vs.Stats.Where(s => !s.Better).ToList(); // what beat the usual game is never the fix, whatever the rule
         var bad = candidates.Where(s => ClearlyBad(s, vs.UsualCount, me)).OrderBy(s => s.Gap ?? 0).FirstOrDefault();
-        var praise = vs.Stats.Where(s => s.Better).MaxBy(s => s.Gap);
+        var praise = vs.Stats.Where(s => s.Praise).MaxBy(s => s.Gap);
 
         if (game.Result == "W")
             return bad is null || Dashboard.MateLeft(game) ? new(CallKind.KeepItUp, praise) : new(CallKind.Fix, bad);
@@ -72,10 +72,10 @@ public sealed record GameCall(CallKind Kind, StatVsUsual? Stat = null, double Te
     /// <summary>The chip in front of <see cref="Line"/>: always a word, so it never rests on colour.</summary>
     public string Mark(GameVsUsual vs) => OnTeammate ? "Tough luck"
         : vs.FirstOfKind ? "New bar"
-        : Stat is { Better: true } ? "↑ Better"
+        : Stat is { Praise: true } ? "↑ Better"
         : Stat is { Worse: true } ? "↓ Worse" : "≈ Usual";
 
-    /// <summary>The fact behind the take in one line, with both numbers.</summary>
+    /// <summary>The fact behind the take in one line, with its numbers.</summary>
     public string Line(GameVsUsual vs)
     {
         static string N(double v) => Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
@@ -86,7 +86,7 @@ public sealed record GameCall(CallKind Kind, StatVsUsual? Stat = null, double Te
             CallKind.TeammateMissed => $"Missed shots: your teammate {N(Teammate)}, you {N(Mine)}.",
             _ when vs.FirstOfKind => Baseline.Verdict(vs),
             _ when Stat is not { } => $"About your usual {vs.Mode}{vs.Kind}. Nothing stands out.",
-            _ => $"{(Stat!.Better ? "Better than" : Stat.Worse ? "Worse than" : "About")} your usual {vs.Mode}{vs.Kind}: {Stat.Label.ToLowerInvariant()} {Stat.ThisText}, you average {Stat.UsualText}.",
+            _ => $"{(Stat!.Praise ? "Better than" : Stat.Worse ? "Worse than" : "About")} your usual {vs.Mode}{vs.Kind}: {Stat.Fact}.",
         };
     }
 }

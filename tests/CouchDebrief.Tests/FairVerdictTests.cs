@@ -218,7 +218,7 @@ public class FairVerdictTests
             Assert.Equal(2, first.GetProperty("shots").GetDouble());
         }
         var known = Json(CoachPrompt.Build(With(4), "John", usual: Usual(plain)).User); // fewer than usual, or about the same
-        Assert.All(mistakes, k => Assert.True(known.TryGetProperty(k, out _), k));
+        Assert.All(mistakes, k => Assert.Equal(k != "dc_behind", known.TryGetProperty(k, out _))); // while behind: only ever as the fix
         Assert.False(known.TryGetProperty("whiffs", out _));
         Assert.Equal(0, Json(CoachPrompt.Build(With(0), "John").User).GetProperty("whiffs").GetDouble());
 
@@ -228,10 +228,11 @@ public class FairVerdictTests
     }
 
     [Fact]
-    public void A_fix_prompt_still_carries_every_number()
+    public void A_fix_prompt_still_carries_every_number_but_double_commits_while_behind()
     {
         var json = Json(CoachPrompt.Build(Game(Now, win: true, dc: 6, missed: 1), "John").User);
-        Assert.All(["double_commits", "dc_behind", "missed_shots", "shot_attempts", "pct_zero_boost"], k => Assert.True(json.TryGetProperty(k, out _), k));
+        Assert.All(["double_commits", "missed_shots", "shot_attempts", "pct_zero_boost"], k => Assert.True(json.TryGetProperty(k, out _), k));
+        Assert.False(json.TryGetProperty("dc_behind", out _));
     }
 
     public static TheoryData<string, CallKind, string> Teammates => new()
@@ -284,7 +285,7 @@ public class FairVerdictTests
                     var line = call.Line(vs);
                     foreach (var s in vs.Stats.Where(s => s.Key != call.Stat?.Key && !(call.Stat?.Label.StartsWith(s.Label) ?? false)))
                         Assert.DoesNotContain(s.Label, line, StringComparison.OrdinalIgnoreCase);
-                    if (call.Stat is { } stat) Assert.Contains(stat.Label, line, StringComparison.OrdinalIgnoreCase);
+                    if (call.Stat is { } stat) Assert.Contains(stat is { Praise: true, PerfectShots: > 0 } ? "4 of 4 shots on target" : stat.Label, line, StringComparison.OrdinalIgnoreCase);
                     var json = Json(CoachPrompt.Build(game, "John", usual: vs, focus: MissedFocus).User);
                     Assert.Equal(call.Kind == CallKind.Fix, json.TryGetProperty("fix", out var fix));
                     if (call.Kind == CallKind.Fix) Assert.Equal(call.Stat!.Key, fix.GetString());
@@ -550,7 +551,7 @@ public class FairVerdictTests
         var well = await Play(T(30, false, dc: 5, missed: 0));
         well.Vm.GameRunning = false;
         Assert.Null(well.Asked[0].Fix);
-        Assert.StartsWith("Missed shots in tonight's losses: 0 a game", well.Vm.SummaryLine);
+        Assert.Equal("Shots on target in tonight's losses: 8 of 8.", well.Vm.SummaryLine);
         Assert.Equal("shocked", well.Vm.SessionMood);
         Assert.Equal("shocked", well.Vm.HeroPose);
     }
