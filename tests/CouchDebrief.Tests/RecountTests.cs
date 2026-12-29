@@ -245,6 +245,113 @@ public sealed class RecountTests : IDisposable
         Assert.All(next.Skip(1), g => Assert.Equal(ConcededTests.Four, g.ConcededMoments!));
     }
 
+    /// <summary>Games read just before "Show me" have goals without a start frame: their replays are read once more, only while the game is closed.</summary>
+    [Fact]
+    public async Task Goals_without_a_start_frame_get_one_while_the_game_is_closed()
+    {
+        RocketLeagueMetrics Conceded(RocketLeagueMetrics g, int? frame) => g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = [.. ConcededTests.Four.Select(m => m with { StartFrame = frame })] };
+        var games = Games(4);
+        var h = GameHistory.Load("epic:k", Json);
+        h.SetPlayer("epic:k");
+        Add(h, games.Take(3).Select(g => Conceded(g, null)));
+        Add(h, games.Skip(3)); // no goal against: nothing to add
+        h.Save();
+        foreach (var g in games) File.WriteAllText(Path.Combine(Replays, g.File), "");
+        var now = games.ToDictionary(g => g.File, g => Conceded(g, 1000) with { MatchGuid = "r" });
+        var running = true;
+        async Task<int> Framed()
+        {
+            Assert.True(await h.RecountAsync(Replays, (path, _) => { _reads++; running = _reads == 1; return Task.FromResult<RocketLeagueMetrics?>(now[Path.GetFileName(path)]); },
+                () => { }, default, () => running)); // left for later is no reason to hold a goal's verdict
+            return h.AllGames().Count(g => g is { MatchGuid: "r" } && g.ConcededMoments!.All(m => m.StartFrame == 1000));
+        }
+        Assert.Equal((0, 0), (await Framed(), _reads));
+        running = false;
+        Assert.Equal((1, 1), (await Framed(), _reads)); // the game starts during the first read
+        running = false;
+        Assert.Equal((3, 3), (await Framed(), _reads));
+        h = GameHistory.Load("epic:k", Json);
+        Assert.Equal((3, 3), (await Framed(), _reads)); // done for good
+    }
+
+    /// <summary>What a replay that cannot be read costs: one read per start of the app, however often it scans. One that is gone costs nothing.</summary>
+    [Fact]
+    public async Task A_replay_that_gives_no_start_frame_is_read_once_per_start()
+    {
+        List<RocketLeagueMetrics> games = [.. Games(3).Select(g => g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = ConcededTests.Four })];
+        var h = GameHistory.Load("epic:k", Json);
+        h.SetPlayer("epic:k");
+        Add(h, games);
+        h.Save();
+        foreach (var g in games.Skip(1)) File.WriteAllText(Path.Combine(Replays, g.File), "");
+        List<string> read = [];
+        for (var start = 0; start < 3; start++)
+        {
+            h = GameHistory.Load("epic:k", Json);
+            for (var scan = 0; scan < 2; scan++)
+                Assert.True(await h.RecountAsync(Replays, (path, _) =>
+                {
+                    read.Add(Path.GetFileName(path));
+                    return path.EndsWith(games[1].File) ? throw new InvalidOperationException("broken") : Task.FromResult<RocketLeagueMetrics?>(null); // not found in it
+                }, () => { }, default, () => false));
+        }
+        Assert.Equal((0, 3, 3), (read.Count(f => f == games[0].File), read.Count(f => f == games[1].File), read.Count(f => f == games[2].File)));
+    }
+
+    /// <summary>The copy from the last change of the counting is there already: reading start frames leaves it as it is.</summary>
+    [Fact]
+    public async Task Reading_start_frames_keeps_the_copy_that_is_there()
+    {
+        var games = Games(3);
+        var (h, now) = Saved(games);
+        foreach (var g in games) now[g.File] = g with { Score = "1-4", Result = "L", ConcededMoments = ConcededTests.Four };
+        h = GameHistory.Load("epic:k", Json);
+        foreach (var g in games) h.Add(Old(now[g.File]), DateTime.UtcNow);
+        h.Save();
+        var before = File.ReadAllText(Json);
+        await Recount(h, now); // the new counting, still without frames
+        Assert.Equal((before, 3), (File.ReadAllText(h.BackupPath!), _reads));
+        foreach (var g in games) now[g.File] = now[g.File] with { ConcededMoments = [.. ConcededTests.Four.Select(m => m with { StartFrame = 7 })] };
+        h = GameHistory.Load("epic:k", Json);
+        await Recount(h, now);
+        Assert.Equal((before, 6), (File.ReadAllText(h.BackupPath!), _reads));
+        Assert.All(GameHistory.Load("epic:k", Json).AllGames(), g => Assert.All(g.ConcededMoments!, m => Assert.Equal(7, m.StartFrame)));
+    }
+
+    /// <summary>The app's own scan adds start frames: the running goal, takes, calls and the summary are as they were, and it stops when the game starts.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task Start_frames_change_nothing_else(bool gameStarts)
+    {
+        List<RocketLeagueMetrics> before = [.. Games(34)], played = [.. GoalGames(12).Select(g => g.Result == "L" ? g with { Score = "1-4", ConcededMoments = ConcededTests.Four } : g)];
+        var h = GameHistory.Load("epic:k", Json);
+        h.SetPlayer("epic:k");
+        Add(h, [.. before, .. played]);
+        h.Save();
+        var now = before.Concat(played).ToDictionary(g => g.File, g => g with { ConcededMoments = g.ConcededMoments is null ? null : [.. g.ConcededMoments.Select(m => m with { StartFrame = 9 })] });
+        foreach (var g in now.Keys) File.WriteAllText(Path.Combine(Replays, g), "");
+        var words = new InMemoryDebriefStore();
+        foreach (var g in played[^3..]) words.Save(new GameDebrief(g.File, Dashboard.PlayedAt(g)!.Value, g.Result, "Said about " + g.File));
+        words.Save(new SessionDebrief(Now.AddMinutes(-41), Now, [.. played[^3..].Select(g => g.File)], 2, 1, "Said."));
+        static GoalGame Of(RocketLeagueMetrics g) => new(g.File, Dashboard.PlayedAt(g)!.Value, g.Result, Commits(g), 1);
+        var goal = new Goal(Dc, 2, Start, [.. before.TakeLast(Goals.MaxBaseline).Select(Of)]) { Counting = 1, Games = [.. played.Select(Of)] };
+        static string Card(ReplayEntry e) => $"{e.Title}|{e.Details}|{e.Verdict}|{e.VerdictMark}|{e.Take}|{e.ConcededLabel}|{string.Join(",", e.ConcededRows.Select(r => r.Time + r.Line))}";
+        string All(MainViewModel v) => string.Join("\n", v.Replays.Select(Card)) + $"{v.SummaryLine}|{v.SummaryRecord}|{v.StripTake}|{v.GoalSoFar}|{v.GoalCount}|{v.GoalTitle}|{v.WinLoss}";
+        var (first, reads) = ("", 0);
+        var losses = played.Count(g => g.Result == "L");
+        var (vm, takes, verdicts) = await StartApp(h, now, goal, v =>
+        {
+            if (reads++ == 0) first = All(v);
+            if (gameStarts) v.GameRunning = true;
+        }, words: words);
+        Assert.Equal((gameStarts ? 1 : losses, 0, 0), (reads, takes, verdicts));
+        Assert.Equal(goal.Games, vm.SavedGoal.Goal!.Games);
+        Assert.Equal((goal.Baseline, GoalStage.Running, true), (vm.SavedGoal.Goal.Baseline, vm.GoalStage, vm.HistoryRead));
+        if (!gameStarts) Assert.Equal(first, All(vm));
+        else Assert.Equal((3, true, null), (vm.Replays.Count, vm.LastSession, vm.Latest));
+        var next = GameHistory.Load("epic:k", Json).AllGames();
+        Assert.Equal((46, gameStarts ? 1 : losses), (next.Count, next.Count(g => g.ConcededMoments?.All(m => m.StartFrame == 9) == true)));
+    }
+
     /// <summary>The app's watcher checks twice at once while old games are read again: one card, one take, and every old game is done.</summary>
     [Fact]
     public async Task A_replay_saved_meanwhile_and_checked_twice_at_once_is_one_game()
