@@ -19,6 +19,10 @@ public sealed record Goal(string Stat, int Mode, DateTime Start, IReadOnlyList<G
 {
     /// <summary>Set while replays were still being read: <see cref="Baseline"/> is taken again, once, when they are all in.</summary>
     public bool BaselineOpen { get; init; }
+    /// <summary>The counting (<see cref="RocketLeagueMetrics.Counting"/>) of all its numbers; a goal behind it is counted again when its games are, see <see cref="Goals.Recount"/>.</summary>
+    public int Counting { get; init; }
+    /// <summary>It got to its last game and still could not be counted again, so before and after cannot be compared: no better, no worse.</summary>
+    public bool Mixed { get; init; }
     /// <summary>The games that counted so far, oldest first; never more than <see cref="Goals.Length"/>.</summary>
     public IReadOnlyList<GoalGame> Games { get; init; } = [];
     /// <summary>Decided once, at the last game.</summary>
@@ -56,8 +60,8 @@ public static class Goals
     /// <summary>The behaviour stat a goal has for <paramref name="key"/>: double commits while behind are double commits.</summary>
     public static string FixKeyOf(string key) => key == Baseline.WhileBehind ? "double_commits" : key;
 
-    /// <summary>A game a goal or its baseline may use: dated, at least half a match, and nobody left you short-handed.</summary>
-    public static bool Counts(RocketLeagueMetrics g) => Dashboard.PlayedAt(g) is not null && g.LengthSeconds >= MinSeconds && !Dashboard.MateLeft(g);
+    /// <summary>A game a goal or its baseline may use: counted the current way, dated, at least half a match, and nobody left you short-handed.</summary>
+    public static bool Counts(RocketLeagueMetrics g) => g.Counting == RocketLeagueMetrics.CurrentCounting && Dashboard.PlayedAt(g) is not null && g.LengthSeconds >= MinSeconds && !Dashboard.MateLeft(g);
 
     static GoalGame Game(GoalStat s, RocketLeagueMetrics g)
     {
@@ -93,12 +97,33 @@ public static class Goals
         return [.. options.OrderByDescending(o => o.Stat.FixKey == pick).ThenByDescending(o => o.LossGap)];
     }
 
+    /// <summary>The newest games from before the goal started.</summary>
+    static IReadOnlyList<GoalGame> Earlier(GoalStat s, Goal goal, IReadOnlyList<RocketLeagueMetrics> history) =>
+        [.. history.Where(g => Counts(g) && Dashboard.PlayedAt(g) <= goal.Start).TakeLast(MaxBaseline).Select(g => Game(s, g))];
+
     /// <summary>The goal with the games before its start as the whole history has them; never fewer than it was started with.</summary>
     public static Goal CloseBaseline(Goal goal, IReadOnlyList<RocketLeagueMetrics> history)
     {
         var s = Stat(goal.Stat);
-        IReadOnlyList<GoalGame> before = [.. history.Where(g => Counts(g) && Dashboard.PlayedAt(g) <= goal.Start).TakeLast(MaxBaseline).Select(g => Game(s, g))];
+        var before = Earlier(s, goal, history);
         return goal with { BaselineOpen = false, Baseline = before.Count >= goal.Baseline.Count && Value(s, before) is not null ? before : goal.Baseline };
+    }
+
+    /// <summary>
+    /// A goal from before the counting changed, once the saved games have been read again: the same games with their new numbers on
+    /// both sides, so neither looks better for it. A counted game whose replay is gone no longer counts. Null while that is not possible,
+    /// and the goal keeps all it has: too few earlier games are counted again, or the history has lost some of the goal's games (a damaged file).
+    /// A finished goal is never passed here: its verdict stands.
+    /// </summary>
+    /// <param name="holds">Whether the history has this file at all, with old numbers too.</param>
+    public static Goal? Recount(Goal goal, IReadOnlyList<RocketLeagueMetrics> history, Func<string, bool> holds)
+    {
+        if (!goal.Baseline.Concat(goal.Games).All(g => holds(g.File))) return null;
+        var s = Stat(goal.Stat);
+        var before = Earlier(s, goal, history);
+        if (before.Count < MinBaseline || Value(s, before) is null) return null;
+        // Played fills the games in again from the history.
+        return goal with { Counting = RocketLeagueMetrics.CurrentCounting, BaselineOpen = false, Baseline = before, Games = [] };
     }
 
     /// <summary>
@@ -130,6 +155,9 @@ public static class Goals
     static bool IsNotable(double gap) => Math.Abs(gap) >= Baseline.Notable - Rounding;
     /// <summary>At least half a time a game, or 2 points.</summary>
     static bool IsFelt(GoalStat s, double before, double after) => Math.Abs(after - before) >= (s.Percent ? 2 : 0.5) - Rounding;
+
+    /// <summary>The goal's verdict over these games; always no change when its two sides are not counted alike.</summary>
+    public static GoalResult Judge(Goal goal, IReadOnlyList<GoalGame> games) => goal.Mixed ? GoalResult.NoChange : Judge(Stat(goal.Stat), goal.Baseline, games);
 
     /// <summary>
     /// Improved or worse only when the change is big enough to feel (15%, and half a time or 2 points) and luck rarely does the
@@ -168,6 +196,7 @@ public static class Goals
     {
         var s = Stat(goal.Stat);
         if (Value(s, goal.Games) is not { } after) return "Not one shot in fifteen games, so there's nothing to judge. You have to shoot first.";
+        if (goal.Mixed) return "I count this one differently now and your older replays are gone, so there's nothing fair to compare. Call it a warm-up.";
         var before = Value(s, goal.Baseline) ?? after;
         var gap = Better(s, before, after);
         var looks = gap > 0 ? "Looks better" : "Looks worse";

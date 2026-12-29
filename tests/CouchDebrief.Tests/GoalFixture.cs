@@ -34,7 +34,7 @@ static class GoalFixture
         return new()
         {
             File = $"{at:yyyyMMddHHmmss}-{teamSize}.replay", Date = at.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture), Map = "Stadium_P", Me = "Kestrel",
-            Result = win ? "W" : "L", Score = win ? "3-1" : "1-3", LengthSeconds = length, TeamSize = teamSize, MyTeam = 0, Conceded = [], Players = players,
+            Result = win ? "W" : "L", Score = win ? "3-1" : "1-3", LengthSeconds = length, TeamSize = teamSize, MyTeam = 0, Conceded = [], Counting = RocketLeagueMetrics.CurrentCounting, Players = players,
         };
     }
 

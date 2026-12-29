@@ -31,6 +31,7 @@ public sealed partial class GameHistory
 
     readonly string? _path;
     readonly Store _store;
+    readonly HashSet<string> _tried = []; // replays RecountAsync could not read; not saved, for the next start may do better
     readonly Lock _lock = new();
     readonly Lock _saving = new(); // apart from _lock, so the dashboard never waits for the disk
 
@@ -38,29 +39,51 @@ public sealed partial class GameHistory
 
     public static string DefaultPath => Path.Combine(Path.GetDirectoryName(Settings.DefaultPath)!, "history.json");
 
+    /// <summary>The saved games are in a file this run could not use (locked, or from a newer copy), so what is here is not all there is.</summary>
+    public bool Unread { get; private init; }
+
     /// <summary>An empty history that never touches disk (tests, previews).</summary>
     public static GameHistory InMemory() => new(null, new Store());
 
     /// <summary>
     /// Loads the cache for <paramref name="playerId"/>; a cache for another player or an older analysis starts fresh.
     /// A cache from a newer analysis (a newer copy of the app) is left alone: this copy starts fresh and never saves.
+    /// A damaged one is kept as history.json.bad first: its replays may be gone.
     /// </summary>
     public static GameHistory Load(string? playerId, string? path = null)
     {
         path ??= DefaultPath;
+        GameHistory Apart() => new(null, new Store { PlayerId = playerId }) { Unread = true };
         try
         {
-            if (File.Exists(path) && JsonSerializer.Deserialize(File.ReadAllText(path), HistoryJson.Default.Store) is { } s)
+            if (File.Exists(path))
             {
-                if (s.Version > CurrentVersion) return new(null, new Store { PlayerId = playerId });
-                if (s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
+                Store? s = null;
+                try { s = JsonSerializer.Deserialize(File.ReadAllText(path), HistoryJson.Default.Store); }
+                catch (JsonException) { }
+                if (s is null) AtomicFile.KeepDamaged(path); // also a file that says only "null"
+                else if (s.Version > CurrentVersion) return Apart();
+                else if (s.Version == CurrentVersion && (s.PlayerId == playerId || s.PlayerId is null || playerId is null))
+                {
+                    if (DropNulls(s)) AtomicFile.KeepDamaged(path);
                     return new(path, s);
+                }
             }
         }
-        catch (JsonException) { }
         // Held by an antivirus or a sync tool: start fresh and never save this run, so its games are not overwritten.
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(null, new Store { PlayerId = playerId }); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return Apart(); }
         return new(path, new Store { PlayerId = playerId });
+    }
+
+    /// <summary>JSON that parses can still have nulls where the rules need a value (a hand-edited or half-written file): only the whole games stay.</summary>
+    /// <returns>True when something was missing.</returns>
+    static bool DropNulls(Store s)
+    {
+        var missing = s.Games is null || s.Skipped is null;
+        s.Games ??= [];
+        s.Skipped ??= [];
+        return s.Games.RemoveAll(e => e is not { Game: { File: not null, Date: not null, Me: not null, Result: not null, Score: not null, Map: not null, Conceded: not null, Players: not null } g }
+            || g.Players.Values.Any(p => p is null)) > 0 || missing;
     }
 
     /// <summary>Sets who is being coached; games cached for someone else are dropped.</summary>
@@ -68,7 +91,7 @@ public sealed partial class GameHistory
     {
         lock (_lock)
         {
-            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Skipped.Clear(); }
+            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Skipped.Clear(); _tried.Clear(); }
             _store.PlayerId = playerId;
         }
     }
@@ -106,6 +129,69 @@ public sealed partial class GameHistory
             return _store.Games.Where(e => e.Game.File != game.File && e.Written <= written && ReplaySet.SameMatch(e.Game, game))
                 .OrderBy(e => e.Written).Select(e => e.Game).FirstOrDefault();
         }
+    }
+
+    public string? BackupPath => _path is null ? null : Path.ChangeExtension(_path, $".before-counting-{RocketLeagueMetrics.CurrentCounting}.json");
+
+    /// <summary>
+    /// Reads the replays in <paramref name="folder"/> of games counted before <see cref="RocketLeagueMetrics.CurrentCounting"/> again, newest
+    /// first, and swaps in their numbers. A game whose replay cannot be read stays as it is, and so does one whose replay is not there,
+    /// until a scan finds it. Each game carries its counting, so a run cut short goes on where the last save left it. The file as it was is
+    /// copied first; without that copy nothing is changed. A replay that cannot be read is tried once per app run.
+    /// </summary>
+    /// <returns>False when there is work left for another scan: the copy could not be made, or the folder or a replay went away meanwhile.</returns>
+    /// <param name="saved">Called after each save, for the dashboard.</param>
+    public async Task<bool> RecountAsync(string folder, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> read, Action saved, CancellationToken ct)
+    {
+        List<RocketLeagueMetrics> old;
+        lock (_lock)
+            old = [.. _store.Games.Where(e => e.Game.Counting < RocketLeagueMetrics.CurrentCounting && !_tried.Contains(e.Game.File)).OrderByDescending(e => e.Written).Select(e => e.Game)
+                .Where(g => File.Exists(Path.Combine(folder, g.File)))];
+        if (old.Count == 0) return Directory.Exists(folder); // without it no replay is there either
+        if (!BackUp()) return false;
+        var (swapped, gone) = (0, false);
+        foreach (var was in old)
+        {
+            ct.ThrowIfCancellationRequested();
+            RocketLeagueMetrics? now = null;
+            var path = Path.Combine(folder, was.File);
+            try { now = await read(path, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { } // the old numbers stay
+            ct.ThrowIfCancellationRequested(); // a new pick may have moved the history to someone else meanwhile
+            if (now is null || !now.Players.ContainsKey(was.Me) || !ReplaySet.SameMatch(was, now))
+            {
+                if (File.Exists(path)) lock (_lock) _tried.Add(was.File);
+                else gone = true;
+                continue;
+            }
+            lock (_lock)
+            {
+                var i = _store.Games.FindIndex(e => ReferenceEquals(e.Game, was)); // gone or already newer: a live read was faster
+                if (i >= 0) _store.Games[i] = _store.Games[i] with { Game = now };
+            }
+            if (++swapped % 10 == 0) { Save(); saved(); }
+        }
+        Save();
+        saved();
+        return !gone && Directory.Exists(folder);
+    }
+
+    /// <summary>Keeps the first copy: a run that goes on after a restart must not replace it with half-changed numbers.</summary>
+    bool BackUp()
+    {
+        if (BackupPath is not { } copy || !File.Exists(_path) || File.Exists(copy)) return true;
+        try
+        {
+            lock (_saving)
+                FileDebriefStore.Retry(() =>
+                {
+                    File.Copy(_path, copy + ".tmp", overwrite: true);
+                    File.Move(copy + ".tmp", copy); // whole or not at all
+                    return 0;
+                }, null);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     public void Skip(string file, string? player = null)

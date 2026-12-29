@@ -37,6 +37,8 @@ public static partial class CoachPrompt
                     {
                         _ when after is null => $"The verdict is no change, only because they took no shots at all in these {Goals.Length} games: say that there were no shots, "
                                                 + "so there is nothing to compare, and never give a percentage for these games. Give one concrete thing to try next, said once.",
+                        _ when goal.Mixed => "The verdict is no change, only because the app changed how it counts this stat during the goal and the older replays are gone, "
+                                             + "so before and after can't be compared: say that, and don't say which number is better.",
                         GoalResult.Improved => "The verdict is improved: give them credit for it and let them know to keep it up. " + NoAdvice,
                         GoalResult.Worse => "The verdict is worse: it went the wrong way. Give one concrete thing to try next, said once.",
                         _ => "The verdict is no change: whatever gap there is between the numbers is too small or could be luck, so don't call it progress or a step back. "

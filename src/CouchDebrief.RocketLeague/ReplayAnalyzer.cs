@@ -20,12 +20,19 @@ public sealed record RocketLeagueMetrics : ReplayMetrics
     public required IReadOnlyList<ConcededGoal> Conceded { get; init; }
     /// <summary>Every goal known to be against, also the ones <see cref="Conceded"/> leaves out; null in games cached before this existed.</summary>
     public IReadOnlyList<ConcededMoment>? ConcededMoments { get; init; }
+    /// <summary>
+    /// How the numbers were counted. 0, as in games saved before this existed: with the time between a goal and the next kickoff.
+    /// Raise <see cref="CurrentCounting"/> when a change makes saved numbers unfair to compare with new ones; see <see cref="GameHistory.RecountAsync"/>.
+    /// </summary>
+    public int Counting { get; init; }
+    public const int CurrentCounting = 1;
 }
 
 /// <summary>
 /// Per-player boost, positioning, double-commit, whiff and shot metrics from rrrocket's JSON.
 /// A line-for-line port of rl-coach's rl_analyze.py: same thresholds, same accumulation order,
 /// same rounding, so both produce the same numbers. Metric names are the script's JSON keys.
+/// Time between a goal and the next kickoff is left out, which the script counted.
 /// Whiffs are the exception: they have been tuned since the port (see the Whiff constants).
 /// </summary>
 public static class ReplayAnalyzer
@@ -77,6 +84,10 @@ public static class ReplayAnalyzer
     const double IdleMin = 10;         // s, shorter stops are normal play
 
     const double RespawnTime = 3;      // s, a demolished car is off the pitch this long
+    // spacing and rotation as the coach may quote them: only while the whole team is on the field, so demolished teammates and
+    // leavers don't bend them. avg_mate_dist and pct_both_ahead keep the script's rule, where that time counts as distance 0.
+    const double CarLength = 118;      // uu, the most common car (Octane)
+    const double TeamMin = 60;         // s of that time needed to say anything about a game
 
     const string Ball = "Archetypes.Ball.Ball_Default", Car = "Archetypes.Car.Car_Default";
 
@@ -101,7 +112,7 @@ public static class ReplayAnalyzer
     {
         public int Team;
         public double T, Speed, Supersonic, Boost, ZeroBoost, FullBoost, DefThird, OffThird, AheadOfBall, Air, Ground,
-            DistBall, LastMan, MateDist, BothAhead, BoostCollected, BoostUsed, Idle;
+            DistBall, LastMan, MateDist, BothAhead, TeamT, TeamDist, TeamAhead, BoostCollected, BoostUsed, Idle;
         public int DoubleCommits, DcDef, DcMid, DcOff, DcAhead, DcTied, DcBehind, DcKickoff, DcStrict, DcsDef, DcsBehind,
             Whiffs, WhiffDef, WhiffOff, ShotAttempts;
         // the play in progress: when it started and was last close, and what was true where it started
@@ -117,7 +128,10 @@ public static class ReplayAnalyzer
     }
 
     /// <summary>Returns null when <paramref name="me"/> (a <see cref="PlayerIdentity.Key"/>, e.g. a SteamID64) did not play in this replay.</summary>
-    public static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me)
+    public static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me) => Analyze(replay, file, me, likeTheScript: false);
+
+    /// <param name="likeTheScript">Count the time after a goal as play, as rl_analyze.py does: only to check the port against it.</param>
+    internal static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me, bool likeTheScript)
     {
         var props = replay.GetProperty("properties");
         var objs = replay.GetProperty("objects").EnumerateArray().Select(o => o.GetString() ?? "").ToArray();
@@ -127,6 +141,7 @@ public static class ReplayAnalyzer
         var epicIds = me.StartsWith("epic:", StringComparison.Ordinal) ? PlayerIdentity.EpicIds(replay) : null;
         var myName = header.FirstOrDefault(h => PlayerIdentity.Key(h.Value, epicIds) == me).Key;
         if (myName is null) return null;
+        var teammates = (props.TryGetProperty("TeamSize", out var size) ? size.GetInt32() : 2) - 1;
         var goalFrames = new Dictionary<int, int?>();
         if (props.TryGetProperty("Goals", out var goals))
             foreach (var g in goals.EnumerateArray())
@@ -308,8 +323,8 @@ public static class ReplayAnalyzer
             foreach (var (comp, val) in boostCompVal)
                 if (compCar.TryGetValue(comp, out var car) && carPri.TryGetValue(car, out var p)) boost[p] = val;
 
-            // live play starts when the ball leaves the kickoff spot and ends on a goal
-            if (!live && ball?.Pos is Vec b0 && (Math.Abs(b0.X) > 5 || Math.Abs(b0.Y) > 5))
+            // live play starts when the ball leaves the kickoff spot and ends on a goal; the script also counted from the goal to the kickoff
+            if (!live && (!awaitKickoff || likeTheScript) && ball?.Pos is Vec b0 && (Math.Abs(b0.X) > 5 || Math.Abs(b0.Y) > 5))
             {
                 live = true;
                 liveStart = now;
@@ -407,8 +422,16 @@ public static class ReplayAnalyzer
                 if (mates.Count > 0)
                 {
                     if (mates.All(m => pos.Y < m.Pos.Y)) a.LastMan += dt;
-                    a.MateDist += mates.Min(m => (pos - m.Pos).Length) * dt;
-                    if (pos.Y > bm.Y && mates.All(m => m.Pos.Y > bm.Y)) a.BothAhead += dt;
+                    var nearest = mates.Min(m => (pos - m.Pos).Length);
+                    var allAhead = pos.Y > bm.Y && mates.All(m => m.Pos.Y > bm.Y);
+                    a.MateDist += nearest * dt;
+                    if (allAhead) a.BothAhead += dt;
+                    if (mates.Count >= teammates)
+                    {
+                        a.TeamT += dt;
+                        a.TeamDist += nearest * dt;
+                        if (allAhead) a.TeamAhead += dt;
+                    }
 
                     double ClosingOn(Vec carPos, Vec carVel)
                     {
@@ -561,6 +584,11 @@ public static class ReplayAnalyzer
                 ["saves"] = Int(h, "Saves"), ["shots"] = shots,
             };
             if (a.Idle > 0) row["idle_seconds"] = Round(a.Idle); // only when it happened: not one of the script's numbers
+            if (a.TeamT >= TeamMin) // nor are these: absent in 1v1 and in games saved before they existed
+            {
+                row[Baseline.TeamDistance] = Round(a.TeamDist / a.TeamT / CarLength, 1);
+                row[Baseline.TeamAhead] = Round(100 * a.TeamAhead / a.TeamT, 1);
+            }
             stats[nm] = row;
         }
 
@@ -580,6 +608,7 @@ public static class ReplayAnalyzer
             Players = stats,
             Conceded = conceded,
             ConcededMoments = moments,
+            Counting = likeTheScript ? 0 : RocketLeagueMetrics.CurrentCounting,
         };
     }
 
