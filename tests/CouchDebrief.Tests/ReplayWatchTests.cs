@@ -13,7 +13,8 @@ public class ReplayWatchTests
         var created = new List<GameWatcher>();
         var watch = new ReplayWatch(Never, CancellationToken.None, g =>
         {
-            var w = new GameWatcher(g, running, _ => Task.Delay(Timeout.Infinite), TimeSpan.Zero);
+            // Ends with the token, as the wait for the real process does: a stopped watcher that still waits spins on a pool thread for the rest of the run.
+            var w = new GameWatcher(g, running, ct => Task.Delay(Timeout.Infinite, ct), TimeSpan.Zero);
             created.Add(w);
             return w;
         });
