@@ -99,6 +99,40 @@ public class ReplayAnalyzerTests
     }
 
     /// <summary>
+    /// A demolition next to a missed ball makes it no whiff, also the second one of a player whose new car got the old car's actor id.
+    /// </summary>
+    [Theory, InlineData(false, 1), InlineData(true, 0)]
+    public void A_second_demolition_on_a_reused_car_id_still_counts(bool again, int whiffs)
+    {
+        var r = new FakeReplay().Player(1, "me", 0).Player(2, "them", 1)
+            .Ball(0, 1000).Car(1, -4000, 1000, z: 93).Car(2, 0, -4000).Frame(0, delta: 0)
+            .Demolish(2, by: 1).Frame(0.5).Gone(2).Frame(0.6).Respawn(2).Car(2, 0, -4000).Frame(3.6)
+            .Car(1, -250, 1000, z: 93, vx: 1000).Frame(4.0);
+        if (again) r.Demolish(2, by: 1);
+        r.Car(1, -150, 1000, z: 93, vx: 1000).Frame(4.1);
+        for (var i = 2; i <= 8; i++) r.Car(1, i == 2 ? 150 : 100 * i, 1000, z: 93, vx: 1000).Frame(4 + i / 10.0);
+
+        Assert.Equal(whiffs, ReplayAnalyzer.Analyze(r.Build(), "fake.replay", FakeReplay.Me)!.Players["me"]["whiffs"]);
+    }
+
+    /// <summary>
+    /// The report sits on the attacker's car: its second demolition makes the miss next to it no whiff, a keyframe that repeats the first does not.
+    /// </summary>
+    [Theory, InlineData(false, 1), InlineData(true, 0)]
+    public void A_second_demolition_by_a_living_car_still_counts(bool again, int whiffs)
+    {
+        var r = new FakeReplay().Player(1, "me", 0).Player(2, "them", 1).Player(3, "mate", 0)
+            .Ball(0, 1000).Car(1, -4000, 1000, z: 93).Car(2, 0, -4000).Car(3, 500, -4000).Frame(0, delta: 0)
+            .Demolish(2, by: 3, on: 3).Frame(0.5).Gone(2).Frame(0.6).Respawn(2).Car(2, 0, -4000).Frame(3.6)
+            .Car(1, -250, 1000, z: 93, vx: 1000).Frame(4.0);
+        if (again) r.Demolish(2, by: 3, on: 3); else r.RepeatDemolish();
+        r.Car(1, -150, 1000, z: 93, vx: 1000).Frame(4.1);
+        for (var i = 2; i <= 8; i++) r.Car(1, i == 2 ? 150 : 100 * i, 1000, z: 93, vx: 1000).Frame(4 + i / 10.0);
+
+        Assert.Equal(whiffs, ReplayAnalyzer.Analyze(r.Build(), "fake.replay", FakeReplay.Me)!.Players["me"]["whiffs"]);
+    }
+
+    /// <summary>
     /// I drive at the ball along +x at 1000 uu/s and pass it 150 uu away at 4.1 s. Options: the ball is hit then
     /// (its velocity jumps), my touch counter arrives at <paramref name="counterAt"/>, my nose points along
     /// <paramref name="yaw"/> instead of where I drive, I jump on the way, an opponent is right next to me.

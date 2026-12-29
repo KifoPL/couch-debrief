@@ -22,7 +22,10 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     public DateTime Saved { get; init; }
     /// <summary>The replay file, so it can be read again for a newly picked player.</summary>
     public string? Path { get; init; }
-    public RocketLeagueMetrics? Game { get; set; }
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ConcededRows), nameof(HasConceded), nameof(ConcededLabel), nameof(ConcededNote), nameof(HasConcededNote),
+        nameof(ConcededMissing), nameof(HasConcededMissing))]
+    public partial RocketLeagueMetrics? Game { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTake))]
@@ -364,7 +367,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
                      nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue),
-                     nameof(GoalAdvises), nameof(GoalKeepsFix), nameof(GoalOwnTag)])
+                     nameof(GoalAdvises), nameof(GoalKeepsFix), nameof(GoalOwnTag), nameof(HeroHasConceded), nameof(HeroConceded), nameof(HeroHasLinks)])
             OnPropertyChanged(n);
     }
 

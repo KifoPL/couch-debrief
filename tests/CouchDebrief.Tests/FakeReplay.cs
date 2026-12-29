@@ -17,11 +17,13 @@ sealed class FakeReplay(int teamSize = 2)
         "Engine.PlayerReplicationInfo:UniqueId",
         "Archetypes.CarComponents.CarComponent_Jump", "Archetypes.CarComponents.CarComponent_Dodge",
         "TAGame.CarComponent_TA:Vehicle", "TAGame.CarComponent_TA:ReplicatedActive",
+        "Archetypes.CarComponents.CarComponent_Boost", "TAGame.CarComponent_Boost_TA:ReplicatedBoost", "TAGame.Car_TA:ReplicatedDemolish",
     ];
     const int BallId = 3;
 
     readonly List<object> _frames = [], _stats = [], _goals = [];
     List<object> _new = [NewActor(0, 0), NewActor(1, 1), NewActor(BallId, 2)], _updated = [];
+    List<int> _deleted = [];
 
     static object NewActor(int id, int obj) =>
         new { actor_id = id, object_id = obj, initial_trajectory = new { location = new { x = 0, y = 0, z = 93 } } };
@@ -70,18 +72,48 @@ sealed class FakeReplay(int teamSize = 2)
     public FakeReplay Jump(int n) => Update(30 + n, "TAGame.CarComponent_TA:ReplicatedActive", new { Byte = 1 });
     public FakeReplay Touches(int n, int count) => Update(20 + n, "TAGame.PRI_TA:BallTouches", new { Int = count });
 
-    /// <summary>The frame that the next Frame() ends is the one where <paramref name="team"/> scores.</summary>
-    public FakeReplay Goal(int team)
+    /// <summary>Player n's boost, 0 to 255 as the game sends it. Without a call the replay has no reading.</summary>
+    public FakeReplay Boost(int n, int amount)
     {
-        _goals.Add(new { frame = _frames.Count, PlayerTeam = team });
+        _new.Add(NewActor(50 + n, Array.IndexOf(Objects, "Archetypes.CarComponents.CarComponent_Boost")));
+        return Update(50 + n, "TAGame.CarComponent_TA:Vehicle", new { ActiveActor = new { active = true, actor = 10 + n } })
+            .Update(50 + n, "TAGame.CarComponent_Boost_TA:ReplicatedBoost", new { ReplicatedBoost = new { boost_amount = amount } });
+    }
+    /// <summary>Player n's car is demolished by player <paramref name="by"/>'s; newer replays name the cars in an object (<paramref name="extended"/>).
+    /// The attribute sits on the demolished car, or on player <paramref name="on"/>'s.</summary>
+    public FakeReplay Demolish(int n, int by, bool extended = false, int? on = null)
+    {
+        var attacker_velocity = new { x = 2200 + ++_hits, y = 0, z = 0 }; // no two hits are equally fast
+        _demolish = (10 + (on ?? n), extended
+            ? new { DemolishExtended = new { attacker = new { active = true, actor = 10 + by }, victim = new { active = true, actor = 10 + n }, attacker_velocity } }
+            : new { Demolish = new { attacker = 10 + by, victim = 10 + n, attack_velocity = attacker_velocity } });
+        return RepeatDemolish();
+    }
+    /// <summary>A keyframe sends the last demolition again, unchanged.</summary>
+    public FakeReplay RepeatDemolish() => Update(_demolish.Holder, "TAGame.Car_TA:ReplicatedDemolish", _demolish.Attribute);
+    int _hits;
+    (int Holder, object Attribute) _demolish;
+    /// <summary>Player n's car and its boost leave the pitch.</summary>
+    public FakeReplay Gone(int n) { _deleted.AddRange([10 + n, 50 + n]); return this; }
+    /// <summary>Player n gets a new car, with the actor id of the old one.</summary>
+    public FakeReplay Respawn(int n)
+    {
+        _new.Add(NewActor(10 + n, 3));
+        return Update(10 + n, "Engine.Pawn:PlayerReplicationInfo", new { ActiveActor = new { active = true, actor = 20 + n } });
+    }
+
+    /// <summary>The frame that the next Frame() ends is the one where <paramref name="team"/> scores; null: the replay does not say who.</summary>
+    public FakeReplay Goal(int? team)
+    {
+        _goals.Add(team is { } t ? new { frame = _frames.Count, PlayerTeam = t } : new { frame = _frames.Count });
         return this;
     }
 
     /// <summary>Ends the frame that the calls since the previous Frame() described.</summary>
     public FakeReplay Frame(double time, double delta = 0.1)
     {
-        _frames.Add(new { time, delta, new_actors = _new, deleted_actors = Array.Empty<int>(), updated_actors = _updated });
-        (_new, _updated) = ([], []);
+        _frames.Add(new { time, delta, new_actors = _new, deleted_actors = _deleted, updated_actors = _updated });
+        (_new, _updated, _deleted) = ([], [], []);
         return this;
     }
 
