@@ -80,9 +80,11 @@ sealed class FakeReplay(int teamSize = 2)
             .Update(50 + n, "TAGame.CarComponent_Boost_TA:ReplicatedBoost", new { ReplicatedBoost = new { boost_amount = amount } });
     }
     /// <summary>Player n's car is demolished by player <paramref name="by"/>'s; newer replays name the cars in an object (<paramref name="extended"/>).
-    /// The attribute sits on the demolished car, or on player <paramref name="on"/>'s.</summary>
-    public FakeReplay Demolish(int n, int by, bool extended = false, int? on = null)
+    /// The attribute sits on the demolished car, or on player <paramref name="on"/>'s. As in real replays the car loses its player
+    /// first; <paramref name="detach"/> false leaves that out.</summary>
+    public FakeReplay Demolish(int n, int by, bool extended = false, int? on = null, bool detach = true)
     {
+        if (detach) Detach(n);
         var attacker_velocity = new { x = 2200 + ++_hits, y = 0, z = 0 }; // no two hits are equally fast
         _demolish = (10 + (on ?? n), extended
             ? new { DemolishExtended = new { attacker = new { active = true, actor = 10 + by }, victim = new { active = true, actor = 10 + n }, attacker_velocity } }
@@ -93,13 +95,17 @@ sealed class FakeReplay(int teamSize = 2)
     public FakeReplay RepeatDemolish() => Update(_demolish.Holder, "TAGame.Car_TA:ReplicatedDemolish", _demolish.Attribute);
     int _hits;
     (int Holder, object Attribute) _demolish;
+    /// <summary>Player n's car stays, but is nobody's any more: the game does this right before a demolition and when a player leaves.</summary>
+    public FakeReplay Detach(int n) => Update(10 + n, "Engine.Pawn:PlayerReplicationInfo", new { ActiveActor = new { active = false, actor = -1 } });
     /// <summary>Player n's car and its boost leave the pitch.</summary>
     public FakeReplay Gone(int n) { _deleted.AddRange([10 + n, 50 + n]); return this; }
     /// <summary>Player n gets a new car, with the actor id of the old one.</summary>
-    public FakeReplay Respawn(int n)
+    public FakeReplay Respawn(int n) => NewCar(n, n);
+    /// <summary>A new car with the actor id of player n's old one, for player <paramref name="driver"/>; null: the replay does not say whose.</summary>
+    public FakeReplay NewCar(int n, int? driver)
     {
         _new.Add(NewActor(10 + n, 3));
-        return Update(10 + n, "Engine.Pawn:PlayerReplicationInfo", new { ActiveActor = new { active = true, actor = 20 + n } });
+        return driver is { } d ? Update(10 + n, "Engine.Pawn:PlayerReplicationInfo", new { ActiveActor = new { active = true, actor = 20 + d } }) : this;
     }
 
     /// <summary>The frame that the next Frame() ends is the one where <paramref name="team"/> scores; null: the replay does not say who.</summary>

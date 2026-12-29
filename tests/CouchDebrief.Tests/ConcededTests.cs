@@ -80,7 +80,7 @@ public class ConcededTests
     [Fact]
     public void A_demolished_car_the_replay_still_lists_is_not_a_place_to_stand()
     {
-        var g = Read(Start(boost: true).Demolish(1, by: 3).Frame(1).Goal(1).Frame(2));
+        var g = Read(Start(boost: true).Demolish(1, by: 3, detach: false).Frame(1).Goal(1).Frame(2));
         Assert.Single(g.Conceded); // the script's list keeps it
         Assert.Equal((null, true), (g.ConcededMoments![0].Where, g.ConcededMoments[0].Demolished));
     }
@@ -148,19 +148,43 @@ public class ConcededTests
     /// </summary>
     [Theory]
     [InlineData(0, 1, false), InlineData(0, 1, true)]   // the report first, on my own car
-    [InlineData(1, 1, false), InlineData(1, 1, true)]   // both in one frame, on my own car
+    [InlineData(1, 1, false), InlineData(1, 1, true)]   // both in one frame, with the car's last position, on my own car
     [InlineData(1, 3, false), InlineData(1, 3, true)]   // both in one frame, on the car that did it
     [InlineData(2, 3, false), InlineData(2, 3, true)]   // the car goes first, so only the other car can carry the report
+    [InlineData(3, 1, false), InlineData(3, 1, true)]   // the car loses me a frame before the report
     public void The_order_of_the_demolition_and_the_deletion_does_not_matter(int order, int on, bool back)
     {
         var r = Start();
         if (order == 0) r.Demolish(1, by: 3, on: on).Frame(1).Gone(1).Frame(1.1);
-        if (order == 1) r.Demolish(1, by: 3, on: on).Gone(1).Frame(1.1);
-        if (order == 2) r.Gone(1).Frame(1).Demolish(1, by: 3, on: on).Frame(1.1);
+        if (order == 1) r.Car(1, 0, -2000).Demolish(1, by: 3, on: on).Gone(1).Frame(1.1);
+        if (order == 2) r.Detach(1).Frame(0.9).Gone(1).Frame(1).Demolish(1, by: 3, on: on, detach: false).Frame(1.1);
+        if (order == 3) r.Detach(1).Frame(0.9).Demolish(1, by: 3, on: on, detach: false).Frame(1).Gone(1).Frame(1.1);
         if (back) r.Respawn(1).Car(1, 0, -4000).Frame(3.8);
         var m = Assert.Single(Read(r.Goal(1).Frame(3.9)).ConcededMoments!);
         Assert.Equal((back ? -4000 : null, !back), (m.Where?.MyY, m.Demolished));
         Assert.Equal(!back, ConcededNotes.Line(m, 2) == "You had just been demolished.");
+    }
+
+    /// <summary>I leave the match: my car loses me and goes, with no demolition.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public void Leaving_the_match_is_not_a_demolition(bool sameFrame)
+    {
+        var r = Start().Detach(1);
+        if (!sameFrame) r.Frame(1);
+        var m = Assert.Single(Read(r.Gone(1).Frame(1.1).Goal(1).Frame(2)).ConcededMoments!);
+        Assert.Equal("Your car wasn't on the pitch.", ConcededNotes.Line(m, 2));
+    }
+
+    /// <summary>A car gets the actor id of one that is gone, and is demolished: only its own player counts, not the id's last one.</summary>
+    [Theory]
+    [InlineData(1, 3, false)]    // my old id, an opponent's car
+    [InlineData(1, null, false)] // my old id, a car the replay never gave a player
+    [InlineData(3, 1, true)]     // an opponent's old id, my car
+    public void A_demolition_on_a_reused_id_is_the_new_drivers(int oldId, int? driver, bool demolished)
+    {
+        var m = Assert.Single(Read(Start().Detach(1).Detach(3).Frame(0.5).Gone(1).Gone(3).Frame(1).NewCar(oldId, driver).Frame(1.5)
+            .Demolish(oldId, by: 2).Frame(2).Gone(oldId).Frame(2.1).Goal(1).Frame(3)).ConcededMoments!);
+        Assert.Equal((null, demolished), (m.Where, m.Demolished));
     }
 
     /// <summary>On orange the pitch is mirrored; the goal comes in overtime, whose time runs on.</summary>
