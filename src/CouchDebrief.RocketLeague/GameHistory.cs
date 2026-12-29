@@ -141,23 +141,25 @@ public sealed partial class GameHistory
     /// </summary>
     /// <returns>False when there is work left for another scan: the copy could not be made, or the folder or a replay went away meanwhile.</returns>
     /// <param name="saved">Called after each save, for the dashboard.</param>
-    /// <param name="busy">Rocket League is running. Games that lack only start frames then wait for a later scan: their numbers are right.</param>
+    /// <param name="busy">Asked before each replay: true leaves the rest for a later scan, which the caller has to start. The result says
+    /// nothing about those.</param>
     public async Task<bool> RecountAsync(string folder, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> read, Action saved, CancellationToken ct, Func<bool>? busy = null)
     {
         // Not a new counting: a goal whose games lost their replays would then have nothing fair to compare with, for numbers that are the same.
         static bool Unframed(RocketLeagueMetrics g) => g.ConcededMoments?.Any(m => m.StartFrame is null) == true;
-        bool Due(RocketLeagueMetrics g) => g.Counting < RocketLeagueMetrics.CurrentCounting || Unframed(g) && busy?.Invoke() != true;
+        static bool Due(RocketLeagueMetrics g) => g.Counting < RocketLeagueMetrics.CurrentCounting || Unframed(g);
         List<RocketLeagueMetrics> old;
         lock (_lock)
             old = [.. _store.Games.Where(e => Due(e.Game) && !_tried.Contains(e.Game.File)).OrderByDescending(e => e.Written).Select(e => e.Game)
                 .Where(g => File.Exists(Path.Combine(folder, g.File)))];
         if (old.Count == 0) return Directory.Exists(folder); // without it no replay is there either
+        if (busy?.Invoke() == true) return Directory.Exists(folder);
         if (!BackUp()) return false;
         var (swapped, gone) = (0, false);
         foreach (var was in old)
         {
             ct.ThrowIfCancellationRequested();
-            if (!Due(was)) continue; // the game started meanwhile
+            if (busy?.Invoke() == true) break;
             RocketLeagueMetrics? now = null;
             var path = Path.Combine(folder, was.File);
             try { now = await read(path, ct); }
@@ -173,6 +175,7 @@ public sealed partial class GameHistory
             {
                 var i = _store.Games.FindIndex(e => ReferenceEquals(e.Game, was)); // gone or already newer: a live read was faster
                 if (i >= 0) _store.Games[i] = _store.Games[i] with { Game = now };
+                if (Unframed(now)) _tried.Add(was.File); // this replay does not say it
             }
             if (++swapped % 10 == 0) { Save(); saved(); }
         }

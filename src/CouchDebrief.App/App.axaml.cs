@@ -96,6 +96,7 @@ public partial class App : Application
                 SavedGoal = RocketLeague.GoalStore.Load(settings.PlayerId),
                 GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
                 OpenReplay = OpenReplay,
+                Rescan = Scan,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
             };
             _vm.PlaySessions = _playLog.Sessions;
@@ -276,7 +277,7 @@ public partial class App : Application
     /// </summary>
     async Task BackfillAsync(GameDefinition game, RocketLeague.GameHistory history, CancellationToken ct)
     {
-        var completed = false;
+        var (completed, waits) = (false, false);
         try
         {
             var folder = game.ReplayFolder;
@@ -290,7 +291,8 @@ public partial class App : Application
             Task<bool> Recount(string player)
             {
                 Dispatcher.UIThread.Post(() => _vm!.Scan = null); // the new replays are in; this part shows no progress
-                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct, () => _vm!.GameRunning);
+                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct,
+                    busy: () => _vm!.GameRunning && (waits = true)); // no lag in a match for old numbers
             }
             if (files.Count == 0)
             {
@@ -349,7 +351,16 @@ public partial class App : Application
             completed = await Recount(id) && !gone; // when not, the next saved replay starts another scan
         }
         catch (OperationCanceledException) { }
-        finally { Dispatcher.UIThread.Post(() => _vm!.EndScan(completed && !ct.IsCancellationRequested)); } // cancelled since: a newer scan is on its way
+        finally
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                var last = !ct.IsCancellationRequested; // cancelled since: a newer scan is on its way
+                if (last) _vm!.RecountWaits = waits;
+                _vm!.EndScan(completed && last);
+                _vm.RecountIfClosed(); // it closed again meanwhile
+            });
+        }
     }
 
     /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>

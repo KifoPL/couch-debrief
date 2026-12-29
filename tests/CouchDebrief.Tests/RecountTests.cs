@@ -245,40 +245,215 @@ public sealed class RecountTests : IDisposable
         Assert.All(next.Skip(1), g => Assert.Equal(ConcededTests.Four, g.ConcededMoments!));
     }
 
-    /// <summary>Games read just before "Show me" have goals without a start frame: their replays are read once more, only while the game is closed.</summary>
+    /// <summary>Games read just before "Show me" have goals without a start frame: their replays are read once more.</summary>
     [Fact]
-    public async Task Goals_without_a_start_frame_get_one_while_the_game_is_closed()
+    public async Task Goals_without_a_start_frame_get_one()
     {
-        RocketLeagueMetrics Conceded(RocketLeagueMetrics g, int? frame) => g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = [.. ConcededTests.Four.Select(m => m with { StartFrame = frame })] };
         var games = Games(4);
         var h = GameHistory.Load("epic:k", Json);
         h.SetPlayer("epic:k");
-        Add(h, games.Take(3).Select(g => Conceded(g, null)));
+        Add(h, games.Take(3).Select(g => Lost(g, null)));
         Add(h, games.Skip(3)); // no goal against: nothing to add
         h.Save();
         foreach (var g in games) File.WriteAllText(Path.Combine(Replays, g.File), "");
-        var now = games.ToDictionary(g => g.File, g => Conceded(g, 1000) with { MatchGuid = "r" });
-        var running = true;
-        async Task<int> Framed()
+        var now = games.ToDictionary(g => g.File, g => Lost(g, 1000) with { MatchGuid = "r" });
+        for (var i = 0; i < 2; i++) // the second time there is nothing left
         {
-            Assert.True(await h.RecountAsync(Replays, (path, _) => { _reads++; running = _reads == 1; return Task.FromResult<RocketLeagueMetrics?>(now[Path.GetFileName(path)]); },
-                () => { }, default, () => running)); // left for later is no reason to hold a goal's verdict
-            return h.AllGames().Count(g => g is { MatchGuid: "r" } && g.ConcededMoments!.All(m => m.StartFrame == 1000));
+            await Recount(h, now);
+            Assert.Equal((3, 3), (_reads, h.AllGames().Count(g => g is { MatchGuid: "r" } && g.ConcededMoments!.All(m => m.StartFrame == 1000))));
+            h = GameHistory.Load("epic:k", Json);
         }
-        Assert.Equal((0, 0), (await Framed(), _reads));
-        running = false;
-        Assert.Equal((1, 1), (await Framed(), _reads)); // the game starts during the first read
-        running = false;
-        Assert.Equal((3, 3), (await Framed(), _reads));
-        h = GameHistory.Load("epic:k", Json);
-        Assert.Equal((3, 3), (await Framed(), _reads)); // done for good
+    }
+    static RocketLeagueMetrics Lost(RocketLeagueMetrics g, int? frame) =>
+        g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = [.. ConcededTests.Four.Select(m => m with { StartFrame = frame })] };
+
+    // ---- While Rocket League runs, no game is read again ----
+
+    /// <summary>The app's own scan with only the parser faked, on the UI thread; the test says when the game runs.</summary>
+    sealed class Launch
+    {
+        public readonly CouchDebrief.App.App App = new();
+        public readonly MainViewModel Vm;
+        public readonly System.Collections.Concurrent.ConcurrentQueue<string> Reads = [];
+        public Func<string, Task> OnRead = _ => Task.CompletedTask;
+        public int Verdicts;
+        readonly string _folder;
+
+        public Launch(string folder, GameHistory h, Dictionary<string, RocketLeagueMetrics> now, bool running, Goal? goal = null)
+        {
+            _folder = folder;
+            var store = GoalStore.InMemory();
+            store.Save(goal);
+            App._vm = Vm = new MainViewModel(new Settings { PlayerId = "epic:k", AiModel = "x", AiKeyProtected = "x", Unread = true })
+            {
+                History = h, SavedGoal = store, Clock = () => Now, Rescan = App.Scan, Analyze = (path, ct) => Task.Run(() => App.AnalyzeAsync(path, ct), ct),
+                AskCoach = (_, _) => Task.FromResult("Call it."), AskGoal = (_, _) => { Verdicts++; return Task.FromResult("Good."); },
+            };
+            Vm.Refresh();
+            Vm.GameRunning = running;
+            App.CanRead = () => true;
+            App.ReadReplay = async (path, _, _) =>
+            {
+                var file = Path.GetFileName(path);
+                Reads.Enqueue(file);
+                await OnRead(file);
+                return now[file];
+            };
+            App._watched = (new GameDefinition("Rocket League", "RocketLeague", folder, "*.replay"), default);
+            App.Scan();
+            Settle();
+        }
+
+        /// <summary>A scan can start the next one from what it posted, so it must stay quiet for a moment.</summary>
+        public void Settle()
+        {
+            var quiet = Stopwatch.StartNew();
+            for (var since = Stopwatch.StartNew(); quiet.ElapsedMilliseconds < 150; Thread.Sleep(5))
+            {
+                Assert.True(since.Elapsed < TimeSpan.FromMinutes(1));
+                Dispatcher.UIThread.RunJobs();
+                if (!App._backfill.IsCompleted) quiet.Restart();
+            }
+        }
+
+        public Task Save(RocketLeagueMetrics g)
+        {
+            var path = Path.Combine(_folder, g.File);
+            File.WriteAllText(path, "");
+            return Vm.OnReplaySaved(path);
+        }
     }
 
-    /// <summary>What a replay that cannot be read costs: one read per start of the app, however often it scans. One that is gone costs nothing.</summary>
+    static Task Ui(Action test) => ScreenshotTests.Session.Dispatch(test, CancellationToken.None);
+
+    /// <summary>The app starts with the game running, with games counted the old way or without start frames: they wait for it to close.</summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public Task With_the_game_running_old_games_wait_until_it_closes(bool counting) => Ui(() =>
+    {
+        List<RocketLeagueMetrics> games = [.. Games(12).Select(g => Lost(g, 1000))];
+        var (h, now) = Saved(games);
+        if (!counting)
+        {
+            h = GameHistory.InMemory();
+            h.SetPlayer("epic:k");
+            Add(h, games.Select(g => Lost(g, null)));
+        }
+        bool Right() => h.AllGames().All(g => g.Counting == 1 && g.ConcededMoments!.All(m => m.StartFrame == 1000));
+        var live = Lost(GoalGame(Story.Improved, 14), 1000);
+        now[live.File] = live;
+
+        var app = new Launch(Replays, h, now, running: true);
+        Assert.Empty(app.Reads);
+        Assert.Equal((true, null), (app.Vm.HistoryRead, app.Vm.Scan)); // nothing else waits
+        _ = app.Save(live);
+        app.Settle();
+        Assert.Equal([live.File], app.Reads); // this session's replay is read as always, once
+
+        app.Vm.GameRunning = false;
+        Assert.Equal(1, app.Vm.Summary!.Games); // the summary does not wait
+        app.Settle();
+        Assert.Equal((13, 13, true, true), (app.Reads.Count, app.Reads.Distinct().Count(), Right(), app.Vm.HistoryRead));
+
+        app.Vm.GameRunning = true;
+        app.Vm.GameRunning = false;
+        app.Settle();
+        Assert.Equal(13, app.Reads.Count); // done for good
+    });
+
+    /// <summary>The game starts during the third read, later closes and starts again at once, and then closes for good.</summary>
+    [Fact]
+    public Task A_game_that_starts_in_the_middle_stops_it_and_every_replay_is_read_once() => Ui(() =>
+    {
+        var (h, now) = Saved(Games(25));
+        var gate = new TaskCompletionSource();
+        var app = new Launch(Replays, h, now, running: true);
+        var vm = app.Vm;
+        app.OnRead = _ => app.Reads.Count == 3 ? gate.Task : Task.CompletedTask;
+        void Until(Func<bool> done)
+        {
+            for (var since = Stopwatch.StartNew(); !done() && since.Elapsed < TimeSpan.FromMinutes(1); Thread.Sleep(5)) Dispatcher.UIThread.RunJobs();
+            Assert.True(done());
+        }
+
+        vm.GameRunning = false;
+        Until(() => app.Reads.Count == 3);
+        vm.GameRunning = true;
+        gate.SetResult();
+        app.Settle();
+        Assert.Equal((3, 3, true), (app.Reads.Count, h.AllGames().Count(g => g.Counting == 1), vm.HistoryRead));
+        Assert.Equal(3, GameHistory.Load("epic:k", Json).AllGames().Count(g => g.Counting == 1)); // kept, should the app close now
+
+        // Closed and started again before the scan gets anywhere, then the other way round: closed before the stopped one has ended.
+        vm.GameRunning = false;
+        vm.GameRunning = true;
+        app.Settle();
+        Assert.InRange(app.Reads.Count, 3, 4);
+        vm.GameRunning = false;
+        vm.GameRunning = true;
+        vm.GameRunning = false;
+        app.Settle();
+        Assert.Equal((25, 25), (app.Reads.Count, app.Reads.Distinct().Count()));
+        Assert.All(h.AllGames(), g => Assert.Equal(1, g.Counting));
+    });
+
+    /// <summary>
+    /// A goal from before the change gets its 15th game while the game runs, the last read still going when it closes: one verdict, after the
+    /// re-read, from the new numbers. A goal that has nothing to do with old numbers gets its verdict at once.
+    /// </summary>
+    [Theory, InlineData(true), InlineData(false)]
+    public Task Only_a_goal_that_needs_the_old_games_waits_for_them(bool needs) => Ui(() =>
+    {
+        var before = Games(34);
+        List<RocketLeagueMetrics> played = [.. GoalGames(15)];
+        var (h, now) = Saved([.. before, .. played.Take(needs ? 14 : 0)]);
+        now[played[14].File] = played[14];
+        var goal = OldGoal(before, played.Take(14));
+        if (!needs)
+        {
+            Add(h, played.Take(14));
+            goal = goal with { Counting = 1, Baseline = [.. before.TakeLast(30).Select(NewOf)], Games = [.. played.Take(14).Select(NewOf)] };
+        }
+        var app = new Launch(Replays, h, now, running: true, goal);
+        var gate = new TaskCompletionSource();
+        app.OnRead = file => file == played[14].File ? gate.Task : Task.CompletedTask;
+        _ = app.Save(played[14]);
+        if (!needs) gate.SetResult();
+        app.Settle();
+        var vm = app.Vm;
+        if (!needs)
+        {
+            Assert.Equal((GoalStage.Verdict, GoalResult.Improved, 1, 1), (vm.GoalStage, vm.SavedGoal.Goal!.Result, app.Verdicts, app.Reads.Count));
+            return;
+        }
+        Assert.Equal((GoalStage.Running, "14 of 15 games"), (vm.GoalStage, vm.GoalCount));
+        vm.GameRunning = false;
+        app.Settle();
+        Assert.Single(app.Reads); // the last replay first
+        vm.GameRunning = true;
+        gate.SetResult();
+        app.Settle();
+        Assert.Equal((GoalStage.Running, "15 of 15 games", 0), (vm.GoalStage, vm.GoalCount, app.Verdicts));
+        // Old and new numbers side by side: nothing is compared, and nobody is sent back to play for it.
+        Assert.DoesNotContain("so far", vm.GoalSoFar);
+        Assert.DoesNotContain("early", vm.GoalSoFar);
+        Assert.Contains("your goal's 15 games are in. The verdict comes next.", vm.Coach);
+
+        vm.GameRunning = false;
+        app.Settle();
+        goal = vm.SavedGoal.Goal!;
+        Assert.Equal((GoalStage.Verdict, GoalResult.Improved, false, 1), (vm.GoalStage, goal.Result, goal.Mixed, app.Verdicts));
+        Assert.Equal(before.TakeLast(30).Select(Commits), goal.Baseline.Select(g => g.Of));
+        Assert.Equal(played.Select(Commits), goal.Games.Select(g => g.Of));
+        Assert.Equal(app.Reads.Count, app.Reads.Distinct().Count());
+    });
+    static GoalGame NewOf(RocketLeagueMetrics g) => new(g.File, Dashboard.PlayedAt(g)!.Value, g.Result, Commits(g), 1);
+
+    /// <summary>What a replay costs that cannot be read, or is read fine and still names no start frame: one read per start of the app, however
+    /// often it scans. One that is gone costs nothing.</summary>
     [Fact]
     public async Task A_replay_that_gives_no_start_frame_is_read_once_per_start()
     {
-        List<RocketLeagueMetrics> games = [.. Games(3).Select(g => g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = ConcededTests.Four })];
+        List<RocketLeagueMetrics> games = [.. Games(4).Select(g => g with { Score = "1-4", Result = "L", Conceded = [], ConcededMoments = ConcededTests.Four })];
         var h = GameHistory.Load("epic:k", Json);
         h.SetPlayer("epic:k");
         Add(h, games);
@@ -292,10 +467,11 @@ public sealed class RecountTests : IDisposable
                 Assert.True(await h.RecountAsync(Replays, (path, _) =>
                 {
                     read.Add(Path.GetFileName(path));
-                    return path.EndsWith(games[1].File) ? throw new InvalidOperationException("broken") : Task.FromResult<RocketLeagueMetrics?>(null); // not found in it
+                    return path.EndsWith(games[1].File) ? throw new InvalidOperationException("broken")
+                        : Task.FromResult(path.EndsWith(games[3].File) ? games[3] with { } : null); // null: not found in it
                 }, () => { }, default, () => false));
         }
-        Assert.Equal((0, 3, 3), (read.Count(f => f == games[0].File), read.Count(f => f == games[1].File), read.Count(f => f == games[2].File)));
+        Assert.Equal([0, 3, 3, 3], games.Select(g => read.Count(f => f == g.File)));
     }
 
     /// <summary>The copy from the last change of the counting is there already: reading start frames leaves it as it is.</summary>
@@ -381,7 +557,8 @@ public sealed class RecountTests : IDisposable
 
     /// <summary>
     /// The cards put back at the start, before the old games are counted again, end up as the next start would show them: the numbers, the
-    /// comparison, the goals against and the summary's line. With the game closed (the last session) and running (a session picked up again).
+    /// comparison, the goals against and the summary's line. With the game closed (the last session) and running (a session picked up again): then
+    /// they follow when it closes.
     /// </summary>
     [Theory, InlineData(false), InlineData(true)]
     public async Task Cards_already_on_screen_follow_and_keep_their_takes(bool running)
@@ -397,11 +574,21 @@ public sealed class RecountTests : IDisposable
 
         static object Card(ReplayEntry e) => (e.Title, e.Details, e.Verdict, e.VerdictMark, e.Take, e.TakeState, e.ConcededLabel, e.ConcededRows.Count,
             string.Join(", ", e.Vs!.Stats.Select(s => $"{s.ThisText}/{s.UsualText}")));
-        static object All(MainViewModel v) => (string.Join("\n", v.Replays.Select(Card)), v.SummaryLine, v.SummaryRecord, v.SummaryTake, v.StripTake, v.HeroPose);
+        object All(MainViewModel v) => (string.Join("\n", v.Replays.Select(Card)), v.SummaryLine, v.SummaryRecord, v.SummaryTake, v.StripTake, running ? "" : v.HeroPose); // a restored summary leaves his face to the take
         object? first = null;
         var (vm, takes, _) = await StartApp(h, now, null, v => first ??= All(v), words: words, gameStarted: running ? started : null);
+        if (running)
+        {
+            Assert.Null(first); // nothing was read
+            await Ui(() =>
+            {
+                vm.GameRunning = false;
+                for (var since = Stopwatch.StartNew(); !vm.HistoryRead && since.Elapsed < TimeSpan.FromMinutes(1); Thread.Sleep(5)) Dispatcher.UIThread.RunJobs();
+                Dispatcher.UIThread.RunJobs();
+            });
+        }
 
-        var next = new MainViewModel(vm.Settings) { History = GameHistory.Load("epic:k", Json), Debriefs = words, Clock = () => Now, GameStartedAt = vm.GameStartedAt };
+        var next = new MainViewModel(vm.Settings) { History = GameHistory.Load("epic:k", Json), Debriefs = words, Clock = () => Now };
         next.Refresh();
         next.Restore();
         Assert.Equal((3, !running), (vm.Replays.Count, vm.Restored));
@@ -555,7 +742,7 @@ public sealed class RecountTests : IDisposable
             var app = new CouchDebrief.App.App();
             app._vm = vm = new MainViewModel(new Settings { PlayerId = "epic:k", AiModel = "x", AiKeyProtected = "x", Unread = true })
             {
-                History = h, SavedGoal = store, Clock = () => Now, Debriefs = words ?? new InMemoryDebriefStore(), GameStartedAt = () => gameStarted, Analyze = (path, ct) => Task.Run(() => app.AnalyzeAsync(path, ct), ct),
+                History = h, SavedGoal = store, Clock = () => Now, Debriefs = words ?? new InMemoryDebriefStore(), GameStartedAt = () => gameStarted, Rescan = app.Scan, Analyze = (path, ct) => Task.Run(() => app.AnalyzeAsync(path, ct), ct),
                 AskCoach = (_, _) => { takes++; return Task.FromResult("Call it."); }, AskGoal = (_, _) => { verdicts++; return Task.FromResult("Good."); },
             };
             vm.Refresh();
@@ -921,4 +1108,97 @@ public sealed class RecountTests : IDisposable
         Assert.Contains(Baseline.TeamDistance, free);
         Assert.DoesNotContain("\"goal\"", free);
     }
+
+    /// <summary>The player or the folder changes while old games wait for the game to close: nothing of before is read, and nothing loops.</summary>
+    [Theory, InlineData("player"), InlineData("folder"), InlineData("no folder")]
+    public Task A_change_while_the_old_games_wait_drops_the_wait(string what) => Ui(() =>
+    {
+        var (h, now) = Saved(Games(6));
+        var app = new Launch(Replays, h, now, running: true);
+        var vm = app.Vm;
+        Assert.True(vm.RecountWaits);
+        if (what == "player")
+        {
+            h.SetPlayer("epic:other"); // as Settings' Saved does
+            vm.Settings = vm.Settings with { PlayerId = "epic:other" };
+            app.App.Scan();
+            _ = vm.OnPlayerChanged();
+        }
+        else
+        {
+            var other = Path.Combine(_dir, "other");
+            if (what == "folder") Directory.CreateDirectory(other);
+            app.App._watched = (new GameDefinition("Rocket League", "RocketLeague", other, "*.replay"), default);
+            app.App.Scan();
+        }
+        app.Settle();
+        var reads = app.Reads.Count;
+        Assert.Equal((what == "player" ? 6 : 0, false, what != "no folder"), (reads, vm.RecountWaits, vm.HistoryRead));
+        for (var i = 0; i < 3; i++)
+        {
+            vm.GameRunning = false;
+            app.Settle();
+            vm.GameRunning = true;
+            app.Settle();
+        }
+        Assert.Equal((reads, what != "no folder"), (app.Reads.Count, vm.HistoryRead));
+    });
+
+    /// <summary>The change comes while the re-read of the old games is under way, with the game closed.</summary>
+    [Fact]
+    public Task Another_player_in_the_middle_of_the_waiting_work_gets_only_his_own_numbers() => Ui(() =>
+    {
+        var (h, now) = Saved(Games(6));
+        var app = new Launch(Replays, h, now, running: true);
+        var (vm, gate) = (app.Vm, new TaskCompletionSource());
+        app.OnRead = _ => app.Reads.Count == 2 ? gate.Task : Task.CompletedTask;
+        vm.GameRunning = false;
+        for (var since = Stopwatch.StartNew(); app.Reads.Count < 2 && since.Elapsed < TimeSpan.FromMinutes(1); Thread.Sleep(5)) Dispatcher.UIThread.RunJobs();
+        h.SetPlayer("epic:other");
+        vm.Settings = vm.Settings with { PlayerId = "epic:other" };
+        app.App.Scan();
+        _ = vm.OnPlayerChanged();
+        gate.SetResult();
+        app.Settle();
+        Assert.Equal((2 + 6, 6, true, false), (app.Reads.Count, h.AllGames().Count, vm.HistoryRead, vm.RecountWaits));
+        Assert.All(h.AllGames(), g => Assert.Equal(1, g.Counting));
+    });
+
+    /// <summary>Some old replays cannot be read: start and close, over and over, tries each once.</summary>
+    [Fact]
+    public Task Broken_old_replays_are_not_read_at_every_close() => Ui(() =>
+    {
+        var (h, now) = Saved(Games(6));
+        var app = new Launch(Replays, h, now, running: true);
+        app.OnRead = file => file == now.Keys.First() ? Task.FromException(new InvalidOperationException("broken")) : Task.CompletedTask;
+        for (var i = 0; i < 4; i++)
+        {
+            app.Vm.GameRunning = false;
+            app.Settle();
+            app.Vm.GameRunning = true;
+            app.Settle();
+        }
+        Assert.Equal((6, 6, true), (app.Reads.Count, app.Reads.Distinct().Count(), app.Vm.HistoryRead));
+    });
+
+    /// <summary>The 15th game's file is there when the game closes, but the app hears of it only after the waiting work has begun.</summary>
+    [Fact]
+    public Task A_last_replay_heard_of_after_the_close_gives_one_card_and_one_verdict() => Ui(() =>
+    {
+        var before = Games(34);
+        List<RocketLeagueMetrics> played = [.. GoalGames(15)];
+        var (h, now) = Saved([.. before, .. played.Take(14)]);
+        now[played[14].File] = played[14];
+        var app = new Launch(Replays, h, now, running: true, OldGoal(before, played.Take(14)));
+        File.WriteAllText(Path.Combine(Replays, played[14].File), "");
+        app.Vm.GameRunning = false;
+        _ = app.Save(played[14]);
+        app.Settle();
+        var goal = app.Vm.SavedGoal.Goal!;
+        Assert.Equal((GoalStage.Verdict, GoalResult.Improved, false, 1), (app.Vm.GoalStage, goal.Result, goal.Mixed, app.Verdicts));
+        Assert.Equal(played.Select(Commits), goal.Games.Select(g => g.Of));
+        Assert.Single(app.Vm.Replays, r => r.Game?.File == played[14].File);
+        Assert.Equal(49, h.AllGames().Count);
+        Assert.InRange(app.Reads.Count(f => f == played[14].File), 1, 2);
+    });
 }
