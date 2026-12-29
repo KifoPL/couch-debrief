@@ -222,7 +222,10 @@ public sealed class StatsApiClientTests : IDisposable
     {
         using var game = await Connect();
         Until(StatsApiStatus.Connected);
-        var stuck = _client.SendAsync("LoadReplay", new() { ["Path"] = new string('x', 30_000_000) }); // the game does not read it
+        // The game reads none of them. Windows takes the first one whole into its own buffer, so one is not enough; the last one
+        // ends only after the one that is stuck.
+        var path = new string('x', 10_000_000);
+        var stuck = Enumerable.Range(0, 3).Select(_ => _client.SendAsync("LoadReplay", new() { ["Path"] = path })).ToList()[^1];
         await Send(game, Created("a"));
         Assert.Equal("a", Next().MatchGuid);
         Assert.False(stuck.IsCompleted);
