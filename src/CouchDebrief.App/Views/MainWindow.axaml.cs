@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -22,6 +23,18 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         if (Motion) Scroll.Classes.Add("motion");
+        AddHandler(KeyDownEvent, OnKeyHeld, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, _) => _held = null, RoutingStrategies.Tunnel);
+        Deactivated += (_, _) => _held = null; // the key can come up in another window
+    }
+
+    Key? _held;
+
+    /// <summary>One press is one answer: "Set it up" turns into "Turn it on" under a held Enter, which would answer a question nobody has read.</summary>
+    void OnKeyHeld(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == _held && e.Key is (Key.Enter or Key.Space) && e.Source is Button { DataContext: ConcededRow }) e.Handled = true;
+        _held = e.Key;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -54,6 +67,19 @@ public partial class MainWindow : Window
         var byKeyboard = FocusManager?.GetFocusedElement() is Control c && c.Classes.Contains(":focus-visible");
         card.GetVisualDescendants().OfType<ToggleButton>().First().Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
         card.BringIntoView();
+    }
+
+    /// <summary>An answer that takes its own link away hands the focus back to the goal's "Show me".</summary>
+    void OnShowMeAnswered(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: ConcededRow row } answer) return;
+        var byKeyboard = answer.Classes.Contains(":focus-visible");
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (answer.IsEffectivelyVisible) return;
+            this.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.Classes.Contains("showme") && b.DataContext == row)
+                ?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+        });
     }
 
     /// <summary>The window was closed by the player and went to the tray.</summary>

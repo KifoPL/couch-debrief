@@ -530,6 +530,13 @@
                         <TextBlock Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}"
                                    AutomationProperties.LiveSetting="Polite" IsVisible="{Binding ReminderIsProblem}" />
                     </StackPanel>
+                    <!-- Only the way back: "Show me" itself asks before it is on. -->
+                    <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding ShowMeWas}">
+                        <ToggleSwitch IsChecked="{Binding ShowMe}" AutomationProperties.Name="Let Show me open goals in Rocket League"
+                                      OnContent="Let Show me open goals in Rocket League" OffContent="Let Show me open goals in Rocket League" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                   Text="Off puts Rocket League's old setting back, unless the save reminder needs it." />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Which version this is, and the update state in one line with its one action. -->

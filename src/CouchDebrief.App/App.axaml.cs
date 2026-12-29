@@ -94,7 +94,8 @@ public partial class App : Application
                     AskCopilot, AskChatGpt),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
                 SavedGoal = RocketLeague.GoalStore.Load(settings.PlayerId),
-                GameStartedAt = RocketLeagueStartedAt,
+                GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
+                OpenReplay = OpenReplay,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
             };
             _vm.PlaySessions = _playLog.Sessions;
@@ -121,7 +122,7 @@ public partial class App : Application
                 return true;
             }, TimeSpan.FromMinutes(1));
             watcher.ReplayAppeared += (_, written) => Dispatcher.UIThread.Post(() => Remind(r => r.FileLanded(written)));
-            _statsApi.EventReceived += news => Dispatcher.UIThread.Post(() => Remind(r => r.On(news)));
+            _statsApi.EventReceived += news => Dispatcher.UIThread.Post(() => OnStatsApiEvent(news));
             _statsApi.StatusChanged += status => Dispatcher.UIThread.Post(() => OnStatsApiStatus(status));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
             // Each folder gets the startup scan of its older replays (see Scan).
@@ -358,8 +359,8 @@ public partial class App : Application
         _vm.CatchUp();
     }
 
-    /// <summary>When Rocket League started; now if it runs but its start time cannot be read; null when it is not running.</summary>
-    static DateTime? RocketLeagueStartedAt()
+    /// <summary>When Rocket League started; <paramref name="unreadable"/> if it runs but its start time cannot be read; null when it is not running.</summary>
+    static DateTime? RocketLeagueStartedAt(DateTime unreadable)
     {
         var running = System.Diagnostics.Process.GetProcessesByName("RocketLeague");
         try
@@ -367,7 +368,7 @@ public partial class App : Application
             return running.Length == 0 ? null : running.Min(p =>
             {
                 try { return p.StartTime; }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return DateTime.Now; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return unreadable; }
             });
         }
         finally { foreach (var p in running) p.Dispose(); }

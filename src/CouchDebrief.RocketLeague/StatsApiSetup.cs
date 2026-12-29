@@ -26,7 +26,7 @@ public sealed class StatsApiSetup(string file)
     /// Does any feature need the API? The one place that knows: a feature that uses the API adds its setting here, and that
     /// setting is on only after the player said yes.
     /// </summary>
-    public static bool NeededBy(Settings settings) => settings.SaveReminder;
+    public static bool NeededBy(Settings settings) => settings.SaveReminder || settings.ShowMe;
 
     public string FilePath => file;
 

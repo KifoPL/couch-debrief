@@ -10,8 +10,9 @@ public sealed record ConcededGoal(int TimeSeconds, int MyY, int DistOwnGoal, int
 /// <summary>
 /// One goal against, also when the coached player had no car on the pitch (<paramref name="Where"/> is null then).
 /// <paramref name="BoostKnown"/>: <see cref="ConcededGoal.MyBoost"/> is 0 both for an empty tank and for no reading.
+/// <paramref name="StartFrame"/>: where to start watching it, a frame of the replay file; null in games cached before this existed.
 /// </summary>
-public sealed record ConcededMoment(int TimeSeconds, ConcededGoal? Where, bool BoostKnown, bool Demolished = false);
+public sealed record ConcededMoment(int TimeSeconds, ConcededGoal? Where, bool BoostKnown, bool Demolished = false, int? StartFrame = null);
 
 public sealed record RocketLeagueMetrics : ReplayMetrics
 {
@@ -20,6 +21,8 @@ public sealed record RocketLeagueMetrics : ReplayMetrics
     public required IReadOnlyList<ConcededGoal> Conceded { get; init; }
     /// <summary>Every goal known to be against, also the ones <see cref="Conceded"/> leaves out; null in games cached before this existed.</summary>
     public IReadOnlyList<ConcededMoment>? ConcededMoments { get; init; }
+    /// <summary>The match's id, the same as in the game's live events; null when the file has none and in games cached before this existed.</summary>
+    public string? MatchGuid { get; init; }
     /// <summary>
     /// How the numbers were counted. 0, as in games saved before this existed: with the time between a goal and the next kickoff.
     /// Raise <see cref="CurrentCounting"/> when a change makes saved numbers unfair to compare with new ones; see <see cref="GameHistory.RecountAsync"/>.
@@ -88,6 +91,8 @@ public static class ReplayAnalyzer
     // leavers don't bend them. avg_mate_dist and pct_both_ahead keep the script's rule, where that time counts as distance 0.
     const double CarLength = 118;      // uu, the most common car (Octane)
     const double TeamMin = 60;         // s of that time needed to say anything about a game
+
+    const double WatchBefore = 5;      // s, watching a goal against starts this long before it, at its kickoff at the earliest
 
     const string Ball = "Archetypes.Ball.Ball_Default", Car = "Archetypes.Car.Car_Default";
 
@@ -159,7 +164,7 @@ public static class ReplayAnalyzer
         var boostCompVal = new OrderedDictionary<int, double>();
 
         var acc = new OrderedDictionary<string, Acc>();
-        var scoredAgainst = new List<(double Time, int? Team, OrderedDictionary<string, (int? Team, Vec Pos, double Boost)> Snap, bool BoostKnown, bool Demolished)>();
+        var scoredAgainst = new List<(double Time, int? Team, OrderedDictionary<string, (int? Team, Vec Pos, double Boost)> Snap, bool BoostKnown, bool Demolished, int StartFrame)>();
         bool live = false;
         double liveStart = 0, firstTime = 0, lastTouchAny = -1e9;
         int[] teamScore = [0, 0];
@@ -179,6 +184,10 @@ public static class ReplayAnalyzer
         var boostRead = new HashSet<int>();                       // boost components that reported a value
         var ownerOfCar = new Dictionary<int, int>();              // car -> its last PRI, kept after the car lost it or is gone
         (double Time, int Car)? myDemo = null;                    // my last demolition; -1 once a new car has that id
+        string? matchGuid = null;
+        var frameTimes = new List<double>();
+        var kickoffFrame = 0;                                     // the ball was put on the kickoff spot; right after a goal, the next frame
+        var wasOnSpot = false;
         var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
         (double T, Vec Pos, Vec Vel)? prevBall = null;
         bool inPlay = false, awaitKickoff = false;                // unlike live, not during goal replays and kickoff countdowns
@@ -228,6 +237,7 @@ public static class ReplayAnalyzer
             fi++;
             var now = f.GetProperty("time").GetDouble();
             if (fi == 0) firstTime = now;
+            frameTimes.Add(now);
 
             foreach (var a in f.GetProperty("new_actors").EnumerateArray())
             {
@@ -285,6 +295,9 @@ public static class ReplayAnalyzer
                             if (ck.Contains("Dodge")) lastDodge[jn] = now;
                             else if (ck.Contains("Jump")) lastJump[jn] = now;
                         }
+                        break;
+                    case "ProjectX.GRI_X:MatchGuid" or "ProjectX.GRI_X:MatchGUID":
+                        if (attr.TryGetProperty("String", out var guid) && guid.ValueKind == JsonValueKind.String && guid.GetString() is { Length: > 0 } named) matchGuid ??= named;
                         break;
                     case "Engine.Pawn:PlayerReplicationInfo":
                         carPri[id] = Actor(attr);
@@ -344,14 +357,20 @@ public static class ReplayAnalyzer
                     var d = PriOfCar(car);
                     if (!string.IsNullOrEmpty(d?.Name) && pos is Vec at) snap[d.Name] = (TeamOf(d), at, BoostOfCar(car));
                 }
+                var startFrame = fi;
+                while (startFrame > kickoffFrame && now - frameTimes[startFrame - 1] <= WatchBefore) startFrame--;
+                (kickoffFrame, wasOnSpot) = (fi + 1, false);
                 scoredAgainst.Add((now, scoringTeam, snap,
                     BoostKnown: boostRead.Any(c => compCar.TryGetValue(c, out var of) && PriOfCar(of)?.Name == myName),
                     // no car of mine but the demolished one, in case the replay still lists it
-                    Demolished: myDemo is var (hit, wreck) && now - hit <= RespawnTime && carState.Keys.All(c => c == wreck || PriOfCar(c)?.Name != myName)));
+                    Demolished: myDemo is var (hit, wreck) && now - hit <= RespawnTime && carState.Keys.All(c => c == wreck || PriOfCar(c)?.Name != myName),
+                    startFrame));
                 continue;
             }
             var dt = f.GetProperty("delta").GetDouble();
             var onSpot = ball?.Pos is Vec bs && Math.Abs(bs.X) <= 5 && Math.Abs(bs.Y) <= 5;
+            if (onSpot && !wasOnSpot) kickoffFrame = fi;
+            wasOnSpot = onSpot;
             if (onSpot) awaitKickoff = inPlay = false; // also before overtime, which no goal announces
             else if (!awaitKickoff && ball is not null) inPlay = true;
             if (inPlay && dt is > 0 and <= 0.5)
@@ -532,13 +551,13 @@ public static class ReplayAnalyzer
         var myTeam = acc.TryGetValue(myName, out var mine) ? mine.Team : Int(header[myName], "Team");
         var conceded = new List<ConcededGoal>();
         var moments = new List<ConcededMoment>();
-        foreach (var (time, scoringTeam, snap, boostKnown, justDemolished) in scoredAgainst)
+        foreach (var (time, scoringTeam, snap, boostKnown, justDemolished, startFrame) in scoredAgainst)
         {
             if (scoringTeam == myTeam) continue;
             // a goal without a team could be ours, so it is no moment; Conceded counts it, as the script does
             void Moment(ConcededGoal? where)
             {
-                if (scoringTeam is not null) moments.Add(new(RoundInt(time - firstTime), justDemolished ? null : where, boostKnown, justDemolished));
+                if (scoringTeam is not null) moments.Add(new(RoundInt(time - firstTime), justDemolished ? null : where, boostKnown, justDemolished, startFrame));
             }
             if (!snap.TryGetValue(myName, out var me0)) { Moment(null); continue; }
             var sgn = me0.Team == 0 ? 1 : -1;
@@ -608,6 +627,7 @@ public static class ReplayAnalyzer
             Players = stats,
             Conceded = conceded,
             ConcededMoments = moments,
+            MatchGuid = matchGuid,
             Counting = likeTheScript ? 0 : RocketLeagueMetrics.CurrentCounting,
         };
     }

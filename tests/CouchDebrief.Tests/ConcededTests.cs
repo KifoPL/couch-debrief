@@ -42,7 +42,7 @@ public class ConcededTests
             .Frame(0, delta: 0).Goal(1).Frame(65));
         var where = new ConcededGoal(65, -2000, 3120, boost, true, 0);
         Assert.Equal([where], g.Conceded);
-        Assert.Equal([new ConcededMoment(65, where, BoostKnown: true)], g.ConcededMoments!);
+        Assert.Equal([new ConcededMoment(65, where, BoostKnown: true, StartFrame: 1)], g.ConcededMoments!);
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class ConcededTests
     {
         var g = Read(Start().Gone(1).Frame(1).Goal(1).Frame(2));
         Assert.Empty(g.Conceded);
-        Assert.Equal([new ConcededMoment(2, null, BoostKnown: false)], g.ConcededMoments!);
+        Assert.Equal([new ConcededMoment(2, null, BoostKnown: false, StartFrame: 0)], g.ConcededMoments!);
     }
 
     /// <summary>Only my own car, gone, within the respawn time; the attribute comes in two shapes.</summary>
@@ -74,7 +74,7 @@ public class ConcededTests
     public void Demolished_needs_my_own_car_and_a_goal_right_after(int victim, bool extended, double goalAt, bool demolished)
     {
         var g = Read(Start().Demolish(victim, by: 3, extended).Frame(1).Gone(1).Frame(1.1).Goal(1).Frame(goalAt));
-        Assert.Equal([new ConcededMoment((int)Math.Round(goalAt), null, false, demolished)], g.ConcededMoments!);
+        Assert.Equal([new ConcededMoment((int)Math.Round(goalAt), null, false, demolished, StartFrame: 0)], g.ConcededMoments!);
     }
 
     [Fact]
@@ -250,7 +250,7 @@ public class ConcededTests
         await vm.OnReplaySaved("a");
         var e = vm.Latest!;
         Assert.Equal(TakeState.NoKey, e.TakeState);
-        Assert.Equal(Four.Select(m => new ConcededRow(ConcededNotes.Time(m), ConcededNotes.Line(m, 2))), e.ConcededRows);
+        Assert.Equal(Four.Select(m => (ConcededNotes.Time(m), ConcededNotes.Line(m, 2), false)), e.ConcededRows.Select(r => (r.Time, r.Line, r.CanShow)));
         Assert.Equal(("4 goals against", "", "", false), (e.ConcededLabel, e.ConcededNote, e.ConcededMissing, e.ConcededOpen));
         Assert.Equal((true, true, false, "See the 4 goals against"), (vm.HeroHasConceded, vm.HeroHasLinks, vm.HeroCanShare, vm.HeroConceded));
         Assert.Superset(new HashSet<string?> { nameof(vm.HeroHasConceded), nameof(vm.HeroConceded), nameof(vm.HeroHasLinks) }, told.ToHashSet());

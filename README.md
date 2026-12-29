@@ -22,6 +22,7 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with the c
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
 6. Open "goals against" on a game to see each one: when it went in, where you and your teammate were, and your boost. No AI needed.
+   *Show me* opens the replay in Rocket League a few seconds before that goal (see below).
 
 Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
 
@@ -33,7 +34,15 @@ click, and it goes when you save or leave.
 
 To know when a match ends, the app uses Rocket League's own Stats API, on this PC only. The API is off by default, so the app
 changes one value, `PacketSendRate`, in the game's `TAStatsAPI.ini` (`Documents\My Games\Rocket League\TAGame\Config`)
-and keeps the rest of the file. Restart Rocket League after that. Turning the reminder off puts the old value back.
+and keeps the rest of the file. Restart Rocket League after that. Turning the reminder off puts the old value back, unless *Show me* needs it.
+
+### Show me
+
+*Show me* next to a goal against asks the running game to open that replay and jump to a few seconds before the goal. It uses the
+same Stats API as the save reminder, so with the reminder off it first asks to change the same value; a switch in Settings takes
+that back. It is off during a match, and also when the app started after the game and cannot tell yet: it works again once a match
+has ended. Games read by an older version have no link. When a replay file does not say which match it holds, the replay opens at its
+start, without the jump.
 
 ### ChatGPT
 

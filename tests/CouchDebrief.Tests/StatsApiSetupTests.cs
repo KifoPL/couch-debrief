@@ -44,9 +44,10 @@ public sealed class StatsApiSetupTests : IDisposable
     string Text => File.ReadAllText(_file);
 
     [Fact]
-    public void Only_the_save_reminder_needs_the_api()
+    public void Only_the_save_reminder_and_show_me_need_the_api()
     {
         Assert.True(StatsApiSetup.NeededBy(Off with { SaveReminder = true }));
+        Assert.True(StatsApiSetup.NeededBy(Off with { ShowMe = true }));
         Assert.False(StatsApiSetup.NeededBy(Both));
         Assert.Equal((Result.Ok, Both), new StatsApiSetup(_file).Apply(Off, Both, Save));
         Assert.Equal([Both], _saves);

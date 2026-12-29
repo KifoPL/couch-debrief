@@ -106,6 +106,10 @@
                 <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.16" Easing="CubicEaseOut" /></Transitions>
             </Setter>
         </Style>
+        <!-- "Show me" while a match or another replay is on. -->
+        <Style Selector="Button.showme:disabled /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
     </Window.Styles>
 
     <ScrollViewer Name="Scroll">
@@ -537,15 +541,39 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="vm:ConcededRow">
                                                         <Border BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,1,0,0" Padding="0,8">
-                                                            <Grid ColumnDefinitions="64,*">
+                                                            <Grid ColumnDefinitions="64,*,Auto">
                                                                 <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" ToolTip.Tip="Time into the replay" />
-                                                                <TextBlock Grid.Column="1" TextWrapping="Wrap" Text="{Binding Line}" />
+                                                                <StackPanel Grid.Column="1" Spacing="2">
+                                                                    <TextBlock TextWrapping="Wrap" Text="{Binding Line}" />
+                                                                    <WrapPanel ItemSpacing="12" TextElement.FontSize="13" IsVisible="{Binding HasShowNote}">
+                                                                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                                                                   Text="{Binding ShowNote}" AutomationProperties.LiveSetting="Polite" />
+                                                                        <Button Classes="link" Content="{Binding ShowAnswer}" IsVisible="{Binding HasShowAnswer}" Click="OnShowMeAnswered"
+                                                                                Command="{Binding $parent[ItemsControl;1].((vm:MainViewModel)DataContext).AnswerShowMeCommand, FallbackValue={x:Null}}"
+                                                                                CommandParameter="{Binding}" />
+                                                                        <Button Classes="link soft" Content="Not now" IsVisible="{Binding Asking}" Click="OnShowMeAnswered"
+                                                                                Command="{Binding $parent[ItemsControl;1].((vm:MainViewModel)DataContext).LeaveShowMeCommand, FallbackValue={x:Null}}"
+                                                                                CommandParameter="{Binding}" />
+                                                                    </WrapPanel>
+                                                                    <ProgressBar Classes="pending" IsIndeterminate="{Binding Opening}" Background="{StaticResource SeamBrush}"
+                                                                                 Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3" Margin="0,4,0,0"
+                                                                                 HorizontalAlignment="Left" IsVisible="{Binding Opening}" AutomationProperties.Name="Opening the replay" />
+                                                                </StackPanel>
+                                                                <Button Grid.Column="2" Classes="link showme" Classes.soft="{Binding Opening}" Margin="16,-2,0,0" VerticalAlignment="Top"
+                                                                        IsVisible="{Binding CanShow}" Content="{Binding ShowLabel}" AutomationProperties.Name="{Binding ShowName}"
+                                                                        Command="{Binding $parent[ItemsControl;1].((vm:MainViewModel)DataContext).ShowConcededCommand, FallbackValue={x:Null}}"
+                                                                        CommandParameter="{Binding}" />
                                                             </Grid>
                                                         </Border>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>
                                             <TextBlock Classes="muted" FontSize="13" Margin="64,0,0,4" TextWrapping="Wrap" IsVisible="{Binding HasConcededMissing}" Text="{Binding ConcededMissing}" />
+                                            <Panel IsVisible="{Binding CanShowGoals}">
+                                                <TextBlock Classes="muted" FontSize="13" Margin="64,0,0,4" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
+                                                           IsVisible="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).ShowMeWaits, FallbackValue=False}"
+                                                           Text="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).ShowMeWaitsNote, FallbackValue=''}" />
+                                            </Panel>
                                         </StackPanel>
                                     </Border>
                                 </Grid>

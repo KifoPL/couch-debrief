@@ -26,7 +26,7 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     internal bool FromHistory { get; init; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConcededRows), nameof(HasConceded), nameof(ConcededLabel), nameof(ConcededNote), nameof(HasConcededNote),
-        nameof(ConcededMissing), nameof(HasConcededMissing))]
+        nameof(ConcededMissing), nameof(HasConcededMissing), nameof(CanShowGoals))]
     public partial RocketLeagueMetrics? Game { get; set; }
 
     [ObservableProperty]
@@ -132,6 +132,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     partial void OnSettingsChanged(Settings oldValue, Settings newValue)
     {
         RefreshGoal(); // the coach's name is in the offer; notifies the hero too
+        FollowShowMe();
         // Only a new setup can turn a refused take into a good one; settings are also saved for a name, a folder or a download answer.
         if (AiSetup(oldValue).Equals(AiSetup(newValue))) return;
         // A key was just added or fixed in Settings: the newest game gets its take now.
