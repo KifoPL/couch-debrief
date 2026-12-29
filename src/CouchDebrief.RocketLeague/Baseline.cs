@@ -21,6 +21,8 @@ public sealed record StatVsUsual(string Key, string Label, double This, double? 
         && (Percent || PerfectShots > 0 || Math.Round(Usual!.Value - This, 6) >= 1); // rounded: averages one apart can differ by 0.9999999
     /// <summary>On missed shots: how many shots were taken when every one was on target, from <see cref="Baseline.MinPerfectShots"/> a game; else 0.</summary>
     public int PerfectShots { get; init; }
+    /// <summary>How many games the usual comes from, when some of them lack the stat; null when all have it.</summary>
+    public int? UsualGames { get; init; }
     /// <summary>The stat with its numbers, to end a sentence with.</summary>
     public string Fact => Praise && PerfectShots > 0 ? $"{PerfectShots} of {PerfectShots} shots on target" : $"{Label.ToLowerInvariant()} {ThisText}, you average {UsualText}";
 
@@ -152,14 +154,17 @@ public static class Baseline
         var same = before.Where(h => (h.Result == "W") == win).ToList();
         // Like with like: games whose replay is gone keep their old counting, so they step aside once enough others are counted as these are.
         if (games.Count > 0 && same.Where(h => h.Counting == games[^1].Counting).ToList() is var alike && alike.Count >= GameCall.MinUsual) same = alike;
-        static double Avg(IEnumerable<RocketLeagueMetrics> sel, string key) =>
-            sel.Select(g => g.Players.TryGetValue(g.Me, out var m) ? m.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Average();
-        var perfect = Avg(games, "missed_shots") == 0 && Avg(games, "shot_attempts") is var attempts && attempts >= MinPerfectShots
-            ? (int)Math.Round(attempts * games.Count) : 0;
+        // A game without the stat is left out: it is not a 0.
+        static List<double> Known(IEnumerable<RocketLeagueMetrics> sel, string key) =>
+            [.. sel.Select(g => g.Players.TryGetValue(g.Me, out var m) && m.TryGetValue(key, out var v) ? v : (double?)null).OfType<double>()];
+        var (missed, attempts) = (Known(games, "missed_shots"), Known(games, "shot_attempts"));
+        var perfect = missed.Count == games.Count && attempts.Count == games.Count && missed.Sum() == 0 && attempts.Sum() >= MinPerfectShots * games.Count
+            ? (int)Math.Round(attempts.Sum()) : 0;
         var teammates = games.Count == 0 || ReplaySet.HasTeammates(games[0].TeamSize);
-        return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key)).Select(s =>
-            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent)
-            { PerfectShots = s.Key == "missed_shots" ? perfect : 0 })])
+        return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key))
+            .Select(s => (Stat: s, This: Known(games, s.Key), Usual: Known(same, s.Key))).Where(x => x.This.Count > 0).Select(x =>
+            new StatVsUsual(x.Stat.Key, x.Stat.Label, x.This.Average(), x.Usual.Count > 0 ? x.Usual.Average() : null, x.Stat.LowerIsBetter, x.Stat.Percent)
+            { PerfectShots = x.Stat.Key == "missed_shots" ? perfect : 0, UsualGames = x.Usual.Count < same.Count ? x.Usual.Count : null })])
         { Mode = games.Count > 0 && games[0].TeamSize is 1 or 3 ? ReplaySet.ModeName(games[0].TeamSize) + " " : "" };
     }
 

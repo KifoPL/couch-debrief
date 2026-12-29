@@ -9,7 +9,7 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
-/// <summary>Asks any OpenAI-compatible chat completions endpoint for the coach's take on one game, or his sum-up of a session.</summary>
+/// <summary>Asks any OpenAI-compatible chat completions endpoint for the coach's take on one game, his sum-up of a session, or an answer to the player.</summary>
 public static class CoachClient
 {
     /// <summary>
@@ -50,18 +50,38 @@ public static class CoachClient
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
     }
 
+    /// <summary>The reply budget of an answer where a take's is smaller (Custom): 600 characters of Polish fit.</summary>
+    const int AnswerTokens = 300;
+
+    /// <summary>The coach's answer to the player's question, with the exchanges before it; same errors as <see cref="AskAsync"/>.</summary>
+    public static Task<string> AskQuestionAsync(HttpClient http, Settings settings, string? key, AskFacts facts, IReadOnlyList<(string Question, string Answer)> earlier,
+        string question, CancellationToken ct, PlanAsk? copilot = null, PlanAsk? chatGpt = null)
+    {
+        var (system, user) = CoachPrompt.BuildAsk(facts, earlier, question, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
+        return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct, CoachPrompt.MaxAnswer, AnswerTokens);
+    }
+
     /// <summary>Asks the player's plan (<see cref="CopilotCoach"/> or <see cref="ChatGptCoach"/>) with a system and a user prompt.</summary>
     public delegate Task<string> PlanAsk(string system, string user, CancellationToken ct);
 
+    /// <param name="maxLength">Longest text returned, in characters.</param>
+    /// <param name="minTokens">Raises a provider's smaller reply budget to this.</param>
     static async Task<string> SendAsync(HttpClient http, Settings settings, string? key, string system, string user, PlanAsk? copilot,
-        PlanAsk? chatGpt, CancellationToken ct)
+        PlanAsk? chatGpt, CancellationToken ct, int maxLength = CoachPrompt.MaxTake, int minTokens = 0)
+    {
+        var text = CoachPrompt.Clean(await ReplyAsync(http, settings, key, system, user, copilot, chatGpt, ct, minTokens), maxLength);
+        return text.Length > 0 ? text : throw new CoachTakeException(TakeState.Failed);
+    }
+
+    static async Task<string> ReplyAsync(HttpClient http, Settings settings, string? key, string system, string user, PlanAsk? copilot,
+        PlanAsk? chatGpt, CancellationToken ct, int minTokens)
     {
         if (settings.UseChatGpt) return await (chatGpt ?? throw new CoachTakeException(TakeState.BadKey))(system, user, ct);
         if (settings.UseCopilot) return await (copilot ?? throw new CoachTakeException(TakeState.BadKey))(system, user, ct);
         if (string.IsNullOrEmpty(key)) throw new CoachTakeException(TakeState.BadKey); // saved by another Windows user: ask again
         // The request fits the provider the endpoint belongs to; Custom gets the same request as always.
         var provider = AiProvider.FromUrl(settings.AiBaseUrl);
-        var body = new JsonObject { ["model"] = settings.AiModel, [provider.TokenField] = provider.MaxTokens };
+        var body = new JsonObject { ["model"] = settings.AiModel, [provider.TokenField] = Math.Max(provider.MaxTokens, minTokens) };
         if (provider.Temperature) body["temperature"] = 0.8;
         if (provider.EffortFor(settings.AiModel) is { } effort) body["reasoning_effort"] = effort;
         body["messages"] = new JsonArray(new JsonObject { ["role"] = "system", ["content"] = system }, new JsonObject { ["role"] = "user", ["content"] = user });
@@ -84,8 +104,7 @@ public static class CoachClient
 
         // Network errors and odd bodies throw on their own; the view model shows any of them as "Couldn't reach the AI."
         using var reply = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), cancellationToken: ct);
-        var take = CoachPrompt.Clean(reply.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "");
-        return take.Length > 0 ? take : throw new CoachTakeException(TakeState.Failed);
+        return reply.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
     }
 
     /// <summary>How long a 429 asks to wait: Retry-After as seconds or as a date; null when absent or already past.</summary>

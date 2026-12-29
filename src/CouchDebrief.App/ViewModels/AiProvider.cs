@@ -6,7 +6,8 @@ namespace CouchDebrief.App.ViewModels;
 /// (sources in the issue #24 prototype brief, not kept in the repo); the request profiles are not verified with live keys.
 /// </summary>
 /// <param name="TokenField">The reply budget's field: OpenAI's reasoning models want max_completion_tokens.</param>
-/// <param name="MaxTokens">The reply budget. Thinking counts against it on the named providers, so theirs is roomy; the prompt keeps the take short.</param>
+/// <param name="MaxTokens">The reply budget. Thinking counts against it on the named providers, so theirs is roomy; the prompt keeps the take short.
+/// An answer to a question gets at least <see cref="CoachClient"/>'s own minimum.</param>
 /// <param name="Temperature">Whether to send temperature 0.8: Claude 4.7+ rejects it below 1, OpenAI's reasoning models may reject it.</param>
 /// <param name="Effort">reasoning_effort to send, or null to send none (Anthropic's layer ignores it).</param>
 public sealed record AiProvider(string Name, string BaseUrl, string Model, string KeyPage, string KeyLink,

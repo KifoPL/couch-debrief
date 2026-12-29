@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using CouchDebrief.Core;
 
@@ -78,10 +79,12 @@ public static partial class CoachPrompt
         if (call.Kind == CallKind.TeammateMissed) { stats["missed_shots"] = call.Mine; stats["teammate_missed_shots"] = call.Teammate; }
         if (call.Kind == CallKind.TeammateIdle) stats["teammate_idle_seconds"] = call.Teammate;
         if (focus is not null && !call.NothingToFix && call.Stat?.Key == focus.Key)
-            stats["focus"] = new Dictionary<string, object>
-            {
-                ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
-            };
+        {
+            var averages = new Dictionary<string, object> { ["stat"] = focus.Key };
+            if (focus.Wins is { } perWin) averages["per_win"] = Math.Round(perWin, 1);
+            if (focus.Losses is { } perLoss) averages["per_loss"] = Math.Round(perLoss, 1);
+            stats["focus"] = averages;
+        }
 
         return (System(coachFirst, variant, tone, rules, seed, !call.NothingToFix && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
@@ -212,6 +215,8 @@ public static partial class CoachPrompt
         _ => "",
     };
 
+    const string RoundRule = "Round an average to a whole number. ";
+
     /// <summary>How the coach talks, the same for every tone and both prompts. Describes the speech, never lines to say.</summary>
     const string Voice =
         "How you talk: you're on the couch next to the player, saying this out loud to them. Use plain everyday sentences with contractions "
@@ -219,7 +224,7 @@ public static partial class CoachPrompt
         + "Slang and jokes come out in passing, the way someone who has played for years says them without thinking: never explained, never the whole take. "
         + "If you aren't sure players really say it, use the plain word. Make your point once, in full sentences. "
         + "Say only what the numbers show and don't guess at why it happened. They don't say where a shot went. "
-        + "Round an average to a whole number. "
+        + RoundRule
         + "No greetings, no emojis, no quotation marks.";
 
     /// <summary>What the keys mean, so they are neither misread nor said aloud.</summary>
@@ -258,13 +263,23 @@ public static partial class CoachPrompt
         _ => throw new ArgumentOutOfRangeException(nameof(tone)),
     };
 
-    /// <summary>The model's reply as one clean line: trimmed, no wrapping quotes, cut at a word near <see cref="MaxTake"/>.</summary>
-    public static string Clean(string reply)
+    /// <summary>The text without half an emoji (a length limit can cut one in two) and without the code points that are no characters (U+FFFE and
+    /// the like): <see cref="string.Normalize()"/> throws on both.</summary>
+    public static string OnlyCharacters(string text) =>
+        string.Concat(text.EnumerateRunes().Where(r => r != Rune.ReplacementChar && (r.Value & 0xFFFE) != 0xFFFE && r.Value is not (>= 0xFDD0 and <= 0xFDEF)));
+
+    /// <summary>Only characters, and whole letters (NFC). Safe for any text.</summary>
+    public static string Whole(string text) => OnlyCharacters(text).Normalize();
+
+    /// <summary>The model's reply as one clean line: trimmed, no wrapping quotes, cut at a word near <paramref name="max"/>. Whole letters (NFC), whatever the model sent.</summary>
+    public static string Clean(string reply, int max = MaxTake)
     {
         var text = string.Join(' ', reply.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim('"', '“', '”', '\'', ' ');
-        if (text.Length <= MaxTake) return text;
-        var cut = text.LastIndexOf(' ', MaxTake - 1);
-        return text[..(cut > 0 ? cut : MaxTake - 1)].TrimEnd(',', ';', ':', ' ') + "…";
+        text = Whole(text);
+        if (text.Length <= max) return text;
+        var cut = text.LastIndexOf(' ', max - 1);
+        if (cut <= 0) cut = char.IsHighSurrogate(text[max - 2]) ? max - 2 : max - 1; // never half an emoji
+        return text[..cut].TrimEnd(',', ';', ':', ' ') + "…";
     }
 }
 

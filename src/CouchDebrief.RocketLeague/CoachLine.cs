@@ -84,7 +84,7 @@ public static class CoachLine
     /// Null when there aren't enough wins and losses to say.
     /// </summary>
     public static string? NextGame(DashboardStats stats) => stats.BiggestGap is { } gap
-        ? $"{gap.Label}: {Value(gap, gap.Losses)} {(gap.Percent ? "in losses" : "a game in losses")}, {Value(gap, gap.Wins)} in wins. {Fix(gap.Key)}"
+        ? $"{gap.Label}: {Value(gap, gap.Losses!.Value)} {(gap.Percent ? "in losses" : "a game in losses")}, {Value(gap, gap.Wins!.Value)} in wins. {Fix(gap.Key)}"
         : null;
 
     static List<(RocketLeagueMetrics Game, DateTime At)> Dated(IReadOnlyList<RocketLeagueMetrics> games) =>

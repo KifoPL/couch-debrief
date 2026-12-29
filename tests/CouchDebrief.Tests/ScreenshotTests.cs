@@ -26,7 +26,7 @@ public partial class ScreenshotTests
     class TestApp : CouchDebrief.App.App
     {
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>()
-            .UseSkia()
+            .UseSkia().WithInterFont() // as Program does
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
