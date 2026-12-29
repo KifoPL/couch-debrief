@@ -32,6 +32,7 @@ public sealed partial class GameHistory
     readonly string? _path;
     readonly Store _store;
     readonly Lock _lock = new();
+    readonly Lock _saving = new(); // apart from _lock, so the dashboard never waits for the disk
 
     GameHistory(string? path, Store store) { _path = path; _store = store; }
 
@@ -122,13 +123,19 @@ public sealed partial class GameHistory
         lock (_lock) return [.. ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), allModes: true).Where(g => g.TeamSize is not null)];
     }
 
-    /// <summary>Writes the cache; a failed write only costs re-reading those replays next start.</summary>
+    /// <summary>
+    /// Writes the cache; a failed write only costs re-reading those replays next start. One save at a time: the scan and a live
+    /// replay would share the temp file, and the older text could land last.
+    /// </summary>
     public void Save()
     {
         if (_path is null) return;
-        string text;
-        lock (_lock) text = JsonSerializer.Serialize(_store, HistoryJson.Default.Store);
-        try { AtomicFile.Write(_path, text); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        lock (_saving)
+        {
+            string text;
+            lock (_lock) text = JsonSerializer.Serialize(_store, HistoryJson.Default.Store);
+            try { FileDebriefStore.Retry(() => { AtomicFile.Write(_path, text); return 0; }, null); } // a virus scanner may hold the last write
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
     }
 }
