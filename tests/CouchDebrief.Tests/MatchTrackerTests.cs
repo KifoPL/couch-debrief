@@ -154,4 +154,79 @@ public sealed class MatchTrackerTests
         Start("fourth");
         Assert.Null(_t.Viewing);
     }
+
+    /// <summary>Free play or a bot match, and the online match the player queued for is found: MatchDestroyed names the next match, as measured
+    /// when one follows by itself. While that one loads no command may go out: it would throw the player out of an online match.</summary>
+    [Fact]
+    public void An_online_match_found_during_an_offline_one_is_on_at_once()
+    {
+        _t.Connected(justStarted: true);
+        Start("");
+        Assert.True(_t.MayBeInMatch);
+        Destroyed("online");
+        Assert.True(_t.MayBeInMatch);
+        _t.On(new(Kind.MatchCreated, ""));
+        Assert.True(_t.MayBeInMatch);
+        _t.On(new(Kind.MatchInitialized, "online"));
+        Assert.True(_t.MayBeInMatch);
+        Destroyed("online");
+        Assert.False(_t.MayBeInMatch);
+    }
+
+    /// <summary>
+    /// A private match left at "Choose team" (the real game, 2026-12-29): its end is the first event with a guid. The same two events can mean
+    /// that an online match was found during an offline one, and that one is loading (see above). So it stays a match, and "Show me" stays off,
+    /// until the next match ends. Do not relax this before the events of a match found during free play are known.
+    /// </summary>
+    [Fact]
+    public void A_match_left_before_it_had_a_name_stays_on_until_the_next_one_ends()
+    {
+        _t.Connected(justStarted: true);
+        _t.On(new(Kind.MatchCreated, ""));
+        _now += TimeSpan.FromSeconds(22.4);
+        Destroyed("df");
+        _now += TimeSpan.FromMinutes(5);
+        Assert.True(_t.MayBeInMatch);
+        Start("b");
+        Assert.True(_t.MayBeInMatch);
+        Destroyed("b");
+        Assert.False(_t.MayBeInMatch);
+    }
+
+    /// <summary>The app connects at any point of two private matches in a row, then one left at "Choose team", then an offline one: never off while one is on.</summary>
+    [Fact]
+    public void A_late_connection_never_says_no_match_while_one_is_on()
+    {
+        (Kind Kind, string Guid, bool InMatch)[] evening =
+        [
+            (Kind.MatchCreated, "", true), (Kind.MatchInitialized, "a", true), (Kind.MatchEnded, "a", true), (Kind.PodiumStart, "a", true),
+            (Kind.MatchDestroyed, "b", true), (Kind.MatchCreated, "", true), (Kind.MatchInitialized, "b", true), (Kind.MatchDestroyed, "b", false),
+            (Kind.MatchCreated, "", true), (Kind.MatchDestroyed, "c", true),
+            (Kind.MatchCreated, "", true), (Kind.MatchInitialized, "", true), (Kind.MatchEnded, "", true), (Kind.MatchDestroyed, "", false),
+        ];
+        for (var from = 0; from < evening.Length; from++)
+        {
+            var t = new MatchTracker(() => _now);
+            Assert.True(t.MayBeInMatch);
+            var seenStart = false;
+            foreach (var (kind, guid, on) in evening[from..])
+            {
+                seenStart |= kind is Kind.MatchCreated or Kind.MatchInitialized;
+                t.On(new(kind, guid));
+                if (on) Assert.True(t.MayBeInMatch, $"from {from}, {kind} '{guid}'");
+                else if (seenStart) Assert.False(t.MayBeInMatch, $"from {from}, {kind} '{guid}' keeps it on");
+            }
+        }
+    }
+
+    /// <summary>The end of the match just left is heard twice, the second time when the next private match is at "Choose team".</summary>
+    [Fact]
+    public void The_end_of_the_last_match_heard_again_does_not_end_the_next_one()
+    {
+        Start("a");
+        Destroyed("a");
+        _t.On(new(Kind.MatchCreated, ""));
+        Destroyed("a");
+        Assert.True(_t.MayBeInMatch);
+    }
 }

@@ -5,7 +5,7 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.App.ViewModels;
 
 /// <summary>What a goal's "Show me" says. <c>Asking</c>: before the app changes the game's file. <c>NotChanged</c>: it could not.</summary>
-public enum ShowMeState { Ready, Opening, Opened, OpenedAtStart, NotSetUp, Asking, NotChanged, NeedsRestart, GameClosed, Failed, FileGone }
+public enum ShowMeState { Ready, Opening, Opened, OpenedAtStart, OpenedBehind, NotSetUp, Asking, NotChanged, NeedsRestart, GameClosed, Failed, FileGone }
 
 /// <summary>One goal against: when it went in, the coach's line on it, and "Show me" when the replay's start frame is known.</summary>
 public partial class ConcededRow(string time, string line, int? startFrame = null) : ObservableObject
@@ -36,6 +36,7 @@ public partial class ConcededRow(string time, string line, int? startFrame = nul
     {
         ShowMeState.Opened => "It's on in Rocket League.",
         ShowMeState.OpenedAtStart => $"It's on in Rocket League, from the start. This goal is at {Time}.",
+        ShowMeState.OpenedBehind => "It's open in Rocket League. Switch to the game to watch.",
         ShowMeState.NotSetUp => "Rocket League needs one setting turned on first.",
         ShowMeState.Asking => "This changes one of Rocket League's settings files and keeps the rest of it.",
         ShowMeState.NotChanged => Problem,
@@ -110,6 +111,7 @@ public partial class MainViewModel
                 {
                     OpenedReplay.Opened => ShowMeState.Opened,
                     OpenedReplay.AtStart => ShowMeState.OpenedAtStart,
+                    OpenedReplay.Behind => ShowMeState.OpenedBehind,
                     OpenedReplay.InMatch => ShowMeState.Ready, // the line under the list says why
                     _ => ShowMeState.Failed,
                 });
@@ -155,7 +157,7 @@ public partial class MainViewModel
         if (row.Show switch
         {
             ShowMeState.GameClosed or ShowMeState.NeedsRestart => Blocked ?? ShowMeState.Ready,
-            ShowMeState.Opened or ShowMeState.OpenedAtStart when InMatch || StatsApi != StatsApiStage.Connected => ShowMeState.Ready,
+            ShowMeState.Opened or ShowMeState.OpenedAtStart or ShowMeState.OpenedBehind when InMatch || StatsApi != StatsApiStage.Connected => ShowMeState.Ready,
             ShowMeState.NotSetUp or ShowMeState.Asking or ShowMeState.NotChanged when StatsApiSetup.NeededBy(Settings) => ShowMeState.Ready,
             _ => row.Show,
         } is var now && now != row.Show) Say(row, now);
