@@ -123,47 +123,50 @@
                                Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}"
                                Variant="{Binding Settings.CoachVariant}" />
 
-                <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <!-- His usual line, or for 45 minutes after a saved game his take on it. -->
-                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HeroLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                        <!-- The tail points back at John. -->
-                        <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
-                        <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
-                            <TextBlock Classes="display bubble" Classes.take="{Binding HeroSpeaks}" FontSize="22" LineHeight="28"
-                                       AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="{Binding HeroLine}"
-                                       TextWrapping="Wrap" Text="{Binding HeroLine}">
-                                <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
-                            </TextBlock>
-                        </Border>
-                    </Grid>
-                    <!-- Which game the take is about, or the pending/error line with its one action. -->
-                    <StackPanel Margin="16,0,0,0" Spacing="6">
-                        <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap"
-                                   Text="{Binding HeroNote}" />
-                        <!-- The newest game against your usual win or loss, in one line; the summary takes over once the game closes. -->
-                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HeroVerdict}">
-                            <Border Classes="verdict" Classes.better="{Binding Latest.VerdictBetter, FallbackValue=False}">
-                                <TextBlock Text="{Binding Latest.VerdictMark, FallbackValue=''}" />
+                <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <StackPanel Name="Said" Spacing="8" IsVisible="{Binding !TalkOpen}" GotFocus="OnSaidGotFocus" LostFocus="OnSaidLostFocus">
+                        <!-- His usual line, or for 45 minutes after a saved game his take on it. -->
+                        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HeroLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+                            <!-- The tail points back at John. -->
+                            <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
+                            <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
+                                <TextBlock Classes="display bubble" Classes.take="{Binding HeroSpeaks}" FontSize="22" LineHeight="28"
+                                           AutomationProperties.LiveSetting="Polite"
+                                           TextWrapping="Wrap" v:JohnText.Text="{Binding HeroLine}">
+                                    <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
+                                </TextBlock>
                             </Border>
-                            <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
-                                       Text="{Binding Latest.Verdict, FallbackValue=''}" />
                         </Grid>
-                        <ProgressBar Classes="pending" IsIndeterminate="{Binding HeroBarMoves}" Minimum="0" Maximum="100" Value="{Binding HeroBarValue}" Background="{StaticResource SeamBrush}"
-                                     Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
-                                     HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
-                        <!-- The newest game's goals against, then the coach's own line about a game or the session: copy it, or save it as a picture card. -->
-                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasLinks}">
-                            <Button Classes="link" Content="{Binding HeroConceded}" Command="{Binding SeeConcededCommand}" IsVisible="{Binding HeroHasConceded}" />
-                            <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="{Binding CopyTakeLabel}" Command="{Binding CopyTakeCommand}" CommandParameter="{x:Null}"
-                                    AutomationProperties.Name="Copy the take" />
-                            <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="Save as image" Command="{Binding SaveTakeCommand}" CommandParameter="{x:Null}" />
-                        </WrapPanel>
-                        <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
-                        <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
-                            <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
-                            <Button Classes="link" Content="Use an API key" Command="{Binding UseApiKeyInsteadCommand}" IsVisible="{Binding HeroKeyAction}" />
-                        </WrapPanel>
+                        <!-- Which game the take is about, or the pending/error line with its one action. -->
+                        <StackPanel Margin="16,0,0,0" Spacing="6">
+                            <TextBlock Classes="muted note" Classes.error="{Binding HeroHasAction}" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap"
+                                       Text="{Binding HeroNote}" />
+                            <!-- The newest game against your usual win or loss, in one line; the summary takes over once the game closes. -->
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HeroVerdict}">
+                                <Border Classes="verdict" Classes.better="{Binding Latest.VerdictBetter, FallbackValue=False}">
+                                    <TextBlock Text="{Binding Latest.VerdictMark, FallbackValue=''}" />
+                                </Border>
+                                <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Text="{Binding Latest.Verdict, FallbackValue=''}" />
+                            </Grid>
+                            <ProgressBar Classes="pending" IsIndeterminate="{Binding HeroBarMoves}" Minimum="0" Maximum="100" Value="{Binding HeroBarValue}" Background="{StaticResource SeamBrush}"
+                                         Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
+                                         HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
+                            <!-- The newest game's goals against, then the coach's own line about a game or the session: copy it, or save it as a picture card. -->
+                            <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasLinks}">
+                                <Button Classes="link" Content="{Binding HeroConceded}" Command="{Binding SeeConcededCommand}" IsVisible="{Binding HeroHasConceded}" />
+                                <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="{Binding CopyTakeLabel}" Command="{Binding CopyTakeCommand}" CommandParameter="{x:Null}"
+                                        AutomationProperties.Name="Copy the take" />
+                                <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="Save as image" Command="{Binding SaveTakeCommand}" CommandParameter="{x:Null}" />
+                            </WrapPanel>
+                            <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
+                            <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
+                                <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
+                                <Button Classes="link" Content="Use an API key" Command="{Binding UseApiKeyInsteadCommand}" IsVisible="{Binding HeroKeyAction}" />
+                            </WrapPanel>
+                        </StackPanel>
                     </StackPanel>
+                    <v:AskHero Name="Ask" />
                 </StackPanel>
 
                 <Button Grid.Column="2" Classes="quiet" VerticalAlignment="Top" Content="Settings"
@@ -372,7 +375,7 @@
                                     <ItemsPanelTemplate>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
-                                                <ColumnDefinition /><ColumnDefinition MinWidth="102" /><ColumnDefinition /><ColumnDefinition MinWidth="132" />
+                                                <ColumnDefinition /><ColumnDefinition MinWidth="102" /><ColumnDefinition /><ColumnDefinition MinWidth="136" />
                                             </Grid.ColumnDefinitions>
                                         </Grid>
                                     </ItemsPanelTemplate>

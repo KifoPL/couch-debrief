@@ -1,7 +1,6 @@
 using CouchDebrief.App.ViewModels;
 using Microsoft.Copilot;
 using Microsoft.Copilot.Rpc;
-using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
@@ -24,7 +23,7 @@ public static class CopilotCoach
     public static bool Loaded { get; private set; }
 
     /// <summary>
-    /// Asks Copilot with the system and user prompt and returns the reply. <paramref name="token"/> gives the token to use,
+    /// Asks Copilot with the system and user prompt and returns the reply as it came (<see cref="CoachClient"/> cleans it). <paramref name="token"/> gives the token to use,
     /// already refreshed when it was running low (each take is one short session, well inside the token's life). Throws
     /// <see cref="CoachTakeException"/>: a sign-in GitHub turned down is BadKey, a used-up allowance UsedUp, a rate limit RateLimited.
     /// This holds for every step, starting the runtime and opening the session as much as the call itself.
@@ -34,7 +33,7 @@ public static class CopilotCoach
         try
         {
             await using var chat = await (connect ?? ConnectAsync)(token.Access, ct);
-            return CoachPrompt.Clean(await chat.AskAsync(system, user, ct) ?? "") is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed);
+            return await chat.AskAsync(system, user, ct) ?? "";
         }
         catch (Exception e) when (Unclassified(e)) { throw Classify(null, null, null, e.Message); }
     }

@@ -68,7 +68,7 @@
                                      Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
                     </StackPanel>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding GoalWorded}">
-                        <TextBlock Classes="display" FontSize="18" LineHeight="24" TextWrapping="Wrap" Text="{Binding GoalVerdict}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Classes="display" FontSize="18" LineHeight="24" TextWrapping="Wrap" v:JohnText.Text="{Binding GoalVerdict}" AutomationProperties.LiveSetting="Polite" />
                         <Button Grid.Column="1" Classes="primary" VerticalAlignment="Bottom" Content="Next goal" Command="{Binding ClearGoalCommand}" />
                     </Grid>
                 </StackPanel>

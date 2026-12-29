@@ -31,8 +31,9 @@ public sealed record GameCall(CallKind Kind, StatVsUsual? Stat = null, double Te
     {
         var vs = usual ?? Baseline.Compare(game, []);
         var me = game.Players.GetValueOrDefault(game.Me);
+        int UsualGames(StatVsUsual s) => s.UsualGames ?? vs.UsualCount;
         var candidates = vs.Stats.Where(s => !s.Better).ToList(); // what beat the usual game is never the fix, whatever the rule
-        var bad = candidates.Where(s => ClearlyBad(s, vs.UsualCount, me)).OrderBy(s => s.Gap ?? 0).FirstOrDefault();
+        var bad = candidates.Where(s => ClearlyBad(s, UsualGames(s), me)).OrderBy(s => s.Gap ?? 0).FirstOrDefault();
         var praise = vs.Stats.Where(s => s.Praise).MaxBy(s => s.Gap);
 
         if (game.Result == "W")
@@ -55,7 +56,7 @@ public sealed record GameCall(CallKind Kind, StatVsUsual? Stat = null, double Te
         var fix = bad ?? candidates.Where(s => s.Worse && Counts(s)).MinBy(s => s.Gap)
                   ?? (focus is null ? null : candidates.FirstOrDefault(s => s.Key == focus.Key && Counts(s) && s.This > focus.Wins * (1 + Baseline.Notable)))
                   // Too few losses to know the usual one: fixed limits, so a new player's losses still get their one fix.
-                  ?? (vs.UsualCount >= MinUsual ? null : candidates.Where(s => s.This >= FewGamesLimit(s.Key)).MaxBy(s => s.This / FewGamesLimit(s.Key)));
+                  ?? (candidates.Where(s => UsualGames(s) < MinUsual && s.This >= FewGamesLimit(s.Key)).MaxBy(s => s.This / FewGamesLimit(s.Key)));
         return fix is null ? new(CallKind.CleanLoss, praise) : new(CallKind.Fix, fix);
     }
 

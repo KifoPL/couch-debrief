@@ -1,6 +1,7 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CouchDebrief.App.ViewModels"
+        xmlns:v="using:CouchDebrief.App.Views"
         xmlns:svg="using:Avalonia.Svg.Skia"
         xmlns:app="using:CouchDebrief.App"
         xmlns:core="using:CouchDebrief.Core"
@@ -145,7 +146,7 @@
                     <Border Classes="who" IsVisible="{Binding ShowPlayerRow}">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel Spacing="1" VerticalAlignment="Center">
-                                <TextBlock Classes="display" FontSize="17" Text="{Binding PlayerName}" />
+                                <TextBlock Classes="display" FontSize="17" v:JohnText.Text="{Binding PlayerName}" />
                                 <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PlayerLine}" />
                             </StackPanel>
                             <Button Grid.Column="1" Classes="quiet" Content="That's not me" VerticalAlignment="Center"
@@ -172,7 +173,7 @@
                                                      CommandParameter="{Binding}">
                                             <StackPanel Spacing="1">
                                                 <WrapPanel ItemSpacing="8">
-                                                    <TextBlock Classes="display" FontSize="16" Text="{Binding Name}" />
+                                                    <TextBlock Classes="display" FontSize="16" v:JohnText.Text="{Binding Name}" />
                                                     <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
                                                 </WrapPanel>
                                                 <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
@@ -405,7 +406,7 @@
                                     </svg:Svg.Source>
                                 </svg:Svg>
                                 <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding HeName}" />
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding HeName}" />
                                     <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
                                 </StackPanel>
                             </StackPanel>
@@ -422,7 +423,7 @@
                                     </svg:Svg.Source>
                                 </svg:Svg>
                                 <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding SheName}" />
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding SheName}" />
                                     <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
                                 </StackPanel>
                             </StackPanel>
@@ -439,7 +440,7 @@
                                     </svg:Svg.Source>
                                 </svg:Svg>
                                 <StackPanel>
-                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" Text="{Binding TheyName}" />
+                                    <TextBlock Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding TheyName}" />
                                     <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
                                 </StackPanel>
                             </StackPanel>

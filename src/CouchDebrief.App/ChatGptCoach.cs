@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CouchDebrief.App.ViewModels;
-using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
@@ -26,12 +25,12 @@ public static class ChatGptCoach
     }
 
     /// <summary>
-    /// Asks the plan with the system and user prompt and returns the cleaned take. Throws <see cref="CoachTakeException"/>: a used-up
+    /// Asks the plan with the system and user prompt and returns the reply as it came (<see cref="CoachClient"/> cleans it). Throws <see cref="CoachTakeException"/>: a used-up
     /// plan is UsedUp, a sign-in OpenAI turned down BadKey, a rate limit RateLimited, anything else Failed. Never switches to a key.
     /// </summary>
     public static async Task<string> AskAsync(HttpClient http, string access, string system, string user, CancellationToken ct)
     {
-        try { return CoachPrompt.Clean(await SendAsync(http, access, system, user, ct)) is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed); }
+        try { return await SendAsync(http, access, system, user, ct); }
         catch (ApiException e) { throw Classify(e); }
     }
 

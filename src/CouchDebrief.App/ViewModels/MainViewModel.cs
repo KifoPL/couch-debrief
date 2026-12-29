@@ -138,6 +138,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // A key was just added or fixed in Settings: the newest game gets its take now.
         if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
         if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey && !_summaryWaits) _ = AskSummary();
+        OfferQuestionAgain();
         if (RuntimeBlocks) FetchRuntimeIfNeeded(); // back on Copilot, still signed in, without its files
         else AskWaiting(); // another provider picked while Copilot was downloading
     }
@@ -272,7 +273,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Mood = says.Mood;
         NextGame = CoachLine.NextGame(stats);
 
-        static string F(double v) => v.ToString("0.0", CultureInfo.InvariantCulture);
+        static string F(double? v) => v?.ToString("0.0", CultureInfo.InvariantCulture) ?? "–";
         static string Pct(double v) => v.ToString("0", CultureInfo.InvariantCulture) + "%";
         static string Hours(TimeSpan t) => t.TotalHours >= 10 ? $"{t.TotalHours.ToString("0", CultureInfo.InvariantCulture)} h"
             : t.TotalHours >= 1 ? $"{t.TotalHours.ToString("0.0", CultureInfo.InvariantCulture)} h" : $"{Math.Max(1, (int)t.TotalMinutes)} min";
@@ -317,14 +318,16 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             : [];
 
         // Only behaviour stats: goals and saves follow from winning, so they can't say what to change.
-        HasComparisons = stats.Wins > 0 && stats.Losses > 0;
         var worst = Focus = FocusOf(stats);
-        Comparisons = [.. stats.WinsVsLosses.Where(s => !s.Outcome).OrderByDescending(s => s.LossGap).Select(s =>
+        // A stat known on one side only has nothing to compare with.
+        Comparisons = [.. stats.WinsVsLosses.Where(s => s is { Outcome: false, Wins: not null, Losses: not null }).OrderByDescending(s => s.LossGap).Select(s =>
         {
-            var top = Math.Max(Math.Max(s.Wins, s.Losses), 1e-9);
-            return new ComparisonRow(s.Label, s.Percent ? Pct(s.Wins) : F(s.Wins), s.Percent ? Pct(s.Losses) : F(s.Losses),
-                BarMax * s.Wins / top, BarMax * s.Losses / top, s == worst);
+            var (wins, losses) = (s.Wins!.Value, s.Losses!.Value);
+            var top = Math.Max(Math.Max(wins, losses), 1e-9);
+            return new ComparisonRow(s.Label, s.Percent ? Pct(wins) : F(wins), s.Percent ? Pct(losses) : F(losses),
+                BarMax * wins / top, BarMax * losses / top, s == worst);
         })];
+        HasComparisons = Comparisons.Count > 0;
         ComparisonHint = HasComparisons
             ? worst is null && stats.BiggestGap is null ? "Per match, worst gap first. Nothing stands out yet." : "Per match, worst gap first."
             : "Needs at least one win and one loss in this period.";
@@ -339,10 +342,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         ? new("± 0 pts", false, false)
         : new($"{(d > 0 ? "↑" : "↓")} {Math.Abs(d):0} pts", d > 0, d < 0);
 
-    static Change? Step(double now, double? before)
+    static Change? Step(double? now, double? before)
     {
-        if (before is not { } b) return null;
-        var d = now - b;
+        if (now is not { } n || before is not { } b) return null;
+        var d = n - b;
         return Math.Abs(d) < 0.05
             ? new("± 0", false, false)
             : new($"{(d > 0 ? "↑" : "↓")} {Math.Abs(d).ToString("0.0", CultureInfo.InvariantCulture)}", d > 0, d < 0);
@@ -379,6 +382,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                      nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue),
                      nameof(GoalAdvises), nameof(GoalKeepsFix), nameof(GoalOwnTag), nameof(HeroHasConceded), nameof(HeroConceded), nameof(HeroHasLinks)])
             OnPropertyChanged(n);
+        NotifyAsk();
     }
 
     /// <summary>John says his take on the newest game, for 45 minutes after it was saved.</summary>
@@ -395,8 +399,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : JohnUpdates ? JohnUpdateLine : Coach;
 
     /// <summary>Roasting while his take holds the bubble; taking notes from the replay landing until the take is in (errors leave
-    /// notes); watching while the game runs.</summary>
-    public JohnState JohnState => HeroTakes ? JohnState.Roasting
+    /// notes) or while he looks up an answer, unless the game runs; watching while the game runs.</summary>
+    public JohnState JohnState => Thinking && !GameRunning ? JohnState.Notes : HeroTakes ? JohnState.Roasting
         : Latest is { Reading: true } or { TakeState: TakeState.Pending } || TakeWaits && Runtime.IsBusy ? JohnState.Notes
         : GameRunning ? JohnState.Watching : JohnState.Idle;
 
@@ -581,6 +585,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         RecountWaits = false; // those were the old player's games
         var restored = Restored || LastSession;
         Restored = LastSession = false; // a restored session was the old player's: it goes, rather than being read again for the new one
+        ClearTalk();
         List<ReplayEntry> tonight = restored ? [] : [.. Replays.Reverse().Where(r => r.Path is not null)]; // oldest first
         foreach (var r in Replays) r.Asks++;
         _summaryAsks++;
@@ -613,6 +618,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Restored = false;
         DropLastSession();
         Replays.Insert(0, entry);
+        if (!Thinking) TalkOpen = false; // the new game's take gets his bubble, but an answer never comes in out of sight
         Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
@@ -774,6 +780,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void StartSession()
     {
         Restored = false;
+        ClearTalk();
         SessionStart = GameStartedAt() ?? Clock();
         _summaryAsks++;
         Summary = null;

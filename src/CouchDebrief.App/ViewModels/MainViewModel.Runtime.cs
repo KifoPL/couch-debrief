@@ -24,12 +24,15 @@ public partial class MainViewModel
                     case nameof(CopilotRuntime.Percent): // up to four a second while a game may run: only what shows it
                         OnPropertyChanged(nameof(HeroNote));
                         OnPropertyChanged(nameof(HeroBarValue));
+                        ShowAskRuntime();
                         break;
                     case nameof(CopilotRuntime.Stage):
                         if (value.IsReady) AskWaiting();
+                        ShowAskRuntime();
                         NotifyHero();
                         break;
                     case nameof(CopilotRuntime.RemovedInUse) or nameof(CopilotRuntime.Problem):
+                        ShowAskRuntime();
                         NotifyHero();
                         break;
                     case nameof(CopilotRuntime.Declined):

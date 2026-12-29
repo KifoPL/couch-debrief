@@ -9,7 +9,7 @@ Your AI coach, roasting your replays from the couch.
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save. Any take can be copied or saved as a picture.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save, and you can ask him about your games. Any take can be copied or saved as a picture.
 
 ## How it works
 
@@ -108,6 +108,9 @@ signed under this policy: free code signing provided by [SignPath.io](https://si
   [OpenAI](https://openai.com/policies/privacy-policy/) for ChatGPT,
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for Copilot, or
   the provider of your API key. With the coach off, no game data is sent.
+- When you ask the coach a question, the question, your last four questions with their answers, and stats from your
+  games go to the same AI. The app adds no player names and no file names. Nothing is sent before you press Enter or the
+  arrow, and the app does not save the questions or the answers.
 
 ## Build
 
@@ -167,4 +170,5 @@ Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 ![Dashboard](docs/screenshots/dashboard.png)
 ![John's take on the last game](docs/screenshots/coach-take.png)
 ![John sums up the session when the game closes](docs/screenshots/session-summary.png)
+![John answers a question about the goals against](docs/screenshots/ask-john.png)
 ![Settings](docs/screenshots/settings.png)

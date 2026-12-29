@@ -82,6 +82,12 @@ public partial class MainWindow : Window
         });
     }
 
+    bool _saidByKeyboard;
+    void OnSaidGotFocus(object? sender, FocusChangedEventArgs e) => _saidByKeyboard = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
+
+    /// <summary>An answer took the bubble from under a keyboard player's focus.</summary>
+    void OnSaidLostFocus(object? sender, FocusChangedEventArgs e) { if (_saidByKeyboard && !Said.IsEffectivelyVisible) Ask.TakeFocus(); }
+
     /// <summary>The window was closed by the player and went to the tray.</summary>
     public event Action? HiddenToTray;
 

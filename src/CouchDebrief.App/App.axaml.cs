@@ -92,6 +92,8 @@ public partial class App : Application
                     AskCopilot, AskChatGpt, _vm.GoalFix),
                 AskGoal = (goal, ct) => CoachClient.AskGoalAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), goal, ct,
                     AskCopilot, AskChatGpt),
+                AskQuestion = (question, earlier, ct) => CoachClient.AskQuestionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), _vm.Facts(), earlier,
+                    question, ct, AskCopilot, AskChatGpt),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
                 SavedGoal = RocketLeague.GoalStore.Load(settings.PlayerId),
                 GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
