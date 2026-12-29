@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.GoalChoices" x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <!-- Same behaviour as the tone rows in Settings: picked has a Shell border and a filled dot. -->
+        <Style Selector="RadioButton.goal">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="row" Background="Transparent" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="14" Padding="14,9">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Border Name="dot" Width="16" Height="16" CornerRadius="8" BorderThickness="1.5" BorderBrush="{StaticResource LossBrush}" VerticalAlignment="Center" />
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="RadioButton.goal:pointerover /template/ Border#row"><Setter Property="BorderBrush" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="RadioButton.goal:checked /template/ Border#row"><Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" /></Style>
+        <Style Selector="RadioButton.goal:checked /template/ Border#dot">
+            <Setter Property="Background" Value="{StaticResource ShellBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
+        </Style>
+        <Style Selector="RadioButton.goal:focus-visible /template/ Border#row">
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
+    <ItemsControl ItemsSource="{Binding GoalChoices}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:GoalChoice">
+                <RadioButton Classes="goal" GroupName="goal" IsChecked="{Binding Picked, Mode=OneWay}" AutomationProperties.Name="{Binding Aim}"
+                             Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).PickGoalCommand, FallbackValue={x:Null}}" CommandParameter="{Binding Key}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Aim}" VerticalAlignment="Center" />
+                        <Border Grid.Column="1" Classes="verdict" IsVisible="{Binding Suggested}"><TextBlock Text="{Binding Tag}" /></Border>
+                        <TextBlock Grid.Column="2" Classes="muted" FontFeatures="tnum" Text="{Binding Now}" VerticalAlignment="Center" />
+                    </Grid>
+                </RadioButton>
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

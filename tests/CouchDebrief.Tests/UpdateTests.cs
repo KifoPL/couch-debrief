@@ -216,7 +216,7 @@ public class UpdateTests
                 {
                     var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"update {name} {size}");
                     Assert.Equal(expected, Text(w, expected));
-                    var bar = w.GetVisualDescendants().OfType<Avalonia.Controls.ProgressBar>().Single(p => p.Classes.Contains("pending"));
+                    var bar = w.GetVisualDescendants().OfType<Avalonia.Controls.ProgressBar>().Single(p => p.Classes.Contains("pending") && p.FindAncestorOfType<GoalStrip>() is null);
                     Assert.Equal(stage == UpdateStage.Downloading, bar.IsEffectivelyVisible);
                     if (bar.IsEffectivelyVisible) { Assert.False(bar.IsIndeterminate); Assert.Equal(42, bar.Value); }
                     ScreenshotTests.Keep(w, $"update-{name}-{size}");

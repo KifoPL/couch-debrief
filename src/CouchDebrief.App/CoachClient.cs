@@ -20,9 +20,9 @@ public static class CoachClient
     /// <see cref="Settings.UseChatGpt"/> to <paramref name="chatGpt"/>.
     /// </summary>
     public static Task<string> AskAsync(HttpClient http, Settings settings, string? key, RocketLeagueMetrics game, CancellationToken ct,
-        GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null, GameCall? call = null)
+        GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null, GameCall? call = null, string? goal = null)
     {
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant, call);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant, call, goal);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
     }
 
@@ -31,14 +31,22 @@ public static class CoachClient
     {
         var entry = vm.Replays.FirstOrDefault(r => ReferenceEquals(r.Game, game));
         return AskAsync(http, vm.Settings, ApiKeyProtector.Unprotect(vm.Settings.AiKeyProtected), game, ct,
-            entry?.Vs ?? Baseline.Compare(game, vm.History.AllGames()), copilot, vm.FocusFor(game), chatGpt, entry?.Call);
+            entry?.Vs ?? Baseline.Compare(game, vm.History.AllGames()), copilot, vm.FocusFor(game), chatGpt, entry?.Call, vm.GoalFix);
     }
 
     /// <summary>The coach's sum-up of a session against the player's usual games; same errors as <see cref="AskAsync"/>.</summary>
     public static Task<string> AskSessionAsync(HttpClient http, Settings settings, string? key, SessionVsUsual session, CancellationToken ct,
+        PlanAsk? copilot = null, PlanAsk? chatGpt = null, string? goal = null)
+    {
+        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone, settings.CoachVariant, goal);
+        return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
+    }
+
+    /// <summary>The coach's words on a finished 15-game goal, whose verdict is already decided; same errors as <see cref="AskAsync"/>.</summary>
+    public static Task<string> AskGoalAsync(HttpClient http, Settings settings, string? key, Goal goal, CancellationToken ct,
         PlanAsk? copilot = null, PlanAsk? chatGpt = null)
     {
-        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
+        var (system, user) = CoachPrompt.BuildGoal(goal, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, ct);
     }
 

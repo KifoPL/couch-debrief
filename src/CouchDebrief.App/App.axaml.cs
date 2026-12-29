@@ -18,16 +18,20 @@ public partial class App : Application
     readonly ChatGptAuth _chatGpt;
     volatile bool _gptLimit; // the last ChatGPT take hit the plan's limit; Settings says so until a take goes through
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
-    MainViewModel? _vm;
+    internal MainViewModel? _vm;
     double _textScale = 1; // Windows' text size, applied to every window
     bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
     SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
     // The scan of older replays: the folder it reads, cancelled by a folder swap or a new player pick.
-    (GameDefinition Game, CancellationToken FolderToken)? _watched;
+    internal (GameDefinition Game, CancellationToken FolderToken)? _watched;
     CancellationTokenSource? _scan;
-    Task _backfill = Task.CompletedTask;
+    internal Task _backfill = Task.CompletedTask;
+    // The replay parser, which tests replace: whether it is there, who "you" are in a replay, and your numbers in it.
+    internal Func<bool> CanRead = () => RocketLeague.Rrrocket.IsAvailable;
+    internal Func<string, CancellationToken, Task<string?>> FindPlayer = (path, ct) => RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
+    internal Func<string, string, CancellationToken, Task<RocketLeague.RocketLeagueMetrics?>> ReadReplay = RocketLeague.ReplayAnalyzer.AnalyzeAsync;
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
@@ -81,8 +85,11 @@ public partial class App : Application
                 Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt),
                 AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
+                    AskCopilot, AskChatGpt, _vm.GoalFix),
+                AskGoal = (goal, ct) => CoachClient.AskGoalAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), goal, ct,
                     AskCopilot, AskChatGpt),
                 Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
+                SavedGoal = RocketLeague.GoalStore.Load(settings.PlayerId),
                 GameStartedAt = RocketLeagueStartedAt,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
             };
@@ -189,12 +196,31 @@ public partial class App : Application
         return new ChatGptAccount(email, token);
     }
 
-    async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
+    /// <summary>Reads a replay just saved. When the scan of the older ones got nowhere, each of these gives it one more try.</summary>
+    internal async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
+    {
+        try { return await ReadLiveAsync(path, ct); }
+        finally
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                // Posted again: a scan that has only just finished tells how it went first.
+                if (_backfill.IsCompleted) Dispatcher.UIThread.Post(ScanIfUnread);
+            });
+        }
+    }
+
+    void ScanIfUnread()
+    {
+        if (!_vm!.HistoryRead && _vm.Settings.PlayerId is not null && _backfill.IsCompleted) Scan();
+    }
+
+    async Task<RocketLeague.RocketLeagueMetrics?> ReadLiveAsync(string path, CancellationToken ct)
     {
         var id = _vm!.Settings.PlayerId;
         if (id is null)
         {
-            id = await RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
+            id = await FindPlayer(path, ct);
             if (id is null) return null;
             var found = id;
             var picked = await Dispatcher.UIThread.InvokeAsync(() =>
@@ -202,6 +228,7 @@ public partial class App : Application
                 if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
                 _vm.History.SetPlayer(found);
                 _vm.Debriefs.SetPlayer(found);
+                _vm.SavedGoal.SetPlayer(found);
                 _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
                 _vm.Settings.Save();
                 _ = LoadPlayersAsync(); // an open Settings window shows who was found
@@ -209,14 +236,14 @@ public partial class App : Application
             });
             id = picked;
         }
-        return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
+        return await ReadReplay(path, id, ct);
     }
 
     /// <summary>
     /// Starts the scan of the watched folder's older replays for the current player. A new scan cancels the previous
     /// one and waits for it, so two scans never write the history at once. History dedupes replays it already knows.
     /// </summary>
-    void Scan()
+    internal void Scan()
     {
         if (_watched is not var (game, folderToken) || _vm is null) return;
         _scan?.Cancel(); // not disposed: the scan still finishing may hold its token
@@ -224,6 +251,7 @@ public partial class App : Application
         var ct = _scan.Token;
         var previous = _backfill;
         var history = _vm.History;
+        Dispatcher.UIThread.Post(() => _vm.HistoryRead = false);
         _backfill = Task.Run(async () =>
         {
             await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -237,22 +265,23 @@ public partial class App : Application
     /// </summary>
     async Task BackfillAsync(GameDefinition game, RocketLeague.GameHistory history, CancellationToken ct)
     {
+        var completed = false;
         try
         {
             var folder = game.ReplayFolder;
-            if (!Directory.Exists(folder) || !RocketLeague.Rrrocket.IsAvailable) return;
+            if (!Directory.Exists(folder) || !CanRead()) { completed = true; return; } // nothing to read is all read
             var files = new DirectoryInfo(folder).GetFiles(game.ReplayFilter)
                 .Where(f => f.LastWriteTime > DateTime.Now.AddDays(-120))
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
-            if (files.Count == 0) return;
+            if (files.Count == 0) { completed = true; return; }
             var unread = files.Count(f => !history.Knows(f.Name));
 
             var id = _vm!.Settings.PlayerId;
             if (id is null)
             {
                 _detecting = true;
-                try { id = await RocketLeague.PlayerIdentity.FindAsync(files[0].FullName, ct: ct); }
+                try { id = await FindPlayer(files[0].FullName, ct); }
                 finally
                 {
                     _detecting = false;
@@ -273,6 +302,7 @@ public partial class App : Application
             ct.ThrowIfCancellationRequested(); // a pick meanwhile cancelled this scan: leave the history to the new one
             history.SetPlayer(id);
             _vm.Debriefs.SetPlayer(id);
+            _vm.SavedGoal.SetPlayer(id);
 
             var added = 0;
             if (unread > 0) Dispatcher.UIThread.Post(() => _vm.Scan = (0, unread));
@@ -281,7 +311,7 @@ public partial class App : Application
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    var played = await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct);
+                    var played = await ReadReplay(f.FullName, id, ct);
                     ct.ThrowIfCancellationRequested();
                     // a new pick may have moved the history to someone else meanwhile: then these writes are dropped
                     if (played is not null) history.Add(played, f.LastWriteTimeUtc);
@@ -294,9 +324,10 @@ public partial class App : Application
             }
             history.Save();
             Dispatcher.UIThread.Post(Landed);
+            completed = true;
         }
         catch (OperationCanceledException) { }
-        finally { Dispatcher.UIThread.Post(() => _vm!.Scan = null); }
+        finally { Dispatcher.UIThread.Post(() => _vm!.EndScan(completed && !ct.IsCancellationRequested)); } // cancelled since: a newer scan is on its way
     }
 
     /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>
@@ -383,6 +414,7 @@ public partial class App : Application
                 _scan?.Cancel(); // the old player's scan stops before the history is cleared
                 _vm.History.SetPlayer(saved.PlayerId!);
                 _vm.Debriefs.SetPlayer(saved.PlayerId!); // takes and summaries were the old player's
+                _vm.SavedGoal.SetPlayer(saved.PlayerId!); // so was the goal
             }
             _vm.Settings = saved; // a new folder swaps the watcher, which scans it
             if (newPlayer)

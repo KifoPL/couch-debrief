@@ -22,8 +22,9 @@ public static class CoachLine
     /// <param name="sessions">Merged play sessions (see <see cref="Dashboard.Sessions"/>), any order.</param>
     /// <param name="stats">The dashboard's current period, for the stat-backed default line.</param>
     /// <param name="mode">The shown mode ("1v1") when the player has more than one; null keeps the lines mode-free.</param>
+    /// <param name="goal">The end of the default line while a 15-game goal is on the dashboard, so it never points at another stat.</param>
     public static CoachSays For(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> sessions,
-        DashboardStats stats, bool gameRunning, DateTime now, string? mode = null)
+        DashboardStats stats, bool gameRunning, DateTime now, string? mode = null, string? goal = null)
     {
         var last = sessions.OrderBy(s => s.End).LastOrDefault();
         var hasLast = sessions.Count > 0;
@@ -69,11 +70,11 @@ public static class CoachLine
                 : "Fresh session. Warm up with five minutes of free play before your first game.", CoachMood.Watching);
 
         if (stats.BiggestGap is { } gap)
-            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and one stat sets your losses apart from your wins. It's right below.",
+            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and {goal ?? "one stat sets your losses apart from your wins. It's right below."}",
                 gap.LossGap >= 0.4 ? CoachMood.Unimpressed : CoachMood.Smug);
 
         return stats.WinRatePct is { } wr
-            ? new($"{wr:0}% wins over {stats.Games} games, and nothing stands out as a problem. Pick one thing to work on each game.",
+            ? new($"{wr:0}% wins over {stats.Games} games, and {goal ?? "nothing stands out as a problem. Pick one thing to work on each game."}",
                 gameRunning ? CoachMood.Watching : CoachMood.Smug)
             : new("I've got nothing new for this period. Play a few games and I'll have a look.", gameRunning ? CoachMood.Watching : CoachMood.Smug);
     }
@@ -102,7 +103,7 @@ public static class CoachLine
         return n;
     }
 
-    static string Fix(string key) => key switch
+    public static string Fix(string key) => key switch
     {
         "missed_shots" => "Pick a corner before you shoot.",
         "double_commits" => "Call it before you go, so only one of you goes for the ball.",
