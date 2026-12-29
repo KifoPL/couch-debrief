@@ -286,11 +286,11 @@ public partial class App : Application
                 .Where(f => f.LastWriteTime > DateTime.Now.AddDays(-120))
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
-            // Games read before the counting changed, of any age; the ones read below are new and already right.
+            // Games read before the counting changed or "Show me" came, of any age; the ones read below are new and already right.
             Task<bool> Recount(string player)
             {
                 Dispatcher.UIThread.Post(() => _vm!.Scan = null); // the new replays are in; this part shows no progress
-                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct);
+                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct, () => _vm!.GameRunning);
             }
             if (files.Count == 0)
             {

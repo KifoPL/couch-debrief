@@ -156,7 +156,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         : Settings.UseCopilot ? string.IsNullOrEmpty(Settings.CopilotTokenProtected)
         : string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
 
-    public string Status => (GameRunning, Replays.Count(r => !r.Duplicate)) switch
+    public string Status => (GameRunning, LastSession ? 0 : Replays.Count(r => !r.Duplicate)) switch
     {
         // a replay saved after the game closed: he has the notepad out, so the line says so
         (false, _) when Latest is { Reading: true } or { TakeState: TakeState.Pending } => $"{Settings.CoachFirst} is taking notes.",
@@ -170,6 +170,12 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     [NotifyPropertyChangedFor(nameof(StripTake), nameof(HasStripTake))]
     public partial bool Restored { get; private set; }
     partial void OnRestoredChanged(bool value) => NotifyHero();
+
+    /// <summary>The games on the list are from before Rocket League last started. They stay so a goal can still be shown in the game, and
+    /// count for nothing in this session; its first game takes their place.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SessionHeader), nameof(Status))]
+    public partial bool LastSession { get; private set; }
 
     // ---- Dashboard ----
 
@@ -565,8 +571,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public Task OnPlayerChanged(CancellationToken ct = default)
     {
         _generation++;
-        var restored = Restored;
-        Restored = false; // a restored session was the old player's: it goes, rather than being read again for the new one
+        var restored = Restored || LastSession;
+        Restored = LastSession = false; // a restored session was the old player's: it goes, rather than being read again for the new one
         List<ReplayEntry> tonight = restored ? [] : [.. Replays.Reverse().Where(r => r.Path is not null)]; // oldest first
         foreach (var r in Replays) r.Asks++;
         _summaryAsks++;
@@ -597,6 +603,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         var entry = new ReplayEntry(Clock24(now), "New replay") { Saved = now, Path = path, Reading = Analyze is not null };
         Restored = false;
+        DropLastSession();
         Replays.Insert(0, entry);
         Latest = entry;
         OnPropertyChanged(nameof(HasReplays));
@@ -705,19 +712,18 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public string SummaryTitle => Summary is { Games: 1 } ? $"{When}'s game" : When;
 
     /// <summary>The session in time words: Tonight (it started today), Last night (yesterday), else the weekday.</summary>
-    public string When
+    public string When => WhenWas(SessionStart ?? Clock());
+    string WhenWas(DateTime start) => (Clock().Date - start.Date).Days switch
     {
-        get
-        {
-            var start = SessionStart ?? Clock();
-            var days = (Clock().Date - start.Date).Days;
-            return days <= 0 ? "Tonight" : days == 1 ? "Last night" : start.ToString("dddd", CultureInfo.InvariantCulture);
-        }
-    }
+        <= 0 => "Tonight",
+        1 => "Last night",
+        _ => start.ToString("dddd", CultureInfo.InvariantCulture),
+    };
     string WhenOf => When is "Tonight" or "Last night" ? When.ToLowerInvariant() : When;
 
-    /// <summary>"This session" while it is today's; a restored older one says when it was.</summary>
-    public string SessionHeader => GameRunning || When == "Tonight" ? "This session" : $"{When}'s session";
+    /// <summary>"This session" while it is today's; a restored older one says when it was, and so does the last one while the next has no games.</summary>
+    public string SessionHeader => LastSession ? WhenWas(Replays[^1].Saved) is not "Tonight" and var was ? $"{was}'s session" : "Last session"
+        : GameRunning || When == "Tonight" ? "This session" : $"{When}'s session";
 
     /// <summary>After a restart John's summary sits in the strip as a quote, his bubble goes back to his usual line.</summary>
     public string StripTake => Restored && SummaryState == TakeState.Ready ? $"“{SummaryTake}”" : "";
@@ -748,7 +754,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     static string Played(TimeSpan t) => t.TotalMinutes < 60 ? $"{Math.Max(1, (int)t.TotalMinutes)} min" : CoachLine.Duration(t);
 
     /// <summary>This session's analysed games, oldest first.</summary>
-    IReadOnlyList<RocketLeagueMetrics> SessionGames() => [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+    IReadOnlyList<RocketLeagueMetrics> SessionGames() => LastSession ? [] : [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
 
     /// <summary>The call already made on a game of this session.</summary>
     GameCall? CallOf(RocketLeagueMetrics game) => Replays.FirstOrDefault(r => ReferenceEquals(r.Game, game))?.Call;
@@ -765,13 +771,53 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         SummaryTake = "";
         SetSummary(TakeState.None);
         _summaryWaits = false;
-        Replays.Clear();
-        Latest = null;
+        LastSession = Replays.Count > 0;
         // The app (re)started while Rocket League was already running: pick up the games saved since it started.
-        if (SessionStart < Clock().AddMinutes(-1)) Fill(History.AllGames().Where(g => Dashboard.PlayedAt(g) >= SessionStart));
+        if (SessionStart < Clock().AddMinutes(-1) && History.AllGames().Where(g => Dashboard.PlayedAt(g) >= SessionStart).ToList() is { Count: > 0 } played)
+        {
+            DropLastSession();
+            Latest = null;
+            Fill(played);
+        }
+        else
+        {
+            if (!LastSession && SavedSession() is var (_, games)) FillLast(games);
+            Latest = null; // John's bubble is about this session
+        }
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
         OnPropertyChanged(nameof(SessionHeader));
+    }
+
+    /// <summary>Lists these as the last session's. John has nothing to say about it: his bubble is about this session, or a summary.</summary>
+    void FillLast(List<RocketLeagueMetrics> games)
+    {
+        Fill(games);
+        LastSession = true;
+        Latest = null;
+    }
+
+    void DropLastSession()
+    {
+        if (!LastSession) return;
+        LastSession = false;
+        Replays.Clear();
+    }
+
+    /// <summary>The last session, with its games, and John's summary of it. The summary is null when the app was quit before Rocket League closed:
+    /// those games came after the last session on file. Games missing from the history (another player, a cleared cache) are left out.</summary>
+    (SessionDebrief? Summed, List<RocketLeagueMetrics> Games)? SavedSession()
+    {
+        var last = Debriefs.Sessions().LastOrDefault();
+        var newer = History.AllGames().Where(g => Dashboard.PlayedAt(g) > (last?.End ?? DateTime.MinValue)).OrderBy(Dashboard.PlayedAt).ToList();
+        if (newer.Count > 0)
+        {
+            // It starts where the play log or the gap between games says, whichever is earlier: the log starts late when the app did.
+            var end = Dashboard.PlayedAt(newer[^1]);
+            var start = PlaySessions.Where(p => p.Start <= end && p.End >= end).Append(Dashboard.Sessions([], newer)[^1]).Min(p => p.Start);
+            return (null, [.. newer.Where(g => Dashboard.PlayedAt(g) >= start)]);
+        }
+        return last is not null && History.AllGames().Where(g => last.Files.Contains(g.File, StringComparer.OrdinalIgnoreCase)).ToList() is { Count: > 0 } games ? (last, games) : null;
     }
 
     /// <summary>Puts already-analysed games back on the session list, newest first, with their takes and verdicts.</summary>
@@ -830,36 +876,66 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// </summary>
     public void CatchUp()
     {
-        if (!GameRunning || SessionStart is not { } start) return;
         var listed = Replays.Select(r => r.Game?.File ?? System.IO.Path.GetFileName(r.Path ?? "")).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var missed = History.AllGames().Where(g => Dashboard.PlayedAt(g) >= start && !listed.Contains(g.File)).ToList();
-        if (missed.Count == 0) return;
+        var missed = History.AllGames().Where(g => GameRunning && Dashboard.PlayedAt(g) >= SessionStart && !listed.Contains(g.File)).ToList();
+        if (missed.Count == 0) { CatchUpLast(listed); return; }
+        DropLastSession();
         Fill(missed);
+        ListChanged();
+    }
+
+    /// <summary>The same for the last session on the list, when the app was quit before its last games were saved. A session played after it
+    /// takes its place, and its summary goes: that one is not about these games. Cards that stay are left alone, so an open one stays open.</summary>
+    void CatchUpLast(HashSet<string> listed)
+    {
+        if (!(LastSession || Restored) || SavedSession() is not (null, var games)) return;
+        var missed = games.Where(g => !listed.Contains(g.File)).ToList();
+        if (missed.Count == 0) return;
+        if (missed.Count == games.Count)
+        {
+            Restored = LastSession = false;
+            Replays.Clear();
+            _summaryAsks++;
+            Summary = null;
+            SummaryTake = "";
+            SetSummary(TakeState.None);
+        }
+        FillLast(missed);
+        ListChanged();
+    }
+
+    void ListChanged()
+    {
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
+        OnPropertyChanged(nameof(SessionHeader));
         OnPropertyChanged(nameof(Status));
         NotifyHero();
     }
 
     /// <summary>
     /// At launch with the game closed: brings back the last session as it was left, its games, their takes and the summary,
-    /// until Rocket League starts again. Games missing from the history (another player, a cleared cache) are left out.
+    /// until Rocket League starts again.
     /// </summary>
     public void Restore()
     {
-        // Rocket League is already running: its session starts now, rather than the old one showing until the first poll.
+        // Rocket League is already running: its session starts now, rather than the old one with its summary showing until the first poll.
         if (GameStartedAt() is not null) { GameRunning = true; return; }
-        if (GameRunning || Debriefs.Sessions().LastOrDefault() is not { } last) return;
-        var all = History.AllGames();
-        var games = all.Where(g => last.Files.Contains(g.File, StringComparer.OrdinalIgnoreCase)).ToList();
-        if (games.Count == 0) return;
+        if (GameRunning || SavedSession() is not var (last, games)) return;
+        if (last is null)
+        {
+            FillLast(games);
+            OnPropertyChanged(nameof(HasReplays));
+            OnPropertyChanged(nameof(ShowSession));
+            return;
+        }
         SessionStart = last.Start;
         _sessionEnd = last.End;
         Fill(games);
         // Played time as the summary had it: the play log's session around its end, else the games' own lengths.
         var played = PlaySessions.LastOrDefault(p => p.Start <= last.End && p.End >= last.End.AddMinutes(-5)) is { End.Ticks: > 0 } p
             ? p.Length : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
-        Summary = Baseline.Session(games, [.. all.Where(g => Dashboard.PlayedAt(g) < last.Start)], played, CallOf);
+        Summary = Baseline.Session(games, [.. History.AllGames().Where(g => Dashboard.PlayedAt(g) < last.Start)], played, CallOf);
         SummaryTake = last.Summary ?? "";
         SetSummary(last.Summary is not null ? TakeState.Ready : NeedsKey ? TakeState.NoKey : TakeState.None);
         Restored = true;

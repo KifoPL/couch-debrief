@@ -193,7 +193,7 @@ public class SessionSummaryTests
     }
 
     [Fact]
-    public async Task Starting_the_game_again_clears_the_summary_and_starts_a_new_session_list()
+    public async Task Starting_the_game_again_clears_the_summary_and_the_next_saved_game_starts_a_new_list()
     {
         var coach = new Coach();
         var vm = Vm(coach);
@@ -206,13 +206,51 @@ public class SessionSummaryTests
         Assert.False(vm.HasSummary);
         Assert.Null(vm.Summary);
         Assert.False(vm.HeroSession);
-        Assert.Empty(vm.Replays);
-        Assert.Null(vm.Latest);
+        Assert.Equal((2, "Last session"), (vm.Replays.Count, vm.SessionHeader));
 
         await Save(vm, 2);
+        Assert.Equal("This session", vm.SessionHeader);
         vm.GameRunning = false;
         Assert.Equal((0, 1), (vm.Summary!.Wins, vm.Summary.Losses)); // only the game saved since the restart
         Assert.Single(vm.Replays);
+    }
+
+    /// <summary>The last session's games stay on the list after the game starts, but John, the summary and the saved sessions leave them alone.</summary>
+    [Fact]
+    public async Task The_last_sessions_games_count_for_nothing_in_the_new_one()
+    {
+        var coach = new Coach();
+        var store = new InMemoryDebriefStore();
+        var vm = Vm(coach, store: store);
+        await Save(vm, 0, 1);
+        vm.Replays[1].ConcededOpen = true;
+        var cards = vm.Replays.ToList();
+        vm.GameRunning = false;
+        var saved = Assert.Single(store.Sessions());
+
+        foreach (var running in (bool[])[true, false, true]) // started, closed with nothing saved, started once more
+        {
+            vm.GameRunning = running;
+            vm.Refresh();
+            vm.ShowRecounted();
+            Assert.Equal(cards, vm.Replays); // the same cards, so what was open stays open
+            Assert.Equal("Last session", vm.SessionHeader);
+            Assert.True(vm.Replays[1].ConcededOpen);
+            Assert.Null(vm.Latest);
+            Assert.Null(vm.Summary);
+            Assert.Empty(vm.SummaryDots);
+            Assert.False(vm.HeroCanShare || vm.HeroVerdict || vm.HeroHasConceded || vm.HeroTakes);
+            Assert.Equal(running ? "John is watching. Save a replay and he'll have notes." : "John is on the couch until Rocket League starts.", vm.HeroNote);
+            Assert.Equal(running ? JohnState.Watching : JohnState.Idle, vm.JohnState);
+            Assert.Equal(saved, Assert.Single(store.Sessions()));
+            Assert.Single(coach.Asked);
+        }
+
+        await Save(vm, 2);
+        Assert.StartsWith("1 replay this session", vm.Status);
+        vm.GameRunning = false;
+        Assert.Equal(1, vm.Summary!.Games);
+        Assert.Equal([Tonight[2].File], store.Sessions()[^1].Files);
     }
 
     [Fact]

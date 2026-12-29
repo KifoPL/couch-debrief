@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Avalonia.Automation.Peers;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -177,7 +178,7 @@ public sealed class ShowMeTests : IDisposable
 
     /// <summary>A 1-4 loss whose replay file is there, with the reminder's live events on and the game connected.</summary>
     MainViewModel Vm(Func<string, int, string?, Task<OpenedReplay>>? open = null, ConcededMoment[]? moments = null, Settings? settings = null,
-        Func<Settings, (StatsApiSetupResult, Settings)>? apply = null)
+        Func<Settings, (StatsApiSetupResult, Settings)>? apply = null, Func<DateTime>? started = null)
     {
         var file = Path.Combine(_root, "a.replay");
         File.WriteAllText(file, "");
@@ -185,7 +186,7 @@ public sealed class ShowMeTests : IDisposable
         history.Add(Game("1-4", moments ?? Framed, at: GoalFixture.Now.AddMinutes(-7)), DateTime.UtcNow);
         var vm = new MainViewModel(settings ?? new() { SaveReminder = true, SaveReminderAsked = true, AiModel = "x", AiKeyProtected = "x" })
         {
-            History = history, Clock = () => GoalFixture.Now, GameStartedAt = () => GoalFixture.Now.AddMinutes(-41), ReplayPath = _ => file,
+            History = history, Clock = () => GoalFixture.Now, GameStartedAt = () => started?.Invoke() ?? GoalFixture.Now.AddMinutes(-41), ReplayPath = _ => file,
             OpenReplay = open ?? ((_, _, _) => Task.FromResult(OpenedReplay.Opened)), ApplySettings = apply ?? (s => (StatsApiSetupResult.Ok, s)),
         };
         vm.Refresh();
@@ -387,7 +388,7 @@ public sealed class ShowMeTests : IDisposable
                 rig.App._statsApi.Start(port);
                 rig.Game = await listener.AcceptTcpClientAsync().WaitAsync(Patience);
                 _ = rig.Play(rig.Game.GetStream());
-                await rig.Until(() => rig.Vm.StatsApi == StatsApiStage.Connected);
+                await rig.Until(() => rig.ToldConnected); // the row can say so a moment before the tracker has heard it
                 await test(rig);
             }
             finally
@@ -408,13 +409,14 @@ public sealed class ShowMeTests : IDisposable
         public readonly List<(Action Act, TimeSpan Wait)> Reminders = [];
         public readonly TcpListener Listener;
         public TcpClient? Game;
+        public bool ToldConnected;
         readonly string _file;
         readonly List<(TaskCompletionSource Over, TimeSpan Wait)> _waits = [];
         readonly System.Collections.Concurrent.ConcurrentQueue<string> _sent = [];
         /// <summary>The game answers commands by itself, as the real one does. Off: the test says each event.</summary>
         public volatile bool Answers;
 
-        public Rig(TcpListener listener, string root, bool justStarted, bool reminder)
+        public Rig(TcpListener listener, string root, bool justStarted, bool reminder, Func<CouchDebrief.App.App, MainViewModel>? make = null)
         {
             Listener = listener;
             _file = Path.Combine(root, File1);
@@ -425,11 +427,11 @@ public sealed class ShowMeTests : IDisposable
                 GameStart = () => justStarted ? DateTime.Now : DateTime.Now.AddMinutes(-10),
                 Wait = wait => { var over = new TaskCompletionSource(); _waits.Add((over, wait)); return over.Task; },
             };
-            App._vm = Vm = new(new() { ShowMe = true, SaveReminder = reminder, SaveReminderAsked = true }) { OpenReplay = App.OpenReplay, GameRunning = true };
-            Vm.Replays.Add(new("20:30", "x") { Path = _file, Game = ConcededTests.Game("1-4", Framed) with { MatchGuid = "r" } });
+            App._vm = Vm = make?.Invoke(App) ?? new(new() { ShowMe = true, SaveReminder = reminder, SaveReminderAsked = true }) { OpenReplay = App.OpenReplay, GameRunning = true };
+            if (make is null) Vm.Replays.Add(new("20:30", "x") { Path = _file, Game = ConcededTests.Game("1-4", Framed) with { MatchGuid = "r" } });
             // As OnFrameworkInitializationCompleted wires them.
             App._statsApi.EventReceived += news => Dispatcher.UIThread.Post(() => App.OnStatsApiEvent(news));
-            App._statsApi.StatusChanged += status => Dispatcher.UIThread.Post(() => App.OnStatsApiStatus(status));
+            App._statsApi.StatusChanged += status => Dispatcher.UIThread.Post(() => { App.OnStatsApiStatus(status); ToldConnected |= status == StatsApiStatus.Connected; });
         }
 
         public ConcededRow Row => Vm.Replays[0].ConcededRows[0];
@@ -502,6 +504,82 @@ public sealed class ShowMeTests : IDisposable
     }
 
     const string LoadIt = """LoadReplay {"FileName":"0A1B"}""", SeekIt = """SeekReplay {"Frame":1000}""";
+
+    /// <summary>The first use, from the first press to the goal on screen: the setup needs a restart of the game, and the goal is still there after it.</summary>
+    [Theory, InlineData(false), InlineData(true)]
+    public async Task The_first_goal_opens_after_the_setup_and_a_restart_of_the_game(bool appRestarts)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        File.WriteAllText(Path.Combine(_root, "TAStatsAPI.ini"), $"[TAGame.MatchStatsExporter_TA]\nPort={((IPEndPoint)listener.LocalEndpoint).Port}\nPacketSendRate=0\n");
+        await ScreenshotTests.Session.Dispatch(async () =>
+        {
+            DateTime? started = null;
+            var (history, words) = (GameHistory.InMemory(), new InMemoryDebriefStore());
+            Rig Launch(Settings settings)
+            {
+                var r = new Rig(listener, _root, true, false, app => new(settings)
+                {
+                    OpenReplay = app.OpenReplay, ApplySettings = app.ApplySettings, GameStartedAt = () => started, History = history, Debriefs = words,
+                    ReplayPath = file => Path.Combine(_root, file),
+                    Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(Game("1-4", Framed, at: DateTime.Now.AddMinutes(-2)) with { File = File1, MatchGuid = "r" }),
+                }) { Answers = true };
+                r.App.GameStart = () => started;
+                r.Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.Settings)) r.App.SyncStatsApi(); };
+                r.Vm.Restore();
+                return r;
+            }
+            void Runs(Rig r, DateTime? since) // as the watcher in App.axaml.cs
+            {
+                started = since;
+                r.Vm.GameRunning = since is not null;
+                if (since is null) r.App.RepairStatsApi();
+                r.App.SyncStatsApi();
+            }
+
+            var rig = Launch(new());
+            try
+            {
+                Runs(rig, DateTime.Now.AddMinutes(-10));
+                await rig.Vm.OnReplaySaved(Path.Combine(_root, File1));
+                rig.Vm.Replays[0].ConcededOpen = true;
+                rig.Click();
+                rig.Vm.AnswerShowMeCommand.Execute(rig.Row);
+                rig.Vm.AnswerShowMeCommand.Execute(rig.Row);
+                Assert.Equal("Restart Rocket League once, then this works.", rig.Row.ShowNote);
+
+                Runs(rig, null);
+                Assert.Equal("Start Rocket League first.", rig.Row.ShowNote);
+                if (appRestarts)
+                {
+                    rig.App._statsApi.Stop();
+                    rig = Launch(rig.Vm.Settings);
+                }
+
+                await Task.Delay(20); // the game starts after the file changed, whatever the clock's step
+                Runs(rig, DateTime.Now);
+                Assert.Equal((true, 4), (rig.Vm.LastSession, Assert.Single(rig.Vm.Replays).ConcededRows.Count(r => r.CanShow)));
+                Assert.Equal(!appRestarts, rig.Vm.Replays[0].ConcededOpen);
+                Assert.Equal("", rig.Row.ShowNote);
+                await rig.Until(() => rig.Vm.StatsApi == StatsApiStage.Connected);
+                do // one from before the restart can still be in the line, closed
+                {
+                    rig.Game = await listener.AcceptTcpClientAsync().WaitAsync(Patience);
+                    _ = rig.Play(rig.Game.GetStream());
+                } while (listener.Pending());
+                rig.Click();
+                await rig.Until(() => rig.Row.Show != ShowMeState.Opening);
+                Assert.Equal("It's on in Rocket League.", rig.Row.ShowNote);
+                Assert.Equal([LoadIt, SeekIt], await rig.Sent(2));
+            }
+            finally
+            {
+                rig.App._statsApi.Stop();
+                rig.Game?.Dispose();
+            }
+            return true;
+        }, CancellationToken.None);
+    }
 
     [Theory, InlineData("0A1B"), InlineData("0a1b.REPLAY"), InlineData(@"C:\Demos\0A1B.replay")]
     public Task It_loads_waits_for_the_replay_to_start_and_then_seeks(string name) => Ui(async rig =>
@@ -719,6 +797,32 @@ public sealed class ShowMeTests : IDisposable
                 Assert.Equal(name.StartsWith("06"), w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == vm.ShowMeWaitsNote && t.IsEffectivelyVisible));
                 Assert.Equal(name == "01-opening" ? 1 : name.StartsWith("06") ? 0 : 4, Links(w).Count(b => b.IsEffectivelyEnabled));
                 ScreenshotTests.Keep(w, $"showme-{name}-{width}x680");
+                w.Close();
+            }
+    });
+
+    /// <summary>Right after the game starts: the last session's games, under their own name, with the open list still open.</summary>
+    [Fact]
+    public Task The_last_session_stays_on_screen_when_the_game_starts() => Still(() =>
+    {
+        foreach (var width in new[] { 960, 720 })
+            foreach (var full in new[] { false, true })
+            {
+                var started = GoalFixture.Now.AddMinutes(-41);
+                var vm = Vm(started: () => started);
+                vm.GameRunning = false;
+                vm.StatsApi = StatsApiStage.GameClosed;
+                started = GoalFixture.Now;
+                vm.Replays[0].ConcededOpen = true;
+                void Start() { vm.GameRunning = true; vm.StatsApi = StatsApiStage.Connected; }
+                if (full) Start(); // sized for what is on it
+                var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"game started {width}");
+                if (!full) Start();
+                if (!full) w.GetVisualDescendants().OfType<ToggleButton>().Single(b => b.Classes.Contains("disclose")).BringIntoView();
+                Settle(w);
+                Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Last session" && t.IsEffectivelyVisible);
+                Assert.Equal(4, Links(w).Count(b => b.IsEffectivelyEnabled));
+                ScreenshotTests.Keep(w, $"game-just-started-{width}{(full ? "-full" : "x680")}");
                 w.Close();
             }
     });

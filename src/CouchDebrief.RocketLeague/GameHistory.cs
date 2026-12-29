@@ -134,18 +134,22 @@ public sealed partial class GameHistory
     public string? BackupPath => _path is null ? null : Path.ChangeExtension(_path, $".before-counting-{RocketLeagueMetrics.CurrentCounting}.json");
 
     /// <summary>
-    /// Reads the replays in <paramref name="folder"/> of games counted before <see cref="RocketLeagueMetrics.CurrentCounting"/> again, newest
-    /// first, and swaps in their numbers. A game whose replay cannot be read stays as it is, and so does one whose replay is not there,
+    /// Reads the replays in <paramref name="folder"/> of games counted before <see cref="RocketLeagueMetrics.CurrentCounting"/>, or with a goal
+    /// against that has no start frame, again, newest first, and swaps in their numbers. A game whose replay cannot be read stays as it is, and so does one whose replay is not there,
     /// until a scan finds it. Each game carries its counting, so a run cut short goes on where the last save left it. The file as it was is
     /// copied first; without that copy nothing is changed. A replay that cannot be read is tried once per app run.
     /// </summary>
     /// <returns>False when there is work left for another scan: the copy could not be made, or the folder or a replay went away meanwhile.</returns>
     /// <param name="saved">Called after each save, for the dashboard.</param>
-    public async Task<bool> RecountAsync(string folder, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> read, Action saved, CancellationToken ct)
+    /// <param name="busy">Rocket League is running. Games that lack only start frames then wait for a later scan: their numbers are right.</param>
+    public async Task<bool> RecountAsync(string folder, Func<string, CancellationToken, Task<RocketLeagueMetrics?>> read, Action saved, CancellationToken ct, Func<bool>? busy = null)
     {
+        // Not a new counting: a goal whose games lost their replays would then have nothing fair to compare with, for numbers that are the same.
+        static bool Unframed(RocketLeagueMetrics g) => g.ConcededMoments?.Any(m => m.StartFrame is null) == true;
+        bool Due(RocketLeagueMetrics g) => g.Counting < RocketLeagueMetrics.CurrentCounting || Unframed(g) && busy?.Invoke() != true;
         List<RocketLeagueMetrics> old;
         lock (_lock)
-            old = [.. _store.Games.Where(e => e.Game.Counting < RocketLeagueMetrics.CurrentCounting && !_tried.Contains(e.Game.File)).OrderByDescending(e => e.Written).Select(e => e.Game)
+            old = [.. _store.Games.Where(e => Due(e.Game) && !_tried.Contains(e.Game.File)).OrderByDescending(e => e.Written).Select(e => e.Game)
                 .Where(g => File.Exists(Path.Combine(folder, g.File)))];
         if (old.Count == 0) return Directory.Exists(folder); // without it no replay is there either
         if (!BackUp()) return false;
@@ -153,6 +157,7 @@ public sealed partial class GameHistory
         foreach (var was in old)
         {
             ct.ThrowIfCancellationRequested();
+            if (!Due(was)) continue; // the game started meanwhile
             RocketLeagueMetrics? now = null;
             var path = Path.Combine(folder, was.File);
             try { now = await read(path, ct); }

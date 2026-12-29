@@ -82,7 +82,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Changes compare with the same length of time just before (7 or 30 days); hidden for All time or when that period has fewer than 5 games.
 - Empty state: the stat grid is hidden; John asleep, "Nothing to roast yet", three numbered steps, the AI key as a link.
 - Fit: at 960 x 680 the hero, the strip and row 1 are above the fold; at 720 px wide nothing clips (rows keep their columns, text wraps).
-- The session's replay list stays below.
+- The session's replay list stays below. When the game starts, the last session's games stay on it, with what was open, under "Last session" (or "Last night's session", "Monday's session"); the first game saved in the new session replaces them all. They count for nothing in the new session, and John's bubble says nothing about them.
 
 ## Data visualisation
 

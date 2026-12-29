@@ -41,7 +41,8 @@ and keeps the rest of the file. Restart Rocket League after that. Turning the re
 *Show me* next to a goal against asks the running game to open that replay and jump to a few seconds before the goal. It uses the
 same Stats API as the save reminder, so with the reminder off it first asks to change the same value; a switch in Settings takes
 that back. It is off during a match, and also when the app started after the game and cannot tell yet: it works again once a match
-has ended. Games read by an older version have no link. When a replay file does not say which match it holds, the replay opens at its
+has ended. Games read by an older version get the link after the app has read their replays again, which it does when it starts while
+Rocket League is closed. When a replay file does not say which match it holds, the replay opens at its
 start, without the jump.
 
 ### ChatGPT
