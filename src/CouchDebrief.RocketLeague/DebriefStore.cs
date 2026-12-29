@@ -171,7 +171,7 @@ public sealed partial class FileDebriefStore : IDebriefStore
     /// A virus scanner or indexer can hold a just-written file for a moment; wait it out briefly (5 tries, 50 ms apart)
     /// before treating the file as locked. Replacing a file someone holds open fails as access denied, so that is retried too.
     /// </summary>
-    static T Retry<T>(Func<T> io, Action? busy)
+    internal static T Retry<T>(Func<T> io, Action? busy)
     {
         for (var attempt = 1; ; attempt++)
         {

@@ -460,4 +460,39 @@ public class HistoryRestartsTests
         Assert.NotEqual(JohnState.Notes, vm.JohnState);
         Assert.Equal("John is on the couch until Rocket League starts.", vm.Status);
     });
+
+    /// <summary>
+    /// The scan and a live replay save at the same time: neither save may fail on the other's temp file, nor put an older text
+    /// over a newer one. Whatever was added before a save is on disk after it.
+    /// </summary>
+    [Fact]
+    public void Saves_at_the_same_time_lose_nothing()
+    {
+        var dir = Directory.CreateTempSubdirectory("cd-saves").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "history.json");
+            var h = GameHistory.Load("epic:k", path);
+            const int threads = 4;
+            for (var round = 0; round < 15; round++)
+            {
+                using var together = new Barrier(threads);
+                var missing = new System.Collections.Concurrent.ConcurrentBag<string>();
+                var savers = Enumerable.Range(0, threads).Select(i => new Thread(() =>
+                {
+                    var file = $"{round}-{i}.replay";
+                    together.SignalAndWait();
+                    h.Skip(file); // after the start, so another thread's save may not hold it yet
+                    h.Save();
+                    together.SignalAndWait(); // all four are done, so nobody reads while another writes
+                    if (!GameHistory.Load("epic:k", path).Knows(file)) missing.Add(file);
+                })).ToList();
+                savers.ForEach(t => t.Start());
+                savers.ForEach(t => t.Join());
+                Assert.Empty(missing);
+            }
+            Assert.Equal(["history.json"], Directory.GetFiles(dir).Select(Path.GetFileName));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }
