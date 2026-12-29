@@ -30,6 +30,22 @@ public class GameWatcherTests
     }
 
     [Fact]
+    public async Task Two_flushes_at_once_report_each_replay_once()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var watcher = new GameWatcher(new("Test", "nope", dir, "*.replay"), () => true, _ => Task.Delay(Timeout.Infinite), TimeSpan.Zero);
+        var saved = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        watcher.ReplaySaved += saved.Enqueue;
+        watcher.Started(DateTime.UtcNow);
+        var files = Enumerable.Range(0, 300).Select(i => Path.Combine(dir, $"{i}.replay")).ToList();
+        foreach (var f in files) { File.WriteAllText(f, "x"); watcher.Notice(f); }
+
+        var later = DateTime.UtcNow.AddMinutes(1);
+        await Task.WhenAll([.. Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() => watcher.Flush(later), TaskCreationOptions.LongRunning))]);
+        Assert.Equal(files.Order(), saved.Order());
+    }
+
+    [Fact]
     public async Task Sees_a_replay_land_and_the_game_close_without_polling()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;
