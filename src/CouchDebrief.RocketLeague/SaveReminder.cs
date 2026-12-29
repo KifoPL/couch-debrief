@@ -8,9 +8,10 @@ public enum ReminderShows { Nothing, SaveIt, GotIt, TooLate }
 /// <summary>
 /// Decides when the coach asks for the replay: match events and new replay files in, one thing to show out. It has no clock, socket
 /// or window of its own. <paramref name="after"/> runs an action once, after a wait.
+/// <paramref name="matches"/> knows which "match" is a saved replay on screen; it hears every event given to this.
 /// Call everything on one thread.
 /// </summary>
-public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>? utcNow = null)
+public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker matches, Func<DateTime>? utcNow = null)
 {
     /// <summary>A file written at the end of the match gets this long before the reminder shows.</summary>
     public static readonly TimeSpan Grace = TimeSpan.FromSeconds(2);
@@ -34,7 +35,6 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
     readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
     Match? _match; // null: no match, or one whose start was not seen
     Match? _justLeft; // for AfterLeaving; the next match may have started
-    string? _viewing; // the match of the saved replay on screen
 
     /// <summary>True: the game writes the file only when the player leaves, so the score screen is too early to know. Not seen in the real
     /// game so far: the one save measured (2026-12-29) was written at once. Learned from the first
@@ -46,12 +46,12 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
 
     public void On(StatsApiEvent news)
     {
+        matches.On(news);
         switch (news.Kind)
         {
             case StatsApiEventKind.MatchCreated or StatsApiEventKind.MatchInitialized: Started(news.MatchGuid); break;
             case StatsApiEventKind.MatchEnded: Ended(news.MatchGuid, news.WinnerTeamNum); break;
             case StatsApiEventKind.MatchDestroyed: Left(news.MatchGuid); break;
-            case StatsApiEventKind.ReplayCreated: Viewing(news.MatchGuid); break;
         }
     }
 
@@ -81,22 +81,13 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
     public void Reset()
     {
         _match = _justLeft = null;
-        _viewing = null;
         Show(ReminderShows.Nothing);
     }
 
     void Started(string guid)
     {
-        if (guid.Length == 0 || guid == _viewing || _match is { Left: false } now && guid == now.Guid) return; // offline, a saved replay, or the second start event
+        if (guid.Length == 0 || guid == matches.Viewing || _match is { Left: false } now && guid == now.Guid) return; // offline, a saved replay, or the second start event
         _match = _match is { } left && guid == left.Guid ? new(guid, left.StartUtc) { Saved = left.Saved } : new(guid, _utcNow()); // back in the match just left, or a new one
-        Show(ReminderShows.Nothing);
-    }
-
-    void Viewing(string guid)
-    {
-        _viewing = guid;
-        if (guid != _match?.Guid) return;
-        _match = null;
         Show(ReminderShows.Nothing);
     }
 
@@ -115,7 +106,6 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
 
     void Left(string guid)
     {
-        if (guid == _viewing) _viewing = null;
         if (_match is not { Left: false } match) return;
         // When the next match starts by itself, the event that ends this one carries the next one's guid. During play it may be a late event of another match.
         if (guid.Length > 0 && guid != match.Guid && !match.Ended) return;

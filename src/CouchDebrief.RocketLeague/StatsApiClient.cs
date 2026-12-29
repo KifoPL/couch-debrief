@@ -15,7 +15,7 @@ public enum StatsApiStatus { Stopped, Connecting, Connected, NoAnswer }
 public enum StatsApiEventKind { MatchCreated, MatchInitialized, MatchEnded, PodiumStart, MatchDestroyed, ReplayCreated }
 
 /// <summary>One event from the game. The values come from a socket: do not trust them, <paramref name="FileName"/> above all.</summary>
-/// <param name="MatchGuid">Empty for an offline match.</param>
+/// <param name="MatchGuid">Empty for an offline match, and for <c>ReplayCreated</c>, which names no match.</param>
 /// <param name="WinnerTeamNum">Set for <c>MatchEnded</c>; -1 is no contest.</param>
 /// <param name="FileName">Set for <c>ReplayCreated</c>.</param>
 public sealed record StatsApiEvent(StatsApiEventKind Kind, string MatchGuid, int? WinnerTeamNum = null, string? FileName = null);
@@ -96,6 +96,7 @@ public sealed class StatsApiClient
             data.WriteTo(writer);
             writer.WriteEndObject();
         }
+        json.WriteByte((byte)'\n'); // the game says nothing and does nothing without it
         if (_stream is not { } stream) return false;
         await _sending.WaitAsync().ConfigureAwait(false);
         try
@@ -204,10 +205,11 @@ public sealed class StatsApiClient
                 : raw.Deserialize(StatsApiJson.Default.StatsApiData);
             return data switch
             {
-                not { MatchGuid: not null } => null,
+                null => null,
+                { MatchGuid: null } when kind != StatsApiEventKind.ReplayCreated => null,
                 { WinnerTeamNum: null } when kind == StatsApiEventKind.MatchEnded => null,
                 { FileName: null } when kind == StatsApiEventKind.ReplayCreated => null,
-                _ => new(kind, data.MatchGuid, data.WinnerTeamNum, data.FileName),
+                _ => new(kind, data.MatchGuid ?? "", data.WinnerTeamNum, data.FileName),
             };
         }
         // InvalidOperationException: text that is not valid UTF-8, or no Data at all.
