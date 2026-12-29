@@ -266,6 +266,7 @@ public sealed class ShowMeTests : IDisposable
     [Theory]
     [InlineData(OpenedReplay.Failed, "Rocket League didn't open the replay.", "Try again", "Try again: show the goal at 0:41 in Rocket League")]
     [InlineData(OpenedReplay.AtStart, "It's on in Rocket League, from the start. This goal is at 0:41.", "Show me", "Show the goal at 0:41 in Rocket League")]
+    [InlineData(OpenedReplay.Behind, "It's open in Rocket League. Switch to the game to watch.", "Show me", "Show the goal at 0:41 in Rocket League")]
     [InlineData(OpenedReplay.InMatch, "", "Show me", "Show the goal at 0:41 in Rocket League")]
     public void A_replay_that_did_not_open_at_the_goal(OpenedReplay opened, string note, string label, string name)
     {
@@ -424,6 +425,7 @@ public sealed class ShowMeTests : IDisposable
             App = new()
             {
                 SaveSettings = _ => true, After = (act, wait) => Reminders.Add((act, wait)), StatsApiSetup = _ => new(Path.Combine(root, "TAStatsAPI.ini")),
+                GameWindow = null,
                 GameStart = () => justStarted ? DateTime.Now : DateTime.Now.AddMinutes(-10),
                 Wait = wait => { var over = new TaskCompletionSource(); _waits.Add((over, wait)); return over.Task; },
             };
@@ -778,6 +780,7 @@ public sealed class ShowMeTests : IDisposable
             ("04-needs-restart", () => { var vm = Vm(); vm.StatsApi = StatsApiStage.NeedsRestart; return vm; }),
             ("05-game-closed", () => { var vm = Vm(); vm.StatsApi = StatsApiStage.GameClosed; return vm; }),
             ("02b-opened-at-start", () => Vm((_, _, _) => Task.FromResult(OpenedReplay.AtStart))),
+            ("02c-opened-behind", () => Vm((_, _, _) => Task.FromResult(OpenedReplay.Behind))),
             ("06-in-match", () => { var vm = Vm(); vm.InMatch = true; return vm; }), ("06b-cannot-tell", () => { var vm = Vm(); vm.CannotTellMatch = vm.InMatch = true; return vm; }),
             ("07-failed", () => Vm((_, _, _) => Task.FromResult(OpenedReplay.Failed))),
             ("08-file-gone", () => { var vm = Vm(); File.Delete(Path.Combine(_root, "a.replay")); return vm; }),
@@ -884,5 +887,49 @@ public sealed class ShowMeTests : IDisposable
             if (on) { toggle.BringIntoView(); Settle(w); ScreenshotTests.Keep(w, "showme-settings"); }
             w.Close();
         }
+    });
+
+    sealed class FakeWindow : IGameWindow
+    {
+        public InFront Front { get; set; } = InFront.App;
+        public int Brought;
+        public void Bring() => Brought++;
+    }
+
+    /// <summary>The replay is open and the game's window is not in front yet: a second click, on this goal or another, a lost connection, a live
+    /// match without its guid, or the player going to a third program.</summary>
+    [Theory, InlineData("clicks"), InlineData("lost"), InlineData("match"), InlineData("third program")]
+    public Task What_happens_while_it_waits_for_the_window(string what) => Ui(async rig =>
+    {
+        var window = new FakeWindow();
+        rig.App.GameWindow = window;
+        rig.Click();
+        await rig.Say([On("0A1B"), .. Begin("r")]);
+        Assert.Equal((1, ShowMeState.Opening), (window.Brought, rig.Row.Show));
+        switch (what)
+        {
+            case "clicks":
+                rig.Click();
+                rig.Vm.ShowConcededCommand.Execute(rig.Vm.Replays[0].ConcededRows[1]);
+                window.Front = InFront.Game;
+                break;
+            case "lost":
+                rig.Game!.Dispose();
+                await rig.Until(() => rig.Vm.StatsApi != StatsApiStage.Connected);
+                break;
+            case "match": await rig.Say(News("MatchDestroyed", "r"), News("MatchCreated", "")); break;
+            default: window.Front = InFront.Other; break;
+        }
+        for (var i = 0; i < 40 && rig.Row.Show == ShowMeState.Opening; i++) { await rig.Pass(ReplayOpener.FrontCheck); await Task.Delay(5); }
+        var (state, sent) = what switch
+        {
+            "clicks" => (ShowMeState.Opened, new[] { LoadIt, SeekIt }),
+            "lost" => (ShowMeState.Failed, [LoadIt]),
+            "match" => (ShowMeState.Ready, [LoadIt]),
+            _ => (ShowMeState.OpenedBehind, [LoadIt, SeekIt]),
+        };
+        await rig.Until(() => rig.Row.Show == state);
+        Assert.Equal(sent, await rig.Sent(sent.Length));
+        Assert.Equal(1, window.Brought);
     });
 }

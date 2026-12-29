@@ -21,6 +21,7 @@ public sealed class ReplayOrMatchFuzzTests
         On _on;
         string _guid = "";
         bool _loading;
+        bool _unsure; // the last match ended without ever naming itself: it may be the next one loading, so it stays a match
         bool _blind; // connected during a match, and nothing named it yet
         bool _saved, _connected = true, _seenStart, _knownReplay;
         TimeSpan _endedAt;
@@ -77,7 +78,7 @@ public sealed class ReplayOrMatchFuzzTests
 
         void Begin(string guid, bool chained)
         {
-            (_on, _guid, _saved, _seenStart) = (On.Match, guid, false, _connected);
+            (_on, _guid, _saved, _seenStart, _unsure) = (On.Match, guid, false, _connected, false);
             if (chained) { Send(Kind.MatchCreated, ""); Pass(_rnd.NextDouble()); Send(Kind.MatchInitialized, guid); }
             else
             {
@@ -88,7 +89,7 @@ public sealed class ReplayOrMatchFuzzTests
             }
         }
 
-        void Leave() { _on = On.Menu; Send(Kind.MatchDestroyed, _guid); _guid = ""; if (_connected && !_blind) _seenStart = true; }
+        void Leave() { _on = On.Menu; Send(Kind.MatchDestroyed, _guid); _guid = ""; _unsure = false; if (_connected && !_blind) _seenStart = true; }
 
         void Save()
         {
@@ -104,6 +105,17 @@ public sealed class ReplayOrMatchFuzzTests
             var what = "";
             switch (_on, _rnd.Next(10))
             {
+                case (On.Menu, 0):
+                    what = "a match left before it had a name";
+                    (_on, _saved) = (On.Match, false);
+                    Send(Kind.MatchCreated, "");
+                    Pass(_rnd.NextDouble() * 30);
+                    Check(what);
+                    _guid = $"m{_next++}";
+                    Leave();
+                    (_unsure, _seenStart) = (_connected, false);
+                    if (_unsure) Assert.True(Tracker.MayBeInMatch);
+                    break;
                 case (On.Menu, < 4): what = "new match"; Begin(_rnd.Next(5) == 0 ? "" : $"m{_next++}", false); break;
                 case (On.Menu or On.Replay, < 8):
                     what = "open replay";
@@ -111,7 +123,7 @@ public sealed class ReplayOrMatchFuzzTests
                     Pass(_on == On.Menu ? 5.1 : 1);
                     Send(Kind.ReplayCreated, "", file: "f");
                     Pass(0.4 + _rnd.NextDouble());
-                    (_on, _guid, _knownReplay) = (On.Replay, _files[_rnd.Next(2) == 0 ? ^1 : _rnd.Next(_files.Count)], _connected);
+                    (_on, _guid, _knownReplay) = (On.Replay, _files[_rnd.Next(2) == 0 ? ^1 : _rnd.Next(_files.Count)], _connected && !_unsure);
                     Send(Kind.MatchInitialized, _guid); Send(Kind.MatchCreated, _guid);
                     break;
                 case (On.Replay, 8):
@@ -146,7 +158,7 @@ public sealed class ReplayOrMatchFuzzTests
                 _connected = !_connected;
                 what += _connected ? " + connected" : " + lost";
                 Tracker.Lost(); Reminder.Reset();
-                _seenStart = _knownReplay = false;
+                _seenStart = _knownReplay = _unsure = false;
                 _blind = _connected;
             }
             Pass(_rnd.NextDouble() * 3);
