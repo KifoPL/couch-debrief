@@ -57,7 +57,8 @@ public sealed class ShareTakeTests
         using var card = ShareCard.Render(vm.HeroShare!, CoachVariant.He, CoachTone.Honest, "John Debrief");
         Assert.Equal(ShareCard.Width, card.PixelSize.Width);
         Assert.Equal(ShareCard.Height, card.PixelSize.Height);
-        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { Length: > 0 } dir)
-            card.Save(Path.Combine(dir, "share-card-take.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+        card.Save(Path.Combine(dir, "share-card-take.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }, CancellationToken.None);
 }
