@@ -77,6 +77,7 @@ public partial class App : Application
             {
                 Runtime = runtime,
                 SaveSettings = () => _vm!.Settings.Save(),
+                ApplySettings = ApplySettings,
                 // Only an installed copy can update; a run from source shows its version and nothing else.
                 CheckUpdate = updater.IsInstalled ? updater.Check : null,
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
@@ -119,6 +120,9 @@ public partial class App : Application
                 _vm.Refresh();
                 return true;
             }, TimeSpan.FromMinutes(1));
+            watcher.ReplayAppeared += (_, written) => Dispatcher.UIThread.Post(() => Remind(r => r.FileLanded(written)));
+            _statsApi.EventReceived += news => Dispatcher.UIThread.Post(() => Remind(r => r.On(news)));
+            _statsApi.StatusChanged += status => Dispatcher.UIThread.Post(() => OnStatsApiStatus(status));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
             // Each folder gets the startup scan of its older replays (see Scan).
             watcher.Started += (g, ct) => { _watched = (g, ct); Scan(); };
@@ -364,13 +368,15 @@ public partial class App : Application
         var setup = StatsApiSetup(_vm!.Settings);
         if (_vm.GameRunning && setup.Needed(_vm.Settings)) _statsApi.Start(setup.Port);
         else _statsApi.Stop();
+        if (!_vm.GameRunning || !_vm.Settings.SaveReminder) _reminder?.Reset();
+        ShowStatsApi();
     }
 
     /// <summary>The game closed: writes the live events' setting again if the game lost it, or puts the old one back if that failed before.</summary>
     internal void RepairStatsApi()
     {
         var now = _vm!.Settings;
-        (_, _vm.Settings) = StatsApiSetup(now).Apply(now, now, s => s.Save());
+        (_, _vm.Settings) = StatsApiSetup(now).Apply(now, now, SaveSettings);
     }
 
     void ShowMainWindow()
@@ -424,9 +430,8 @@ public partial class App : Application
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
         Accessibility.ScaleText(_settingsWindow, _textScale);
-        vm.Saved += saved =>
+        vm.Saved += saved => // already on disk, see ApplySettings
         {
-            saved.Save();
             StartupRegistration.Apply(saved.StartWithWindows, _installed);
             if (saved.ChatGptTokenProtected != _vm.Settings.ChatGptTokenProtected) _gptLimit = false; // a new sign-in starts with no limit known
             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;

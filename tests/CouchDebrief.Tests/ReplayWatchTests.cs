@@ -41,6 +41,8 @@ public class ReplayWatchTests
         using var _ = watch;
         var saved = new List<string>();
         watch.ReplaySaved += saved.Add;
+        var appeared = new List<string>();
+        watch.ReplayAppeared += (path, _) => appeared.Add(path);
 
         watch.Watch(Game(oldDir));
         Assert.True(watch.Watch(Game(newDir)));
@@ -58,6 +60,7 @@ public class ReplayWatchTests
         created[1].Flush(later);
 
         Assert.Equal([fresh], saved);
+        Assert.Equal([fresh], appeared);
     }
 
     [Fact]

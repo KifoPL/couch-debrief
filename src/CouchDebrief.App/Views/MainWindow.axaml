@@ -204,6 +204,21 @@
                 </Grid>
             </Border>
 
+            <!-- The save reminder: offered once, in the shape of the question above, and only while nothing else asks. Later one line until the game restarts. -->
+            <Border Classes="cushion" Classes.arrive="{Binding ReminderAsCard}" Padding="18,12" IsVisible="{Binding ReminderAsCard}">
+                <Border.RenderTransform><TranslateTransform /></Border.RenderTransform>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ReminderTitle}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderText}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ReminderOffered}">
+                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:False}" />
+                        <Button Classes="primary" Content="{Binding ReminderYes}" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:True}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Next game: the one fix, before any number. -->
             <Border Classes="fix" IsVisible="{Binding ShowNextGame}">
                 <Grid ColumnDefinitions="3,*">

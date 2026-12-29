@@ -79,7 +79,7 @@ public partial class ScreenshotTests
     static MainViewModel BusyWindow(Dictionary<string, RocketLeagueMetrics?> results)
     {
         var clock = Now.AddMinutes(-6 * results.Count);
-        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x" })
+        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x", SaveReminderAsked = true })
         {
             GameRunning = true, Clock = () => clock,
             Analyze = (path, _) => Task.FromResult(results[path] is { } g

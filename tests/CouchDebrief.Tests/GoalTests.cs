@@ -958,4 +958,56 @@ public class GoalTests
         Assert.StartsWith(says, Goals.LocalVerdict(goal));
         Assert.Contains("by luck", Goals.LocalVerdict(Running(played: 15, story: Story.Lucky).SavedGoal.Goal!));
     }
+
+    [Fact]
+    public void The_reminder_offer_waits_while_the_goal_asks()
+    {
+        var vm = Vm(Before(), () => Now);
+        Assert.True(vm is { GoalOffered: true, ReminderOffered: false });
+        vm.ChooseGoalCommand.Execute(null); // picking another stat is still the offer
+        Assert.False(vm.ReminderOffered);
+        vm.DeclineGoalCommand.Execute(null);
+        Assert.True(vm.ReminderOffered);
+        vm.OfferGoalCommand.Execute(null); // "Set a 15-game goal"
+        Assert.False(vm.ReminderOffered);
+        Assert.False(vm.Settings.SaveReminderAsked);
+        vm.DeclineGoalCommand.Execute(null);
+        Assert.True(vm.ReminderOffered);
+
+        vm = Running(played: 3);
+        Assert.True(vm.ReminderOffered);
+        vm.AskEndGoalCommand.Execute(null);
+        Assert.False(vm.ReminderOffered);
+        vm.KeepGoalCommand.Execute(null);
+        Assert.True(vm.ReminderOffered);
+        vm.Settings = vm.Settings with { SaveReminder = true };
+        vm.StatsApi = StatsApiStage.NeedsRestart;
+        vm.AskEndGoalCommand.Execute(null);
+        Assert.True(vm is { ReminderAsCard: true, ReminderOffered: false }); // no question, so it may stand next to one
+
+        Assert.True(Running(played: 15) is { GoalDone: true, ReminderOffered: false });
+    }
+
+    [Fact]
+    public void The_reminder_offer_needs_games_and_one_answer()
+    {
+        Assert.False(new MainViewModel(new Settings()).ReminderOffered);
+
+        var saves = 0;
+        MainViewModel Offer()
+        {
+            var vm = new MainViewModel(new Settings()) { History = Before(8), Clock = () => Now, SaveSettings = () => saves++ };
+            vm.Refresh();
+            Assert.True(vm is { GoalStage: GoalStage.Hidden, ReminderOffered: true }); // too few games for a goal
+            return vm;
+        }
+        var no = Offer();
+        no.AnswerReminderCommand.Execute(false);
+        Assert.True(no.Settings is { SaveReminder: false, SaveReminderAsked: true });
+        Assert.Equal((false, 1), (no.ReminderOffered, saves));
+        var yes = Offer();
+        yes.AnswerReminderCommand.Execute(true);
+        Assert.True(yes.Settings is { SaveReminder: true, SaveReminderAsked: true });
+        Assert.False(yes.ReminderAsCard);
+    }
 }

@@ -58,6 +58,13 @@ public sealed record Settings
     /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
     public CoachVariant CoachVariant { get; set; } = CoachVariant.He;
 
+    /// <summary>The coach speaks up on the score screen when no replay was saved.</summary>
+    public bool SaveReminder { get; init; }
+    /// <summary>The one-time offer on the dashboard was answered, or the switch in Settings was used.</summary>
+    public bool SaveReminderAsked { get; init; }
+    /// <summary>The game writes the replay file only when the player leaves the match (see <c>SaveReminder.LandsOnLeave</c>).</summary>
+    public bool ReplaysLandOnLeave { get; init; }
+
     /// <summary>The rate Rocket League's Stats API had before the app turned it on, to put back later. Null: the app did not turn it on.</summary>
     public string? StatsApiPreviousRate { get; init; }
 

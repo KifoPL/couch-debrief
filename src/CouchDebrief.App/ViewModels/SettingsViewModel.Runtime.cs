@@ -21,11 +21,12 @@ public partial class SettingsViewModel
         RaiseRuntime();
     }
 
-    /// <summary>The window is gone: stops a sign-in still running and lets go of the shared runtime. A download goes on.</summary>
+    /// <summary>The window is gone: stops a sign-in still running and lets go of the shared runtime and the app. A download goes on.</summary>
     public void Closed()
     {
         StopSignIn();
         Runtime.PropertyChanged -= OnRuntimeChanged;
+        Updates?.PropertyChanged -= OnAppChanged;
     }
 
     void RaiseRuntime()

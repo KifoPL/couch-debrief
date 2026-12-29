@@ -17,12 +17,23 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with the c
 2. Sleeps until `RocketLeague.exe` is running. Works for Steam and Epic installs, no launch options needed.
 3. When a new `.replay` lands in `Documents\My Games\Rocket League\TAGame\Demos`, it parses it with
    [rrrocket](https://github.com/nickbabcock/rrrocket) and computes the stats.
+   With the save reminder on, your coach speaks up on the score screen when you forgot to save (see below).
 4. Your coach turns the stats into a couple of blunt, useful lines.
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
 6. Open "goals against" on a game to see each one: when it went in, where you and your teammate were, and your boost. No AI needed.
 
 Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
+
+### Save reminder
+
+Off until you say yes on the dashboard or turn on *Remind me to save the replay* in Settings. After an online match with
+no saved replay, a small card with your coach shows over the game. It is a still picture that never takes the focus or a
+click, and it goes when you save or leave.
+
+To know when a match ends, the app uses Rocket League's own Stats API, on this PC only. The API is off by default, so the app
+changes one value, `PacketSendRate`, in the game's `TAStatsAPI.ini` (`Documents\My Games\Rocket League\TAGame\Config`)
+and keeps the rest of the file. Restart Rocket League after that. Turning the reminder off puts the old value back.
 
 ### ChatGPT
 

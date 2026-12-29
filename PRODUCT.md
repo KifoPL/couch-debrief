@@ -53,7 +53,7 @@ Runs locally on your own replays the moment they are saved, no uploading to a we
 
 1. One fix per game beats a dashboard of numbers.
 2. Every roast is backed by a stat the user can verify.
-3. Invisible until useful: no window in your face while you play.
+3. Invisible until useful: no window in your face while you play. A popup shows only after the match, never takes the focus or a click, and costs the game no CPU worth noticing.
 4. Works without paying anyone: local stats with no key, BYOK for the coach.
 5. Game-agnostic core, game-specific knowledge in its own module.
 

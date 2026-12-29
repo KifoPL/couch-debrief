@@ -41,8 +41,9 @@ public partial class MainViewModel
     partial void OnGoalChoosingChanged(bool value) => NotifyGoal();
     partial void OnGoalEndingChanged(bool value) => NotifyGoal();
 
+    /// <summary>The offer waits for the answer to "Start with Windows?": the dashboard asks one thing at a time.</summary>
     public GoalStage GoalStage => Goal is { } g ? g.Result is null ? GoalStage.Running : GoalStage.Verdict
-        : SavedGoal.Unread || _goalOptions.Count == 0 ? GoalStage.Hidden : _goalDeclined ? GoalStage.Declined : GoalStage.Offer;
+        : SavedGoal.Unread || _goalOptions.Count == 0 || AskStartup ? GoalStage.Hidden : _goalDeclined ? GoalStage.Declined : GoalStage.Offer;
 
     /// <summary>False until a scan of the replay folder gets through, and again while a new one runs. The scan reads the newest games
     /// first, so a cancelled one leaves a gap.</summary>
@@ -224,6 +225,7 @@ public partial class MainViewModel
                      nameof(GoalPendingLine), nameof(GoalEndAsk), nameof(GoalOffered), nameof(GoalDeclined), nameof(GoalRunning), nameof(GoalDone), nameof(GoalWorded),
                      nameof(GoalRuns), nameof(GoalEnds), nameof(GoalShowsBar)])
             OnPropertyChanged(n);
+        NotifyReminder(); // its offer waits while the goal asks
         NotifyHero();
     }
 }

@@ -16,6 +16,7 @@ public sealed class ReplayWatch(TimeSpan interval, CancellationToken appToken, F
 
     public event Action<bool>? GameRunningChanged;
     public event Action<string>? ReplaySaved;
+    public event Action<string, DateTime>? ReplayAppeared;
 
     /// <summary>
     /// Raised for each newly watched game, with a token cancelled when the game is swapped again, so work tied
@@ -33,6 +34,7 @@ public sealed class ReplayWatch(TimeSpan interval, CancellationToken appToken, F
         var watcher = _create(game);
         // A stopped watcher can still be mid-poll; only the current one may speak.
         watcher.ReplaySaved += path => { if (watcher == _current) ReplaySaved?.Invoke(path); };
+        watcher.ReplayAppeared += (path, written) => { if (watcher == _current) ReplayAppeared?.Invoke(path, written); };
         watcher.GameRunningChanged += running =>
         {
             // The new watcher starts out thinking the game is closed, so a running game is announced again.
