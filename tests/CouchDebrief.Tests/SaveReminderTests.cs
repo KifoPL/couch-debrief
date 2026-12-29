@@ -333,13 +333,15 @@ public sealed class SaveReminderTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)] // the file is noticed only after the next match started
-    public void A_file_saved_before_the_next_match_starts_by_itself_counts_for_the_old_one(bool noticedLate)
+    [InlineData(0)]
+    [InlineData(1)] // saved at the last moment: the file is noticed only after this many events of the next match
+    [InlineData(2)]
+    [InlineData(3)]
+    public void A_file_saved_before_the_next_match_starts_by_itself_counts_for_the_old_one(int noticedAfter)
     {
         var r = Heard(Start(), End());
         var saved = _now;
-        if (!noticedLate)
+        if (noticedAfter == 0)
         {
             r.FileLanded(saved);
             Assert.Equal(ReminderShows.GotIt, r.Shows);
@@ -347,11 +349,15 @@ public sealed class SaveReminderTests : IDisposable
             Pass(SaveReminder.GotItFor);
             _now = _now.AddSeconds(15);
         }
-        foreach (var n in NextByItself) r.On(n);
-        if (noticedLate) r.FileLanded(saved);
+        for (var i = 0; i < NextByItself.Length; i++)
+        {
+            r.On(NextByItself[i]);
+            if (i + 1 == noticedAfter) r.FileLanded(saved);
+        }
         Pass(SaveReminder.AfterLeaving);
-        Assert.False(r.LandsOnLeave);
+        if (noticedAfter is 0 or 3) Assert.False(r.LandsOnLeave);
 
+        r.LandsOnLeave = false; // which match the file counts for, not what it teaches
         r.On(End("m2"));
         Pass(SaveReminder.Grace);
         Assert.Equal(ReminderShows.SaveIt, r.Shows); // m2 has no file of its own
