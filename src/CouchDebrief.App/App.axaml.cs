@@ -33,6 +33,9 @@ public partial class App : Application
     internal Func<string, CancellationToken, Task<string?>> FindPlayer = (path, ct) => RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
     internal Func<string, string, CancellationToken, Task<RocketLeague.RocketLeagueMetrics?>> ReadReplay = RocketLeague.ReplayAnalyzer.AnalyzeAsync;
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
+    // Rocket League's live events: connected only while the game runs and a feature needs them. Tests replace the setup.
+    internal readonly RocketLeague.StatsApiClient _statsApi = new();
+    internal Func<Settings, RocketLeague.StatsApiSetup> StatsApiSetup = s => new(RocketLeague.RocketLeague.StatsApiFile(s.ReplayFolderOverride));
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
     public App()
@@ -106,6 +109,8 @@ public partial class App : Application
             {
                 if (running) _playLog.Begin(DateTime.Now); else _playLog.Stop(DateTime.Now);
                 _vm.GameRunning = running;
+                if (!running) RepairStatsApi();
+                SyncStatsApi();
             });
             // Keeps the open play session's end current and lines like "finished 2 minutes ago" fresh.
             DispatcherTimer.Run(() =>
@@ -121,8 +126,9 @@ public partial class App : Application
             // A replay folder changed in Settings swaps the watcher; same folder keeps it.
             _vm.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(MainViewModel.Settings))
-                    watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
+                if (e.PropertyName != nameof(MainViewModel.Settings)) return;
+                watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
+                SyncStatsApi();
             };
 
             _vm.FetchRuntimeIfNeeded(); // signed in to Copilot from before it was a download of its own
@@ -350,6 +356,21 @@ public partial class App : Application
             });
         }
         finally { foreach (var p in running) p.Dispose(); }
+    }
+
+    /// <summary>Connects to the game's live events while it runs and a feature needs them, and stops otherwise.</summary>
+    internal void SyncStatsApi()
+    {
+        var setup = StatsApiSetup(_vm!.Settings);
+        if (_vm.GameRunning && setup.Needed(_vm.Settings)) _statsApi.Start(setup.Port);
+        else _statsApi.Stop();
+    }
+
+    /// <summary>The game closed: writes the live events' setting again if the game lost it, or puts the old one back if that failed before.</summary>
+    internal void RepairStatsApi()
+    {
+        var now = _vm!.Settings;
+        (_, _vm.Settings) = StatsApiSetup(now).Apply(now, now, s => s.Save());
     }
 
     void ShowMainWindow()
