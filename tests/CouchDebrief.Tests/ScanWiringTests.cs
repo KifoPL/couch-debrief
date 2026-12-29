@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia.Threading;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
@@ -52,10 +53,13 @@ public class ScanWiringTests
             App.Scan();
         }
 
+        /// <summary>The scan runs on the thread pool, which the test classes running beside this one can keep busy for many seconds on a small machine.</summary>
+        public static readonly TimeSpan Patience = TimeSpan.FromMinutes(1);
+
         public static void Until(Func<bool> done)
         {
-            for (var i = 0; i < 1000 && !done(); i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
-            Assert.True(done());
+            for (var since = Stopwatch.StartNew(); !done() && since.Elapsed < Patience;) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
+            Assert.True(done(), $"Not done after {Patience}; the pool has {ThreadPool.ThreadCount} threads and {ThreadPool.PendingWorkItemCount} items waiting.");
         }
 
         /// <summary>Until the scan is over and what it posted has run.</summary>
@@ -155,12 +159,12 @@ public class ScanWiringTests
             return await read(path, id, ct);
         };
         rig.Scan();
-        Assert.True(reading.Wait(5000));
+        Assert.True(reading.Wait(Rig.Patience));
         var live = rig.Save(14);
         // The UI thread is held here, so everything both of them post waits in line.
-        Assert.True(Task.Run(() => rig.App.AnalyzeAsync(live, default)).Wait(5000));
+        Assert.True(Task.Run(() => rig.App.AnalyzeAsync(live, default)).Wait(Rig.Patience));
         go.SetResult();
-        Assert.True(rig.App._backfill.Wait(5000));
+        Assert.True(rig.App._backfill.Wait(Rig.Patience));
         for (var i = 0; i < 10; i++) { Dispatcher.UIThread.RunJobs(); Thread.Sleep(5); }
         Assert.Equal((true, 1), (rig.Vm.HistoryRead, rig.Scans));
     });
