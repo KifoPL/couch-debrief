@@ -59,6 +59,7 @@ public class DebriefStoreTests
         Assert.Equal(1, busy);
         Assert.Equal("One win.", Assert.Single(store.Sessions()).Summary);
 
+        if (!OperatingSystem.IsWindows()) return; // elsewhere a held file can be replaced, so the save never finds it busy
         held = new(path, FileMode.Open, FileAccess.Read, FileShare.None);
         store.Save(new GameDebrief("b.replay", Now, "L", "Meh."));
         Assert.Equal(2, busy);
