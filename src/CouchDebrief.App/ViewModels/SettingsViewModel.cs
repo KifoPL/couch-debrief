@@ -27,6 +27,7 @@ public partial class SettingsViewModel : ViewModelBase
         InitCopilot(settings);
         InitChatGpt(settings);
         SaveReminder = _reminderWas = settings.SaveReminder;
+        ShowMe = ShowMeWas = settings.ShowMe;
     }
 
     /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
@@ -110,6 +111,7 @@ public partial class SettingsViewModel : ViewModelBase
         var wanted = now with
         {
             SaveReminder = SaveReminder,
+            ShowMe = now.ShowMe && (ShowMe || !ShowMeWas), // a yes on the dashboard while this window is open stays
             SaveReminderAsked = now.SaveReminderAsked || ReminderChanged,
             PlayerId = playerId,
             PlayerName = playerName,

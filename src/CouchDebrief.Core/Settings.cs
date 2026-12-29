@@ -62,6 +62,8 @@ public sealed record Settings
     public bool SaveReminder { get; init; }
     /// <summary>The one-time offer on the dashboard was answered, or the switch in Settings was used.</summary>
     public bool SaveReminderAsked { get; init; }
+    /// <summary>The player let the app turn on the game's live events for "Show me". Off, Show me still works while the reminder keeps them on.</summary>
+    public bool ShowMe { get; init; }
 
     /// <summary>The rate Rocket League's Stats API had before the app turned it on, to put back later. Null: the app did not turn it on.</summary>
     public string? StatsApiPreviousRate { get; init; }

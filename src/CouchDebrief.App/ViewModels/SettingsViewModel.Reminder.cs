@@ -15,6 +15,10 @@ public partial class SettingsViewModel
     public partial bool SaveReminder { get; set; }
     partial void OnSaveReminderChanged(bool value) => Error = null;
 
+    /// <summary>The switch that takes back "Show me"'s change to the game's file; there only when it is on, since the yes is given at a goal.</summary>
+    [ObservableProperty] public partial bool ShowMe { get; set; }
+    public bool ShowMeWas { get; }
+
     /// <summary>Which settings need the game's live events; tests replace it.</summary>
     internal Func<Settings, bool> NeedsStatsApi { get; init; } = StatsApiSetup.NeededBy;
 

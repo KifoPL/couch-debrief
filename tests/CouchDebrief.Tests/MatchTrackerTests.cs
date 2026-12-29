@@ -94,6 +94,31 @@ public sealed class MatchTrackerTests
         Assert.Equal("a", _t.Viewing);
     }
 
+    /// <summary>"View now" on the score screen: the replay opens within a second of leaving, with the guid of the match just left.</summary>
+    [Theory]
+    [InlineData("a", true)]
+    [InlineData("b", false)] // only that guid: another one is a live match
+    [InlineData("", false)]
+    public void Right_after_leaving_only_that_match_is_the_replay(string starts, bool replay)
+    {
+        Start("a");
+        _t.On(new(Kind.MatchEnded, "a", 1));
+        Destroyed("a");
+        Destroyed("late"); // of another match: the one just left is still a
+        _now += TimeSpan.FromSeconds(0.94);
+        Created();
+        _now += TimeSpan.FromSeconds(0.4);
+        Start(starts);
+        Assert.Equal(replay ? "a" : null, _t.Viewing);
+        if (!replay) return;
+        Destroyed("a"); // a jump
+        Start("a");
+        Assert.Equal("a", _t.Viewing);
+        Destroyed("a");
+        Start("live");
+        Assert.Null(_t.Viewing);
+    }
+
     [Fact]
     public void A_live_match_that_takes_the_place_of_a_replay_is_real()
     {

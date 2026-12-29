@@ -13,7 +13,6 @@ public partial class App
     internal Func<Settings, bool> SaveSettings = s => s.Save();
     internal Action<Action, TimeSpan> After = (act, wait) => DispatcherTimer.RunOnce(act, wait);
 
-    readonly MatchTracker _matches = new();
     SaveReminder? _reminder;
     internal ReminderWindow? _reminderWindow; // there only while it shows
 
@@ -43,18 +42,24 @@ public partial class App
 
     internal void OnStatsApiStatus(StatsApiStatus status)
     {
-        if (status != StatsApiStatus.Connected)
+        if (status == StatsApiStatus.Connected) _matches.Connected(justStarted: GameStart() is { } start && DateTime.Now - start < ReplayOpener.GameBoots);
+        else
         {
             _matches.Lost();
+            _opener?.Lost();
             _reminder?.Reset();
         }
         ShowStatsApi();
     }
 
-    void ShowStatsApi() => _vm!.StatsApi = !_vm.GameRunning ? StatsApiStage.GameClosed
-        : _statsApi.Status == StatsApiStatus.Connected ? StatsApiStage.Connected
-        : _vm.SessionStart is { } started && StatsApiSetup(_vm.Settings).NeedsRestart(started) ? StatsApiStage.NeedsRestart
-        : _statsApi.Status == StatsApiStatus.NoAnswer ? StatsApiStage.NoAnswer : StatsApiStage.Connecting;
+    void ShowStatsApi()
+    {
+        _vm!.StatsApi = !_vm.GameRunning ? StatsApiStage.GameClosed
+            : _statsApi.Status == StatsApiStatus.Connected ? StatsApiStage.Connected
+            : _vm.SessionStart is { } started && StatsApiSetup(_vm.Settings).NeedsRestart(started) ? StatsApiStage.NeedsRestart
+            : _statsApi.Status == StatsApiStatus.NoAnswer ? StatsApiStage.NoAnswer : StatsApiStage.Connecting;
+        ShowMatch();
+    }
 
     /// <summary>
     /// Saves the settings. The game's file is opened only when the need for its live events or the replay folder changes: a new folder

@@ -16,7 +16,11 @@ public partial class MainViewModel
     public Func<Settings, (StatsApiSetupResult Result, Settings Settings)> ApplySettings { get; init; } = wanted => (StatsApiSetupResult.Ok, wanted);
 
     [ObservableProperty] public partial StatsApiStage StatsApi { get; set; }
-    partial void OnStatsApiChanged(StatsApiStage value) => NotifyReminder();
+    partial void OnStatsApiChanged(StatsApiStage value)
+    {
+        NotifyReminder();
+        FollowShowMe();
+    }
     StatsApiSetupResult _reminderProblem; // why "Remind me" did not work
 
     bool GoalAsks => GoalOffered || GoalEnds || GoalDone;

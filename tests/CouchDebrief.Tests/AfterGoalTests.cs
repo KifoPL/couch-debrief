@@ -54,7 +54,7 @@ public class AfterGoalTests
         var g = ReplayAnalyzer.Analyze(r.Build(), "f", FakeReplay.Me, likeTheScript)!;
         ConcededGoal[] places = [new(10, -2000, 3120, 100, true, 0), new(12, -4000, 1120, 0, true, 0), new(30, 3000, 8120, 0, false, 0)];
         Assert.Equal(places, g.Conceded);
-        Assert.Equal([.. places.Select(p => new ConcededMoment(p.TimeSeconds, p, BoostKnown: true)), new(42, null, false, Demolished: true)], g.ConcededMoments!);
+        Assert.Equal([.. places.Select(p => new ConcededMoment(p.TimeSeconds, p, BoostKnown: true)), new(42, null, false, Demolished: true)], g.ConcededMoments!.Select(m => m with { StartFrame = null }));
     }
 
     /// <summary>The next kickoff starts a new clock: a double commit within 3 s of it is a kickoff one.</summary>

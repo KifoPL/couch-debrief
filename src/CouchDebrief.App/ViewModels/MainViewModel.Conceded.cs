@@ -4,9 +4,6 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App.ViewModels;
 
-/// <summary>One goal against: when it went in and the coach's line on it.</summary>
-public sealed record ConcededRow(string Time, string Line);
-
 public partial class ReplayEntry
 {
     /// <summary>The goals against in this game, oldest first; opened from the card or from under John's bubble.</summary>
@@ -14,7 +11,7 @@ public partial class ReplayEntry
     [ObservableProperty] public partial bool ConcededOpen { get; set; }
 
     partial void OnGameChanged(RocketLeagueMetrics? value) =>
-        ConcededRows = value is null ? [] : [.. ConcededNotes.Moments(value).Select(m => new ConcededRow(ConcededNotes.Time(m), ConcededNotes.Line(m, value.TeamSize)))];
+        ConcededRows = value is null ? [] : [.. ConcededNotes.Moments(value).Select(m => new ConcededRow(ConcededNotes.Time(m), ConcededNotes.Line(m, value.TeamSize), m.StartFrame))];
 
     int Against => Game is null ? 0 : Math.Max(ConcededNotes.Count(Game), ConcededRows.Count);
     public bool HasConceded => ConcededRows.Count > 0;
