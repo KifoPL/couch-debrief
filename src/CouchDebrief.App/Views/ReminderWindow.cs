@@ -81,8 +81,15 @@ sealed class ReminderWindow : PopupWindow
     void Place(Size me)
     {
         if (_screen is not { } screen) return;
-        var (area, scale) = (screen.Bounds, screen.Scaling);
-        Position = new PixelPoint(area.Right - (int)((me.Width + 32) * scale), area.Bottom - (int)((me.Height - _rise + 64) * scale));
+        Position = Corner(screen.Bounds, screen.Scaling, me, _rise);
+    }
+
+    /// <summary>Where the window goes on this screen, in physical pixels. The game's chat and friends icons take the lowest 8% of the
+    /// screen's height (seen at 5120x2160 only), whatever the display scaling is, so the card stays above 9%.</summary>
+    internal static PixelPoint Corner(PixelRect area, double scale, Size me, double rise)
+    {
+        var gap = Math.Max(64 * scale, 0.09 * area.Height);
+        return new(area.Right - (int)((me.Width + 32) * scale), area.Bottom - (int)((me.Height - rise) * scale + gap));
     }
 
     /// <summary>The tone's own portrait and the line. The type is 24: read from a couch, over a game, in two seconds.</summary>

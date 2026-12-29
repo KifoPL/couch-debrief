@@ -27,7 +27,8 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
     {
         public readonly string Guid = guid;
         public readonly DateTime StartUtc = startUtc;
-        public bool Saved, JustSaved, Ended, Left, Reminded;
+        public bool Saved, JustSaved, Left, Reminded;
+        public bool Ended; // with a winner: no contest gets no reminder
     }
 
     readonly Func<DateTime> _utcNow = utcNow ?? (() => DateTime.UtcNow);
@@ -35,7 +36,8 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
     Match? _justLeft; // for AfterLeaving; the next match may have started
     string? _viewing; // the match of the saved replay on screen
 
-    /// <summary>The game writes the file only when the player leaves, so the score screen is too early to know. Learned from the first
+    /// <summary>True: the game writes the file only when the player leaves, so the score screen is too early to know. Not seen in the real
+    /// game so far: the one save measured (2026-12-29) was written at once. Learned from the first
     /// file that lands after leaving, dropped at the first one that lands well before. The app keeps it in the settings.</summary>
     public bool LandsOnLeave { get; set; }
     public ReminderShows Shows { get; private set; }
@@ -114,7 +116,9 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, Func<DateTime>?
     void Left(string guid)
     {
         if (guid == _viewing) _viewing = null;
-        if (_match is not { Left: false } match || guid.Length > 0 && guid != match.Guid) return;
+        if (_match is not { Left: false } match) return;
+        // When the next match starts by itself, the event that ends this one carries the next one's guid. During play it may be a late event of another match.
+        if (guid.Length > 0 && guid != match.Guid && !match.Ended) return;
         match.Left = true;
         _justLeft = match;
         if (match is { JustSaved: true, Reminded: true }) LandsOnLeave = true;
