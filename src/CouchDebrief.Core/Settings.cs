@@ -58,6 +58,9 @@ public sealed record Settings
     /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
     public CoachVariant CoachVariant { get; set; } = CoachVariant.He;
 
+    /// <summary>The rate Rocket League's Stats API had before the app turned it on, to put back later. Null: the app did not turn it on.</summary>
+    public string? StatsApiPreviousRate { get; init; }
+
     public string CoachName => $"{CoachFirst} Debrief";
     public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? Coaches.DefaultFirst(CoachVariant) : CoachFirstName.Trim();
     [JsonIgnore] public Pronouns CoachPronouns => Coaches.PronounsOf(CoachVariant);
