@@ -293,6 +293,64 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(ReminderShows.GotIt, r.Shows);
     }
 
+    /// <summary>What the real game sends when the next private match starts by itself (2026-12-29).</summary>
+    static readonly StatsApiEvent[] NextByItself = [Leave("m2"), Start(""), new(Kind.MatchInitialized, "m2")];
+
+    [Fact]
+    public void The_next_match_starting_by_itself_takes_it_away_at_the_first_event()
+    {
+        var r = Heard(Start(), End());
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
+        foreach (var n in NextByItself)
+        {
+            r.On(n);
+            Assert.Equal(ReminderShows.Nothing, r.Shows);
+        }
+        Pass(SaveReminder.AfterLeaving);
+        r.On(End("m2"));
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
+        r.FileLanded(_now);
+        Assert.Equal(ReminderShows.GotIt, r.Shows);
+    }
+
+    [Fact]
+    public void Another_matchs_end_during_play_changes_nothing()
+    {
+        var r = Heard(Start(), Leave("other"));
+        Assert.Equal(0, Pass(SaveReminder.AfterLeaving)); // not left
+        r.On(End());
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
+        r.FileLanded(_now);
+        Assert.Equal(ReminderShows.GotIt, r.Shows);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the file is noticed only after the next match started
+    public void A_file_saved_before_the_next_match_starts_by_itself_counts_for_the_old_one(bool noticedLate)
+    {
+        var r = Heard(Start(), End());
+        var saved = _now;
+        if (!noticedLate)
+        {
+            r.FileLanded(saved);
+            Assert.Equal(ReminderShows.GotIt, r.Shows);
+            Pass(SaveReminder.NextToLeaving);
+            Pass(SaveReminder.GotItFor);
+            _now = _now.AddSeconds(15);
+        }
+        foreach (var n in NextByItself) r.On(n);
+        if (noticedLate) r.FileLanded(saved);
+        Pass(SaveReminder.AfterLeaving);
+        Assert.False(r.LandsOnLeave);
+
+        r.On(End("m2"));
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, r.Shows); // m2 has no file of its own
+    }
+
     [Fact]
     public void Leaving_another_match_does_not_end_the_watched_replay()
     {
@@ -370,13 +428,32 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Empty(w.Styles);
         Assert.All(w.GetVisualDescendants().OfType<Control>(), c => Assert.Empty(c.Styles)); // so no animation of its own
 
-        // Bottom right: 32 px from the side, the card 64 px from the bottom.
+        // Bottom right: 32 px from the side, the card above the game's icons.
         var screen = w.Screens.Primary!;
         var card = w.GetVisualDescendants().OfType<Border>().Single(b => b.CornerRadius.TopLeft == 14);
         var corner = card.TranslatePoint(new(card.Bounds.Width, card.Bounds.Height), w)!.Value;
         Assert.Equal(screen.Bounds.Right - 32, w.Position.X + corner.X * screen.Scaling, 1.0);
-        Assert.Equal(screen.Bounds.Bottom - 64, w.Position.Y + corner.Y * screen.Scaling, 1.0);
+        Assert.Equal(screen.Bounds.Bottom - Gap(screen), w.Position.Y + corner.Y * screen.Scaling, 1.0);
     });
+
+    static double Gap(Avalonia.Platform.Screen screen) => Math.Max(64 * screen.Scaling, 0.09 * screen.Bounds.Height);
+
+    /// <summary>The game's chat and friends icons take the lowest 8% of the screen. A 400x100 card with 8 px of room for the rise.</summary>
+    [Theory]
+    [InlineData(1920, 1080, 1, 97)]
+    [InlineData(1920, 1080, 1.5, 97)]
+    [InlineData(1920, 1080, 2, 128)] // 64 scaled is more
+    [InlineData(5120, 2160, 1, 194)]
+    [InlineData(5120, 2160, 1.5, 194)]
+    [InlineData(1280, 600, 1, 64)]
+    public void The_card_sits_above_the_games_icons(int width, int height, double scale, int gap)
+    {
+        var area = new PixelRect(-width, 200, width, height); // a second screen, left of the first
+        var at = ReminderWindow.Corner(area, scale, new Size(400, 108), 8);
+        Assert.Equal(area.Right - 32 * scale, at.X + 400 * scale, 1.0);
+        Assert.Equal(area.Bottom - gap, at.Y + 100 * scale, 1.0);
+        Assert.True(gap > 0.08 * height);
+    }
 
     /// <summary>Windows' text size makes the whole card bigger; it stays in its corner.</summary>
     [Theory]
@@ -415,7 +492,7 @@ public sealed class SaveReminderTests : IDisposable
                 Assert.Equal(window.Height - 8 * scale, card.Height, scale); // only the room for the rise is left
                 var screen = new Window().Screens.Primary!;
                 Assert.Equal(screen.Bounds.Right - 32, corner.X, 1 + scale);
-                Assert.Equal(screen.Bounds.Bottom - 64, corner.Y, 1 + scale);
+                Assert.Equal(screen.Bounds.Bottom - Gap(screen), corner.Y, 1 + scale);
             }
             finally { MainWindow.Motion = true; }
         }
