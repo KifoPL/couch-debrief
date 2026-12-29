@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:CouchDebrief.App.ViewModels"
         xmlns:john="using:CouchDebrief.App.John"
+        xmlns:v="using:CouchDebrief.App.Views"
         x:Class="CouchDebrief.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/couch-debrief.ico"
@@ -181,6 +182,9 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <!-- The 15-game goal takes the strip's place: the offer, then the bar, then the verdict. -->
+            <v:GoalStrip IsVisible="{Binding ShowGoal}" />
 
             <!-- Before the first game: what to do, not a wall of dashes. -->
             <Border Classes="cushion" IsVisible="{Binding !HasGames}">

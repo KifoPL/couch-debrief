@@ -82,6 +82,9 @@ public sealed partial class GameHistory
         lock (_lock) return _store.Skipped.Contains(name) || _store.Games.Any(e => e.Game.File == name);
     }
 
+    /// <summary>Whether this file's game is here, also when another copy of the match is the one that counts.</summary>
+    public bool Holds(string file) { lock (_lock) return _store.Games.Any(e => e.Game.File == file); }
+
     /// <summary>Keeps a game, unless it was read for someone else than the history is for now (a pick made meanwhile).</summary>
     public bool Add(RocketLeagueMetrics game, DateTime written)
     {

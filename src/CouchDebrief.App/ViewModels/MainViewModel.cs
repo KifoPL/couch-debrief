@@ -108,7 +108,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public WinLossStat? Focus { get; private set; }
     /// <summary>The "Fix this next" stat of the mode <paramref name="game"/> was played in, also when the dashboard shows another one.</summary>
     public WinLossStat? FocusFor(RocketLeagueMetrics game) => (game.TeamSize ?? 2) == Mode ? Focus
-        : Dashboard.Build(History.Games(game.TeamSize ?? 2), PlaySessions, Period, Clock()).BiggestGap;
+        : FocusOf(Dashboard.Build(History.Games(game.TeamSize ?? 2), PlaySessions, Period, Clock()));
     public TimeSpan TakeTimeout { get; init; } = TimeSpan.FromSeconds(20);
     /// <summary>The rate-limit countdown's one-second tick.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
@@ -126,7 +126,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
     partial void OnSettingsChanged(Settings oldValue, Settings newValue)
     {
-        NotifyHero();
+        RefreshGoal(); // the coach's name is in the offer; notifies the hero too
         // Only a new setup can turn a refused take into a good one; settings are also saved for a name, a folder or a download answer.
         if (AiSetup(oldValue).Equals(AiSetup(newValue))) return;
         // A key was just added or fixed in Settings: the newest game gets its take now.
@@ -202,7 +202,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>While John says there is nothing to fix (a take or a summary), the dashboard names no fix either, for 45 minutes at most.</summary>
     public bool ShowsFix => !(HeroTakes && Latest is { Call.NothingToFix: true })
                             && !(HoldsSummary && Summary is { Fix: null });
-    public bool ShowNextGame => ShowsFix && !string.IsNullOrEmpty(NextGame);
+    public bool ShowNextGame => !ShowGoal && ShowsFix && !string.IsNullOrEmpty(NextGame);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowSession))]
@@ -253,7 +253,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         var stats = Dashboard.Build(games, PlaySessions, Period, now, everything);
         var prev = Dashboard.Previous(games, PlaySessions, Period, now);
         var sessions = Dashboard.Sessions(PlaySessions, everything); // days off, long sessions: time counts every mode
-        var says = CoachLine.For(games, sessions, stats, GameRunning, now, modes.Count > 1 ? ReplaySet.ModeName(Mode) : null);
+        AdvanceGoal();
+        var says = CoachLine.For(games, sessions, stats, GameRunning, now, modes.Count > 1 ? ReplaySet.ModeName(Mode) : null, GoalSays);
         Coach = says.Text;
         Mood = says.Mood;
         NextGame = CoachLine.NextGame(stats);
@@ -304,7 +305,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
 
         // Only behaviour stats: goals and saves follow from winning, so they can't say what to change.
         HasComparisons = stats.Wins > 0 && stats.Losses > 0;
-        var worst = Focus = stats.BiggestGap;
+        var worst = Focus = FocusOf(stats);
         Comparisons = [.. stats.WinsVsLosses.Where(s => !s.Outcome).OrderByDescending(s => s.LossGap).Select(s =>
         {
             var top = Math.Max(Math.Max(s.Wins, s.Losses), 1e-9);
@@ -312,13 +313,13 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 BarMax * s.Wins / top, BarMax * s.Losses / top, s == worst);
         })];
         ComparisonHint = HasComparisons
-            ? worst is null ? "Per match, worst gap first. Nothing stands out yet." : "Per match, worst gap first."
+            ? worst is null && stats.BiggestGap is null ? "Per match, worst gap first. Nothing stands out yet." : "Per match, worst gap first."
             : "Needs at least one win and one loss in this period.";
 
         HasMateLeft = stats.Losses > 0 && ReplaySet.HasTeammates(Mode); // 1v1 has no teammate to leave
         MateLeftCount = $"{stats.LossesMateLeft} of {stats.Losses}";
         MateLeftDots = [.. Enumerable.Range(0, stats.Losses).Select(i => new LeftDot(i < stats.LossesMateLeft))];
-        NotifyHero(); // also where a take's 45 minutes run out: the app refreshes every minute
+        RefreshGoal(); // notifies the hero too, also where a take's 45 minutes run out: the app refreshes every minute
     }
 
     static Change Points(double d) => Math.Abs(d) < 0.5
@@ -362,7 +363,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
-                     nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue)])
+                     nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue),
+                     nameof(GoalAdvises), nameof(GoalKeepsFix), nameof(GoalOwnTag)])
             OnPropertyChanged(n);
     }
 
@@ -569,6 +571,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         _summaryWaits = !GameRunning && tonight.Count > 0; // the game already closed: sum up again once all are read
         Replays.Clear();
         Latest = null;
+        NewOffer(); // the goal itself went with the old player (GoalStore.SetPlayer)
         OnPropertyChanged(nameof(HasReplays));
         OnPropertyChanged(nameof(ShowSession));
         OnPropertyChanged(nameof(Status));
@@ -601,6 +604,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         var generation = _generation; // a pick meanwhile rebuilds tonight and reads this replay again itself
         _analysing++;
+        _lastRead = Clock();
         var analysed = false;
         try
         {
@@ -656,7 +660,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>The game closed while replays were still being read: once the last one is in, sum up the whole session.</summary>
     void Settled(CancellationToken ct)
     {
-        if (--_analysing == 0 && _summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
+        if (--_analysing > 0) return;
+        if (GoalRunning) Refresh(); // its baseline or verdict waited for the last read, also when that one failed
+        if (_summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
     }
 
     // ---- The session: games saved since Rocket League started, summed up when it closes ----
@@ -686,6 +692,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     DateTime _sessionEnd;
     /// <summary>Replays still being read, and whether the closed session's summary waits for them.</summary>
     int _analysing;
+    DateTime _lastRead; // when the newest of them started
     bool _summaryWaits;
 
     public bool HasSummary => Summary is not null && !GameRunning;

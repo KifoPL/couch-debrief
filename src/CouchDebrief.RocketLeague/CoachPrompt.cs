@@ -4,7 +4,7 @@ using CouchDebrief.Core;
 namespace CouchDebrief.RocketLeague;
 
 /// <summary>The chat prompt that gets the coach's one or two line take on a single game.</summary>
-public static class CoachPrompt
+public static partial class CoachPrompt
 {
     /// <summary>Longest take shown; the prompt asks for less, this catches models that ignore it.</summary>
     public const int MaxTake = 220;
@@ -20,14 +20,16 @@ public static class CoachPrompt
     /// result (<c>usual_games</c> and a <c>usual_</c> field per behaviour stat), so the coach can say "two more than your usual loss".
     /// <paramref name="call"/> (made here when left out) decides what he talks about: <c>fix</c> or <c>went_well</c> names its stat, and only
     /// a fix asks for advice. With <paramref name="focus"/>, the dashboard's "Fix this next" stat, <c>focus</c> carries its averages when
-    /// it is the stat being fixed.
+    /// it is the stat being fixed. <paramref name="goal"/> is the stat to work on while a 15-game goal runs: another one is then only a fact.
     /// </summary>
     public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
-        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He, GameCall? call = null)
+        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He, GameCall? call = null, string? goal = null)
     {
         call ??= GameCall.For(game, usual, focus);
+        var beside = !call.NothingToFix && Beside(goal, call.Stat?.Key);
+        var goalApplies = beside && (ReplaySet.HasTeammates(game.TeamSize) || !ReplaySet.TeammateKeys.Contains(goal!));
         var rules = "Give your take on this one game in one or two short sentences: 30 words at most, under 220 characters. Leave things out to fit. "
-                             + Rules(call);
+                             + (beside ? BesideGoal("this game", goalApplies) : Rules(call));
         var stats = new Dictionary<string, object>
         {
             ["result"] = game.Result == "W" ? "win" : "loss",
@@ -62,7 +64,8 @@ public static class CoachPrompt
             stats.Remove(Baseline.WhileBehind);
             stats.Remove($"usual_{Baseline.WhileBehind}");
         }
-        if (call.Stat is { } stat) stats[call.NothingToFix ? "went_well" : "fix"] = stat.Key;
+        if (call.Stat is { } stat) stats[call.NothingToFix ? "went_well" : beside ? "noticed" : "fix"] = stat.Key;
+        if (goalApplies) stats["goal"] = goal!;
         if (call.Kind == CallKind.TeammateMissed) { stats["missed_shots"] = call.Mine; stats["teammate_missed_shots"] = call.Teammate; }
         if (call.Kind == CallKind.TeammateIdle) stats["teammate_idle_seconds"] = call.Teammate;
         if (focus is not null && !call.NothingToFix && call.Stat?.Key == focus.Key)
@@ -71,7 +74,7 @@ public static class CoachPrompt
                 ["stat"] = focus.Key, ["per_win"] = Math.Round(focus.Wins, 1), ["per_loss"] = Math.Round(focus.Losses, 1),
             };
 
-        return (System(coachFirst, variant, tone, rules, seed, !call.NothingToFix), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, variant, tone, rules, seed, !call.NothingToFix && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>What to talk about, per <see cref="GameCall"/>. Only a fix asks for advice.</summary>
@@ -103,14 +106,17 @@ public static class CoachPrompt
     /// losses against the usual loss. Same persona and tone as the per-game take.
     /// </summary>
     public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest,
-        CoachVariant variant = CoachVariant.He)
+        CoachVariant variant = CoachVariant.He, string? goal = null)
     {
+        var beside = Beside(goal, session.Fix?.Stat.Key);
+        var goalApplies = beside && session.Stats.Any(x => x.Stat.Key == goal); // a 1v1 session has no teammate stats
         // Mentioned only when they are the story of the losses, and never next to a fix.
         var teammates = session.Fix is null && session.TeammateLosses > 0 && session.TeammateLosses * 2 >= session.Losses;
         var rules = "The player just closed Rocket League. Sum up the session in one or two short sentences: 30 words at most, under 220 characters. "
                     + "Leave things out to fit. wins, losses and minutes_played cover the whole session; tonights_wins and tonights_losses hold "
                     + "per-game averages next to the usual_ average for the same result. "
-                    + (session.Fix is not null
+                    + (beside ? BesideGoal("the games noticed points to", goalApplies)
+                        : session.Fix is not null
                         ? "Talk about one thing: the stat named in fix, in the games fix points to. "
                           + "Leave every other stat out, or use one that beat its usual value as praise. "
                           + "Use one or two numbers from the stats and give one concrete thing to work on, said once."
@@ -129,7 +135,8 @@ public static class CoachPrompt
         };
         static string Group(bool win) => win ? "tonights_wins" : "tonights_losses";
         if ((session.Fix ?? session.WentWell) is { } about)
-            stats[session.Fix is null ? "went_well" : "fix"] = new Dictionary<string, object> { ["stat"] = about.Stat.Key, ["games"] = Group(about.Win) };
+            stats[session.Fix is null ? "went_well" : beside ? "noticed" : "fix"] = new Dictionary<string, object> { ["stat"] = about.Stat.Key, ["games"] = Group(about.Win) };
+        if (goalApplies) stats["goal"] = goal!;
         if (teammates) stats["teammate_losses"] = session.TeammateLosses;
         foreach (var group in new[] { session.InWins, session.InLosses }.OfType<GameVsUsual>())
         {
@@ -143,7 +150,7 @@ public static class CoachPrompt
             }
             stats[Group(group.Win)] = g;
         }
-        return (System(coachFirst, variant, tone, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes, session.Fix is not null), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, variant, tone, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes, session.Fix is not null && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>Who the coach is: name, pronouns and character. Personality only, never lines to say.</summary>

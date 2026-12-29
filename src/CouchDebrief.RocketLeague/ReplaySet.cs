@@ -102,7 +102,7 @@ public static class ReplaySet
         && SameTime(Dashboard.PlayedAt(a), Dashboard.PlayedAt(b));
 
     // Shorter than any match, so a rematch never fits; long enough for copies whose dates differ by a little.
-    static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);
+    internal static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);
 
     static bool SameTime(DateTime? a, DateTime? b)
     {

@@ -235,6 +235,13 @@
         <Style Selector="Button.link:pointerover /template/ Border#line">
             <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
         </Style>
+        <!-- A way out (End goal, Not now), quieter than the action next to it. -->
+        <Style Selector="Button.link.soft /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.link.soft:pointerover /template/ Border#line">
+            <Setter Property="BorderBrush" Value="{StaticResource MutedTextBrush}" />
+        </Style>
         <Style Selector="Button.link:focus-visible /template/ Border#line">
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
         </Style>

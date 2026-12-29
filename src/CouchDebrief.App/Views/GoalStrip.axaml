@@ -1,0 +1,78 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.GoalStrip" x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <!-- The verdict settles in: fade + rise 8 px, 200 ms. -->
+        <Style Selector="ScrollViewer.motion StackPanel.verdictin">
+            <Style.Animations>
+                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
+                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="8" /></KeyFrame>
+                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+                </Animation>
+            </Style.Animations>
+        </Style>
+    </UserControl.Styles>
+    <!-- The Next game strip grows into the goal. One place on the dashboard says what to fix. -->
+    <Border Classes="fix">
+        <Grid ColumnDefinitions="3,*">
+            <Rectangle Fill="{StaticResource MarigoldBrush}" />
+            <StackPanel Grid.Column="1" Margin="18,12,20,14" Spacing="10">
+
+                <!-- Offer: the strip as it is today, and the goal asked underneath. -->
+                <StackPanel Spacing="3" IsVisible="{Binding GoalKeepsFix}">
+                    <TextBlock Classes="fixtag" Text="Next game" />
+                    <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding NextGame}" />
+                </StackPanel>
+                <TextBlock Classes="fixtag" Text="Goal" IsVisible="{Binding GoalOwnTag}" />
+                <v:GoalChoices IsVisible="{Binding GoalChoosing}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding GoalOffered}">
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding GoalAsk}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16">
+                        <Button Classes="link" VerticalAlignment="Center" Content="Pick another" Command="{Binding ChooseGoalCommand}" IsVisible="{Binding !GoalChoosing}" />
+                        <Button Classes="link soft" VerticalAlignment="Center" Content="Not now" Command="{Binding DeclineGoalCommand}" />
+                        <Button Name="Start" Classes="primary" Content="Start" Command="{Binding StartGoalCommand}" AutomationProperties.Name="Start the 15-game goal" />
+                    </StackPanel>
+                </Grid>
+                <Button Classes="link" HorizontalAlignment="Left" Content="Set a 15-game goal" Command="{Binding OfferGoalCommand}" IsVisible="{Binding GoalDeclined}" />
+
+                <!-- Running and done: the bar only counts games, the numbers say how it is going. -->
+                <StackPanel Spacing="8" IsVisible="{Binding GoalShowsBar}">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                        <TextBlock Classes="fixtag" TextWrapping="Wrap" Text="{Binding GoalTitle}" />
+                        <TextBlock Grid.Column="1" Classes="label" FontFeatures="tnum" Text="{Binding GoalCount}" />
+                    </Grid>
+                    <v:GoalBar />
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding GoalRuns}">
+                    <StackPanel Spacing="3">
+                        <TextBlock FontSize="16" FontWeight="SemiBold" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding GoalSoFar}" />
+                        <TextBlock TextWrapping="Wrap" Text="{Binding GoalAdvice}" IsVisible="{Binding GoalAdvises}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Classes="link soft" VerticalAlignment="Bottom" Content="End goal" Command="{Binding AskEndGoalCommand}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" IsVisible="{Binding GoalEnds}">
+                    <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding GoalEndAsk}" />
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                        <Button Classes="quiet" Content="Keep going" Command="{Binding KeepGoalCommand}" />
+                        <Button Classes="quiet" Content="End goal" Command="{Binding ClearGoalCommand}" />
+                    </StackPanel>
+                </Grid>
+
+                <StackPanel Classes.verdictin="{Binding GoalDone}" Spacing="10" IsVisible="{Binding GoalDone}">
+                    <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Border Classes="verdict" Classes.better="{Binding GoalImproved}"><TextBlock Text="{Binding GoalMark}" /></Border>
+                        <TextBlock Grid.Column="1" FontFeatures="tnum" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding GoalNumbers}" />
+                    </Grid>
+                    <StackPanel Spacing="6" IsVisible="{Binding GoalPending}">
+                        <TextBlock Classes="muted" Text="{Binding GoalPendingLine}" />
+                        <ProgressBar Classes="pending" IsIndeterminate="{Binding GoalPending}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
+                                     Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding GoalWorded}">
+                        <TextBlock Classes="display" FontSize="18" LineHeight="24" TextWrapping="Wrap" Text="{Binding GoalVerdict}" AutomationProperties.LiveSetting="Polite" />
+                        <Button Grid.Column="1" Classes="primary" VerticalAlignment="Bottom" Content="Next goal" Command="{Binding ClearGoalCommand}" />
+                    </Grid>
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</UserControl>
