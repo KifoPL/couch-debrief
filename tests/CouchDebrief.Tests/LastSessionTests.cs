@@ -31,6 +31,7 @@ public class LastSessionTests
         {
             Vm = new(settings ?? new Settings { AiModel = "x", AiKeyProtected = "x" })
             {
+                Runtime = new() { Stage = RuntimeStage.Missing, Fetch = (_, _) => new TaskCompletionSource().Task, IsOnDisk = () => false },
                 Clock = () => Clock, GameStartedAt = () => Started, History = History, Debriefs = Words, TakeTimeout = TimeSpan.FromMinutes(1),
                 Analyze = (path, _) => (Reads[path] = new()).Task,
                 AskCoach = (g, _) => (Takes[g.File] = new()).Task,
@@ -254,6 +255,30 @@ public class LastSessionTests
         rig.Close();
         Rig.Pump();
         Assert.Null(vm.Summary);
+    });
+
+    /// <summary>No key, or the Copilot download still runs: a read that ends late, of the last session or of this one, must not take the offer
+    /// or the wait away from the newest game.</summary>
+    [Theory, InlineData(true, true), InlineData(true, false), InlineData(false, true), InlineData(false, false)]
+    public Task A_late_read_does_not_quiet_the_newest_game(bool noKey, bool ofTheLastSession) => Ui(() =>
+    {
+        var rig = new Rig();
+        var vm = rig.Launch(noKey ? new Settings() : new Settings { UseCopilot = true, CopilotTokenProtected = "x" });
+        _ = rig.Save("old");
+        if (ofTheLastSession)
+        {
+            rig.Close();
+            rig.Clock = Now.AddMinutes(5);
+            rig.Start();
+        }
+        rig.Clock = Now.AddMinutes(15);
+        _ = rig.Save("new");
+        rig.Read("new", DashboardFixture.Game(Now.AddMinutes(8), true));
+        var (state, action) = noKey ? (TakeState.NoKey, "Set up the coach") : (TakeState.NoRuntime, vm.HeroAction);
+        Assert.Equal((state, action), (vm.Latest!.TakeState, vm.HeroAction));
+        rig.Read("old", Played(6));
+        Assert.Equal((state, action), (vm.Latest.TakeState, vm.HeroAction));
+        Assert.Single(vm.Replays, r => r.TakeState == state);
     });
 
     /// <summary>Started and closed, over and over, across a midnight and app restarts.</summary>

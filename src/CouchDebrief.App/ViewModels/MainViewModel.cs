@@ -490,15 +490,12 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         if (Settings.UseCopilot) Runtime.CheckStillThere();
         if (NeedsKey)
         {
-            // Only the newest game asks for a key; older ones stay quiet.
-            foreach (var r in Replays.Where(r => r != entry && r.TakeState == TakeState.NoKey)) SetTake(r, TakeState.None);
-            SetTake(entry, TakeState.NoKey);
+            AskOnce(entry, TakeState.NoKey);
             return;
         }
         if (RuntimeBlocks)
         {
-            foreach (var r in Replays.Where(r => r != entry && r.TakeState == TakeState.NoRuntime)) SetTake(r, TakeState.None);
-            SetTake(entry, TakeState.NoRuntime);
+            AskOnce(entry, TakeState.NoRuntime);
             FetchRuntimeIfNeeded(); // each saved game tries a failed download again
             return;
         }
@@ -535,6 +532,15 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         catch (CoachTakeException e) when (ask == entry.Asks) { SetTake(entry, e.Kind); }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && ask == entry.Asks) { SetTake(entry, TakeState.Timeout); }
         catch (Exception e) when (e is not OperationCanceledException && ask == entry.Asks) { SetTake(entry, TakeState.Failed); }
+    }
+
+    /// <summary>Only the newest game asks for a key or waits for the download; older ones stay quiet, also one whose read ended last or that is
+    /// no longer on the list.</summary>
+    void AskOnce(ReplayEntry entry, TakeState state)
+    {
+        if (Replays.TakeWhile(r => r != entry).Any(r => r.TakeState == state)) { SetTake(entry, TakeState.None); return; }
+        foreach (var r in Replays.Where(r => r != entry && r.TakeState == state)) SetTake(r, TakeState.None);
+        SetTake(entry, state);
     }
 
     string BadKeyNote => Settings.UseChatGpt ? "ChatGPT signed you out. Sign in again in Settings."
