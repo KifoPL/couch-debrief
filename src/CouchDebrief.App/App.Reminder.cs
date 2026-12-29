@@ -23,14 +23,10 @@ public partial class App
         if (!_vm!.Settings.SaveReminder) return;
         if (_reminder is null)
         {
-            _reminder = new((act, wait) => After(() => Remind(_ => act()), wait), _matches); // a wait can teach it something too
+            _reminder = new(After, _matches);
             _reminder.Changed += ShowReminder;
         }
-        _reminder.LandsOnLeave = _vm.Settings.ReplaysLandOnLeave;
         news(_reminder);
-        if (_reminder.LandsOnLeave == _vm.Settings.ReplaysLandOnLeave) return;
-        _vm.Settings = _vm.Settings with { ReplaysLandOnLeave = _reminder.LandsOnLeave };
-        SaveSettings(_vm.Settings);
     }
 
     void ShowReminder()

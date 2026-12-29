@@ -106,11 +106,31 @@ public sealed class SettingsTests : IDisposable
     public void A_file_from_before_the_save_reminder_loads_with_it_off_and_not_asked()
     {
         File.WriteAllText(_path, """{ "CoachFirstName": "Agnes" }""");
-        Assert.True(Settings.Load(_path) is { SaveReminder: false, SaveReminderAsked: false, ReplaysLandOnLeave: false });
+        Assert.True(Settings.Load(_path) is { SaveReminder: false, SaveReminderAsked: false });
 
-        var on = new Settings { SaveReminder = true, SaveReminderAsked = true, ReplaysLandOnLeave = true };
+        var on = new Settings { SaveReminder = true, SaveReminderAsked = true };
         on.Save(_path);
         Assert.Equal(on, Settings.Load(_path));
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void A_file_with_the_old_replay_file_guess_keeps_every_other_setting(string guess)
+    {
+        var s = new Settings
+        {
+            CoachFirstName = "Agnes", CoachTone = CoachTone.Savage, StartWithWindows = false, AiKeyProtected = "secret", PlayerId = "me",
+            SaveReminder = true, SaveReminderAsked = true, StatsApiPreviousRate = "0",
+        };
+        s.Save(_path);
+        var file = File.ReadAllText(_path);
+        File.WriteAllText(_path, file.Replace("\"SaveReminderAsked\": true,", $"\"SaveReminderAsked\": true, \"ReplaysLandOnLeave\": {guess},"));
+        Assert.Contains("ReplaysLandOnLeave", File.ReadAllText(_path));
+
+        Assert.Equal(s, Settings.Load(_path));
+        Settings.Load(_path).Save(_path);
+        Assert.Equal(file, File.ReadAllText(_path));
     }
 
     /// <summary>The Settings window over an app whose save of the reminder ends like this.</summary>

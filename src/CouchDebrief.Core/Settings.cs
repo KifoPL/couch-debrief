@@ -62,8 +62,6 @@ public sealed record Settings
     public bool SaveReminder { get; init; }
     /// <summary>The one-time offer on the dashboard was answered, or the switch in Settings was used.</summary>
     public bool SaveReminderAsked { get; init; }
-    /// <summary>The game writes the replay file only when the player leaves the match (see <c>SaveReminder.LandsOnLeave</c>).</summary>
-    public bool ReplaysLandOnLeave { get; init; }
 
     /// <summary>The rate Rocket League's Stats API had before the app turned it on, to put back later. Null: the app did not turn it on.</summary>
     public string? StatsApiPreviousRate { get; init; }
