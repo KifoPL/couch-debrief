@@ -1,5 +1,6 @@
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
@@ -99,6 +100,113 @@ public sealed class SettingsTests : IDisposable
         Assert.True(cancelled);
         Assert.Null(saved);
         Assert.Equal(CoachTone.Honest, original.CoachTone);
+    }
+
+    [Fact]
+    public void A_file_from_before_the_save_reminder_loads_with_it_off_and_not_asked()
+    {
+        File.WriteAllText(_path, """{ "CoachFirstName": "Agnes" }""");
+        Assert.True(Settings.Load(_path) is { SaveReminder: false, SaveReminderAsked: false, ReplaysLandOnLeave: false });
+
+        var on = new Settings { SaveReminder = true, SaveReminderAsked = true, ReplaysLandOnLeave = true };
+        on.Save(_path);
+        Assert.Equal(on, Settings.Load(_path));
+    }
+
+    /// <summary>The Settings window over an app whose save of the reminder ends like this.</summary>
+    static (SettingsViewModel Vm, MainViewModel App, List<Settings> Saved) Reminder(Settings now, StatsApiSetupResult result = StatsApiSetupResult.Ok, bool otherNeeds = false)
+    {
+        MainViewModel app = null!;
+        app = new MainViewModel(now) { ApplySettings = wanted => (result, result == StatsApiSetupResult.Ok ? wanted : app.Settings) };
+        var vm = new SettingsViewModel(now, () => app.Settings) { Updates = app, NeedsStatsApi = s => s.SaveReminder || otherNeeds };
+        var saved = new List<Settings>();
+        vm.Saved += saved.Add;
+        return (vm, app, saved);
+    }
+
+    [Theory]
+    [InlineData(StatsApiSetupResult.NoFolder, "Rocket League's settings folder isn't here yet. Start the game once, then try again.")]
+    [InlineData(StatsApiSetupResult.Locked, "Couldn't change TAStatsAPI.ini. Close Rocket League, then try again.")]
+    [InlineData(StatsApiSetupResult.NotSaved, "Couldn't save your settings. Try again.")]
+    public void A_reminder_that_cannot_be_turned_on_keeps_Settings_open_with_the_reason(StatsApiSetupResult result, string error)
+    {
+        var (vm, app, saved) = Reminder(new(), result);
+        vm.SaveReminder = true;
+        vm.SaveCommand.Execute(null);
+        Assert.Empty(saved);
+        Assert.Equal(error, vm.Error);
+        Assert.False(app.Settings.SaveReminder);
+        vm.SaveReminder = false;
+        Assert.Null(vm.Error);
+    }
+
+    [Fact]
+    public void The_switch_is_saved_and_answers_the_offer()
+    {
+        var (vm, _, saved) = Reminder(new());
+        vm.SaveCommand.Execute(null);
+        Assert.True(saved[^1] is { SaveReminder: false, SaveReminderAsked: false }); // untouched: the offer may still come
+        vm.SaveReminder = true;
+        vm.SaveCommand.Execute(null);
+        Assert.True(saved[^1] is { SaveReminder: true, SaveReminderAsked: true });
+    }
+
+    [Fact]
+    public void The_line_under_the_switch_follows_the_game_while_Settings_is_open()
+    {
+        var (vm, app, _) = Reminder(new() { SaveReminder = true, StatsApiPreviousRate = "0" });
+        var told = new List<string?>();
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.ReminderStatus)) told.Add(vm.ReminderStatus); };
+        Assert.Equal("On. It starts with Rocket League.", vm.ReminderStatus);
+        app.StatsApi = StatsApiStage.NeedsRestart;
+        app.StatsApi = StatsApiStage.Connecting;
+        Assert.False(vm.ReminderIsProblem);
+        app.StatsApi = StatsApiStage.NoAnswer;
+        Assert.True(vm.ReminderIsProblem);
+        app.StatsApi = StatsApiStage.Connected;
+        Assert.Equal(["Restart Rocket League to finish.", "Connecting to Rocket League…",
+            "Rocket League isn't sending match events. Restart the game. If that doesn't help, turn this off, save, and turn it on again.",
+            "On. John speaks up on the score screen if you forget."], told);
+        vm.SaveReminder = false;
+        Assert.Equal("Rocket League goes back to its old setting the next time it starts.", vm.ReminderStatus);
+
+        vm.Closed();
+        told.Clear();
+        app.StatsApi = StatsApiStage.GameClosed;
+        Assert.Empty(told); // a closed window lets go of the app
+    }
+
+    [Fact]
+    public void The_line_says_what_Save_does_to_the_game_only_when_it_does_something()
+    {
+        var (vm, app, _) = Reminder(new());
+        Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+        vm.SaveReminder = true;
+        Assert.Equal("Save changes one setting in Rocket League's TAStatsAPI.ini and keeps the rest.", vm.ReminderStatus);
+        app.GameRunning = true;
+        Assert.EndsWith(" Restart the game after that.", vm.ReminderStatus);
+
+        // Another feature needs the game's events too, on or off.
+        foreach (var on in new[] { false, true })
+        {
+            (vm, _, _) = Reminder(new() { SaveReminder = on, StatsApiPreviousRate = "0" }, otherNeeds: true);
+            vm.SaveReminder = !on;
+            Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+        }
+        // The player's own rate stays, so there is nothing to go back to.
+        (vm, _, _) = Reminder(new() { SaveReminder = true });
+        vm.SaveReminder = false;
+        Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+    }
+
+    [Fact]
+    public void A_yes_on_the_dashboard_while_Settings_is_open_survives_its_Save()
+    {
+        var (vm, app, saved) = Reminder(new());
+        app.AnswerReminderCommand.Execute(true);
+        Assert.True(vm.SaveReminder);
+        vm.SaveCommand.Execute(null);
+        Assert.True(saved[^1].SaveReminder);
     }
 
     [Fact]

@@ -512,7 +512,7 @@
                 </StackPanel>
 
                 <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Replay folder" />
+                    <TextBlock Classes="label" Text="Replays" />
                     <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
                         <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseReplayFolderCommand}" />
@@ -522,6 +522,14 @@
                                IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                     <TextBlock Classes="muted" TextWrapping="Wrap" Text="Where the game saves replays. A change takes effect when you save."
                                IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                    <StackPanel Spacing="4" Margin="0,8,0,0">
+                        <ToggleSwitch IsChecked="{Binding SaveReminder}" AutomationProperties.Name="Remind me to save the replay"
+                                      OnContent="Remind me to save the replay" OffContent="Remind me to save the replay" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}" AutomationProperties.LiveSetting="Polite"
+                                   IsVisible="{Binding !ReminderIsProblem}" />
+                        <TextBlock Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}"
+                                   AutomationProperties.LiveSetting="Polite" IsVisible="{Binding ReminderIsProblem}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Which version this is, and the update state in one line with its one action. -->

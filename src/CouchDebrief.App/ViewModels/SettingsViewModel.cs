@@ -26,6 +26,7 @@ public partial class SettingsViewModel : ViewModelBase
         InitProvider(settings);
         InitCopilot(settings);
         InitChatGpt(settings);
+        SaveReminder = _reminderWas = settings.SaveReminder;
     }
 
     /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
@@ -51,8 +52,13 @@ public partial class SettingsViewModel : ViewModelBase
     public event Action<Settings>? Saved;
     public event Action? Cancelled;
 
-    /// <summary>The app's version and update state for the Version section; null hides it (Settings built alone, as in tests).</summary>
-    public MainViewModel? Updates { get; init; }
+    /// <summary>The app's version and update state for the Version section, and where the save reminder stands; null hides the section
+    /// (Settings built alone, as in tests).</summary>
+    public MainViewModel? Updates
+    {
+        get;
+        init { field = value; value?.PropertyChanged += OnAppChanged; }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(HeName), nameof(SheName), nameof(TheyName))]
@@ -101,8 +107,10 @@ public partial class SettingsViewModel : ViewModelBase
         var (playerId, playerName, picked) = PlayerToSave(now);
         var copilot = CopilotToSave(now);
         var gpt = ChatGptToSave(now);
-        Saved?.Invoke(now with
+        var wanted = now with
         {
+            SaveReminder = SaveReminder,
+            SaveReminderAsked = now.SaveReminderAsked || ReminderChanged,
             PlayerId = playerId,
             PlayerName = playerName,
             PlayerPicked = picked,
@@ -124,6 +132,8 @@ public partial class SettingsViewModel : ViewModelBase
             ChatGptTokenProtected = gpt.Token,
             ChatGptEmail = gpt.Email,
             ChatGptPlanUsage = gpt.PlanUsage,
-        });
+        };
+        if (Updates?.TrySave(ref wanted) is { } problem) { Error = problem; return; }
+        Saved?.Invoke(wanted);
     }
 }

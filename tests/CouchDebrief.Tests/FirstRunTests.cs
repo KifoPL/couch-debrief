@@ -50,6 +50,21 @@ public sealed class FirstRunTests : IDisposable
         Assert.True(again.StartupAsked);
     }
 
+    /// <summary>A first run with old replays: start with Windows, then the goal, then the reminder. Never two at once.</summary>
+    [Fact]
+    public void The_dashboard_asks_one_thing_at_a_time()
+    {
+        var vm = GoalFixture.Vm(GoalFixture.Before(), () => GoalFixture.Now);
+        vm.Settings = vm.Settings with { StartupAsked = false };
+        Assert.True(vm is { AskStartup: true, GoalOffered: false, ReminderOffered: false, ShowNextGame: true }); // the plain strip stays
+        vm.AnswerStartupCommand.Execute(false);
+        Assert.True(vm is { AskStartup: false, GoalOffered: true, ReminderOffered: false });
+        vm.StartGoalCommand.Execute(null);
+        Assert.True(vm is { AskStartup: false, GoalOffered: false, ReminderOffered: true });
+        vm.AnswerReminderCommand.Execute(false);
+        Assert.False(vm.ReminderAsCard);
+    }
+
     [Fact]
     public void The_startup_scan_says_how_far_it_is()
     {
