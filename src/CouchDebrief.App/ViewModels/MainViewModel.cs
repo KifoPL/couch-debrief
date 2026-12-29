@@ -22,6 +22,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     public DateTime Saved { get; init; }
     /// <summary>The replay file, so it can be read again for a newly picked player.</summary>
     public string? Path { get; init; }
+    /// <summary>Put back from the history rather than read live, so it follows the history when old games are counted again.</summary>
+    internal bool FromHistory { get; init; }
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ConcededRows), nameof(HasConceded), nameof(ConcededLabel), nameof(ConcededNote), nameof(HasConcededNote),
         nameof(ConcededMissing), nameof(HasConcededMissing))]
@@ -780,16 +782,39 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             var at = Dashboard.PlayedAt(g) ?? Clock();
             var e = new ReplayEntry(Clock24(at), GameNotes.Headline(g))
             {
-                Saved = at, Path = ReplayPath(g.File), Game = g, Details = GameNotes.Details(g), IsWin = g.Result == "W",
-                Vs = Baseline.Compare(g, [.. all.Where(h => Dashboard.PlayedAt(h) <= at)]),
+                Saved = at, Path = ReplayPath(g.File), IsWin = g.Result == "W", FromHistory = true,
             };
-            e.Call = GameCall.For(g, e.Vs, FocusFor(g));
+            ShowNumbers(e, g, all);
             if (Debriefs.Game(g.File)?.Take is { } take) { e.Take = take; e.TakeState = TakeState.Ready; }
             var i = 0;
             while (i < Replays.Count && Replays[i].Saved > at) i++; // newest first, also between games saved in this run
             Replays.Insert(i, e);
         }
         if (Replays.Count > 0 && (Latest is null || Replays[0].Saved > Latest.Saved)) Latest = Replays[0];
+    }
+
+    /// <summary>Everything on a card that comes from the history: the game's numbers, its goals against and how it compares with the games up to it.</summary>
+    void ShowNumbers(ReplayEntry e, RocketLeagueMetrics g, IReadOnlyList<RocketLeagueMetrics> all)
+    {
+        e.Game = g;
+        e.Details = GameNotes.Details(g);
+        e.Vs = Baseline.Compare(g, [.. all.Where(h => Dashboard.PlayedAt(h) <= e.Saved)]);
+        e.Call = GameCall.For(g, e.Vs, FocusFor(g));
+    }
+
+    /// <summary>
+    /// Saved games were counted again: the cards put back from the history, and their summary's numbers, show what the next start would.
+    /// The coach's words stay as he said them.
+    /// </summary>
+    public void ShowRecounted()
+    {
+        var all = History.AllGames();
+        var cards = Replays.Where(r => r.FromHistory && r.Game is not null).ToList();
+        if (cards.Count == 0) return;
+        foreach (var e in cards) ShowNumbers(e, all.FirstOrDefault(g => g.File == e.Game!.File) ?? e.Game!, all);
+        if (Summary is not { } s) return;
+        // Not a game saved since the session ended: the summary is not about it.
+        Summary = Baseline.Session([.. SessionGames().Where(g => !(Dashboard.PlayedAt(g) > _sessionEnd))], [.. all.Where(g => Dashboard.PlayedAt(g) < SessionStart)], s.Played, CallOf);
     }
 
     /// <summary>Times on cards: always 24-hour with a colon, whatever the machine's time separator.</summary>

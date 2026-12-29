@@ -30,6 +30,9 @@ public static partial class CoachPrompt
         var goalApplies = beside && (ReplaySet.HasTeammates(game.TeamSize) || !ReplaySet.TeammateKeys.Contains(goal!));
         var rules = "Give your take on this one game in one or two short sentences: 30 words at most, under 220 characters. Leave things out to fit. "
                              + (beside ? BesideGoal("this game", goalApplies) : Rules(call));
+        // One extra topic at most: a loss on the teammate has its story, and next to a goal the fix is already the second thing.
+        var team = call.OnTeammate || goal is not null && !call.NothingToFix ? null : usual?.Team;
+        if (team is not null) rules += TeamRules(team, call);
         var stats = new Dictionary<string, object>
         {
             ["result"] = game.Result == "W" ? "win" : "loss",
@@ -47,6 +50,12 @@ public static partial class CoachPrompt
             stats["usual_games"] = usual.UsualCount;
             foreach (var s in usual.Stats)
                 if (s.Usual is { } u) stats[$"usual_{s.Key}"] = Math.Round(u, 1);
+        }
+        if (team is not null)
+        {
+            stats["noticed"] = team.Key;
+            stats[team.Key] = Math.Round(team.This);
+            stats[$"usual_{team.Key}"] = Math.Round(team.Usual);
         }
         // A take that corrects nothing carries no number that invites a correction: a count of mistakes stays only when it is 0 or
         // the player's usual game shows it was no worse. Whiffs have no usual.
@@ -96,6 +105,16 @@ public static partial class CoachPrompt
              + "That's the story, so commiserate and make clear this loss isn't on them. Use one or two numbers from the stats. "
              + AboutTeammate + NoAdvice,
     };
+
+    /// <summary>Spacing or rotation, only in a game where it was far from usual, so no other prompt mentions it.</summary>
+    static string TeamRules(TeamNote team, GameCall call) =>
+        " noticed names one more thing that was unusual: how the team lined up. "
+        + (call.NothingToFix
+            ? "You may build the take on it, or leave it out. If you use it, say it as something the team did together: a plain fact, not a mistake, and still no advice. "
+            : "Use it in place of a second number only if it goes with the stat in fix, or else leave it out. The advice stays about fix. ")
+        + (team.Key == Baseline.TeamAhead
+            ? "pct_team_ahead: percent of play when the player and every teammate were ahead of the ball, so nobody was back behind it."
+            : "teammate_distance_cars: average distance to the nearest teammate, in car lengths. Closer or further apart isn't better or worse by itself.");
 
     const string AboutTeammate = "Say what the teammate did in this game and nothing more: no name, no insult, no guess at why, no verdict on how good they are. ";
 

@@ -32,7 +32,7 @@ static class DashboardFixture
         {
             File = $"{playedAt:yyyyMMddHHmmss}{(teamSize == 2 ? "" : teamSize)}{(win ? "W" : "L")}.replay", Date = playedAt.ToString("yyyy-MM-dd HH-mm-ss"),
             Map = "Stadium_P", Me = "me", Result = win ? "W" : "L", Score = win ? "3-1" : "1-3", LengthSeconds = length,
-            TeamSize = teamSize, MyTeam = 0, Conceded = [], Players = players,
+            TeamSize = teamSize, MyTeam = 0, Conceded = [], Counting = RocketLeagueMetrics.CurrentCounting, Players = players,
         };
     }
 

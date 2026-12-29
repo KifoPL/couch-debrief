@@ -59,7 +59,7 @@ public sealed partial class GoalStore
                 try { s = JsonSerializer.Deserialize(text, GoalJson.Default.Store); }
                 catch (Exception e) when (e is JsonException or NotSupportedException or ArgumentException) { s = null; }
                 if (s is not { Version: 1 } || s.Goal is { } g && !Usable(g))
-                    File.Copy(_path, _path + ".bad", overwrite: true); // damaged or from a newer version: kept before the next write replaces it
+                    AtomicFile.KeepDamaged(_path); // damaged or from a newer version: kept before the next write replaces it
                 else if (s.PlayerId is null || _player is null || s.PlayerId == _player) (_player, _goal) = (s.PlayerId ?? _player, s.Goal);
             }
             Unread = false;

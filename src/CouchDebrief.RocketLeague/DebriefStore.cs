@@ -109,7 +109,7 @@ public sealed partial class FileDebriefStore : IDebriefStore
         if (s is not { Version: 1 })
         {
             // Corrupt or from a newer version: keep a copy before the next write replaces it.
-            try { File.Copy(path, path + ".bad", overwrite: true); }
+            try { AtomicFile.KeepDamaged(path); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new(path, playerId, readOnly: true, busy); }
             return new(path, playerId, busy: busy);
         }

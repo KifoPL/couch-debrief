@@ -56,7 +56,17 @@ public class PythonParityTests
     }
 
     static readonly Lazy<Task<IReadOnlyList<RocketLeagueMetrics>>> Games =
-        new(() => ReplaySet.AnalyzeAsync(Paths(Dir), Me));
+        new(async () =>
+        {
+            // The app leaves out the time after a goal; here it is counted as the script does, so every other number must still match.
+            var games = new List<(RocketLeagueMetrics, DateTime)>();
+            foreach (var path in Paths(Dir).Order(StringComparer.Ordinal))
+            {
+                using var doc = await Rrrocket.ParseAsync(path);
+                if (ReplayAnalyzer.Analyze(doc.RootElement, Path.GetFileName(path), Me, likeTheScript: true) is { } g) games.Add((g, File.GetLastWriteTimeUtc(path)));
+            }
+            return ReplaySet.Select(games);
+        });
 
     [ReplayFact]
     public async Task Every_per_game_number_equals_the_python_output()
@@ -79,7 +89,7 @@ public class PythonParityTests
             foreach (var p in players)
             {
                 var metrics = p.Value.EnumerateObject().ToList();
-                Assert.Equal(metrics.Select(m => m.Name), g.Players[p.Name].Keys);
+                Assert.Equal(metrics.Select(m => m.Name), g.Players[p.Name].Keys.Where(k => k is not (Baseline.TeamDistance or Baseline.TeamAhead)));
                 foreach (var m in metrics.Where(m => !Tuned.Contains(m.Name)))
                     Assert.True(m.Value.GetDouble() == g.Players[p.Name][m.Name],
                         $"{g.File} {p.Name} {m.Name}: python {m.Value.GetDouble()}, C# {g.Players[p.Name][m.Name]}");

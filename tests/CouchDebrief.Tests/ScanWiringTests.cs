@@ -125,6 +125,24 @@ public class ScanWiringTests
         Assert.Equal((1, 1), (rig.Takes, rig.Verdicts));
     });
 
+    /// <summary>A replay folder that goes away during the scan (a drive, a sync tool) is not a folder of bad replays: they are read when it is back.</summary>
+    [Fact]
+    public Task Replays_that_vanish_during_the_scan_are_read_when_they_are_back() => Ui(() =>
+    {
+        using var rig = new Rig("epic:k");
+        var (path, read) = (rig.Save(13), rig.App.ReadReplay);
+        rig.App.ReadReplay = (p, _, _) => { File.Delete(p); throw new FileNotFoundException(p); };
+        rig.Scan();
+        rig.Settle();
+        Assert.False(rig.Vm.History.Knows(path));
+
+        rig.App.ReadReplay = read;
+        rig.Save(13);
+        rig.Scan();
+        rig.Settle();
+        Assert.True(rig.Vm.History.Holds("13.replay"));
+    });
+
     [Fact]
     public Task A_folder_that_stays_locked_gets_one_try_per_saved_replay() => Ui(() =>
     {

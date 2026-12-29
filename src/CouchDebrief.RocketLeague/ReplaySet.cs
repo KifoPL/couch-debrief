@@ -95,11 +95,19 @@ public static class ReplaySet
     /// The same match saved twice: same players and score, recorded length within 30 s (rl_analyze.py's rule), and, unlike
     /// the script, played at the same time when both replays carry a date, so a rematch with the same score still counts.
     /// One copy may carry a UTC date instead of a local one, so a gap of exactly the local UTC offset also matches.
+    /// A car seen only between a goal and the next kickoff has no row in the newer counting (<see cref="RocketLeagueMetrics.Counting"/>),
+    /// so against an older one its players may be fewer, never others.
     /// </summary>
     public static bool SameMatch(RocketLeagueMetrics a, RocketLeagueMetrics b) =>
         a.Score == b.Score && Math.Abs(a.LengthSeconds - b.LengthSeconds) <= 30
-        && a.Players.Count == b.Players.Count && a.Players.Keys.All(b.Players.ContainsKey)
+        && SamePlayers(a, b)
         && SameTime(Dashboard.PlayedAt(a), Dashboard.PlayedAt(b));
+
+    static bool SamePlayers(RocketLeagueMetrics a, RocketLeagueMetrics b)
+    {
+        var (older, newer) = a.Counting <= b.Counting ? (a.Players, b.Players) : (b.Players, a.Players);
+        return newer.Keys.All(older.ContainsKey) && (a.Counting != b.Counting || a.Players.Count == b.Players.Count);
+    }
 
     // Shorter than any match, so a rematch never fits; long enough for copies whose dates differ by a little.
     internal static readonly TimeSpan Slack = TimeSpan.FromMinutes(3);

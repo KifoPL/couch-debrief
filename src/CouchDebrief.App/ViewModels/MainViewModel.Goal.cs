@@ -69,12 +69,16 @@ public partial class MainViewModel
         SavedGoal.ReadAgain();
         if (Goal is not { Result: null } goal) return;
         var history = History.Games(goal.Mode);
-        if (goal.BaselineOpen && AllRead) SavedGoal.Save(goal = Goals.CloseBaseline(goal, history));
+        var old = goal.Counting < RocketLeagueMetrics.CurrentCounting;
+        if (old && AllRead && Goals.Recount(goal, history, History.Holds) is { } again) { SavedGoal.Save(goal = again); old = false; }
+        if (goal.BaselineOpen && AllRead && !old) SavedGoal.Save(goal = Goals.CloseBaseline(goal, history));
         var games = Goals.Played(goal, history, History.Holds);
-        // Until everything is read, these may not be the first 15.
-        if (games.Count == Goals.Length && AllRead)
+        // Until everything is read, these may not be the first 15. Still counted the old way by then: it ends without a comparison,
+        // unless the saved games could not be read this run, for the next start may do better.
+        if (games.Count == Goals.Length && AllRead && !(old && History.Unread))
         {
-            SavedGoal.Save(goal with { Games = games, Result = Goals.Judge(Goals.Stat(goal.Stat), goal.Baseline, games) });
+            goal = goal with { Mixed = old };
+            SavedGoal.Save(goal with { Games = games, Result = Goals.Judge(goal, games) });
             GoalEnding = false;
         }
         else if (!games.SequenceEqual(goal.Games)) SavedGoal.Save(goal with { Games = games });
@@ -202,7 +206,7 @@ public partial class MainViewModel
     void StartGoal()
     {
         if (Goal is not null || SavedGoal.Unread || PickedGoal is not { } o) return;
-        SavedGoal.Save(new Goal(o.Stat.Key, Mode, Clock(), o.Baseline) { BaselineOpen = !AllRead });
+        SavedGoal.Save(new Goal(o.Stat.Key, Mode, Clock(), o.Baseline) { BaselineOpen = !AllRead, Counting = RocketLeagueMetrics.CurrentCounting });
         NewOffer();
         Refresh();
     }

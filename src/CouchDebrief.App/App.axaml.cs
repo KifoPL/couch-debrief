@@ -279,12 +279,23 @@ public partial class App : Application
         try
         {
             var folder = game.ReplayFolder;
-            if (!Directory.Exists(folder) || !CanRead()) { completed = true; return; } // nothing to read is all read
+            if (!Directory.Exists(folder)) return; // a drive or Documents that is away for now: the next saved replay starts another scan
+            if (!CanRead()) { completed = true; return; } // nothing to read is all read
             var files = new DirectoryInfo(folder).GetFiles(game.ReplayFilter)
                 .Where(f => f.LastWriteTime > DateTime.Now.AddDays(-120))
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
-            if (files.Count == 0) { completed = true; return; }
+            // Games read before the counting changed, of any age; the ones read below are new and already right.
+            Task<bool> Recount(string player)
+            {
+                Dispatcher.UIThread.Post(() => _vm!.Scan = null); // the new replays are in; this part shows no progress
+                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct);
+            }
+            if (files.Count == 0)
+            {
+                completed = _vm!.Settings.PlayerId is not { } known || await Recount(known);
+                return;
+            }
             var unread = files.Count(f => !history.Knows(f.Name));
 
             var id = _vm!.Settings.PlayerId;
@@ -314,7 +325,7 @@ public partial class App : Application
             _vm.Debriefs.SetPlayer(id);
             _vm.SavedGoal.SetPlayer(id);
 
-            var added = 0;
+            var (added, gone) = (0, false);
             if (unread > 0) Dispatcher.UIThread.Post(() => _vm.Scan = (0, unread));
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
             {
@@ -327,14 +338,14 @@ public partial class App : Application
                     if (played is not null) history.Add(played, f.LastWriteTimeUtc);
                     else history.Skip(f.Name, id);
                 }
-                catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
+                catch (Exception e) when (e is not OperationCanceledException) { if (File.Exists(f.FullName)) history.Skip(f.Name, id); else gone = true; }
                 var done = ++added;
                 Dispatcher.UIThread.Post(() => _vm.Scan = (done, unread));
                 if (done % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
             }
             history.Save();
             Dispatcher.UIThread.Post(Landed);
-            completed = true;
+            completed = await Recount(id) && !gone; // when not, the next saved replay starts another scan
         }
         catch (OperationCanceledException) { }
         finally { Dispatcher.UIThread.Post(() => _vm!.EndScan(completed && !ct.IsCancellationRequested)); } // cancelled since: a newer scan is on its way
