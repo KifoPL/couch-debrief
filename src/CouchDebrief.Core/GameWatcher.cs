@@ -67,6 +67,11 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
     /// <summary>Reports the touched replays that stopped growing; the rest wait for the next change or check.</summary>
     public void Flush(DateTime nowUtc)
     {
+        lock (_seen) FlushLocked(nowUtc); // one at a time: two at once would report a replay twice, or break the set
+    }
+
+    void FlushLocked(DateTime nowUtc)
+    {
         string[] touched;
         lock (_pending) touched = [.. _pending];
         foreach (var file in touched)
