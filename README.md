@@ -20,6 +20,7 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with the c
 4. Your coach turns the stats into a couple of blunt, useful lines.
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
    When Rocket League closes, John sums up the session against that baseline.
+6. Open "goals against" on a game to see each one: when it went in, where you and your teammate were, and your boost. No AI needed.
 
 Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
 

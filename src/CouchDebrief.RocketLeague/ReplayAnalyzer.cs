@@ -7,11 +7,19 @@ namespace CouchDebrief.RocketLeague;
 /// <summary>Where the coached player stood when the other team scored. Y is mirrored so the own goal is at -5120.</summary>
 public sealed record ConcededGoal(int TimeSeconds, int MyY, int DistOwnGoal, int MyBoost, bool LastBack, int? MateY);
 
+/// <summary>
+/// One goal against, also when the coached player had no car on the pitch (<paramref name="Where"/> is null then).
+/// <paramref name="BoostKnown"/>: <see cref="ConcededGoal.MyBoost"/> is 0 both for an empty tank and for no reading.
+/// </summary>
+public sealed record ConcededMoment(int TimeSeconds, ConcededGoal? Where, bool BoostKnown, bool Demolished = false);
+
 public sealed record RocketLeagueMetrics : ReplayMetrics
 {
     public required int? TeamSize { get; init; }
     public required int MyTeam { get; init; }
     public required IReadOnlyList<ConcededGoal> Conceded { get; init; }
+    /// <summary>Every goal known to be against, also the ones <see cref="Conceded"/> leaves out; null in games cached before this existed.</summary>
+    public IReadOnlyList<ConcededMoment>? ConcededMoments { get; init; }
 }
 
 /// <summary>
@@ -67,6 +75,8 @@ public static class ReplayAnalyzer
     // Longest seen from someone who kept playing: 12 s. After a goal nothing counts until the next kickoff is hit.
     const double IdleRadius = 150;     // uu
     const double IdleMin = 10;         // s, shorter stops are normal play
+
+    const double RespawnTime = 3;      // s, a demolished car is off the pitch this long
 
     const string Ball = "Archetypes.Ball.Ball_Default", Car = "Archetypes.Car.Car_Default";
 
@@ -134,7 +144,7 @@ public static class ReplayAnalyzer
         var boostCompVal = new OrderedDictionary<int, double>();
 
         var acc = new OrderedDictionary<string, Acc>();
-        var scoredAgainst = new List<(double Time, int? Team, OrderedDictionary<string, (int? Team, Vec Pos, double Boost)> Snap)>();
+        var scoredAgainst = new List<(double Time, int? Team, OrderedDictionary<string, (int? Team, Vec Pos, double Boost)> Snap, bool BoostKnown, bool Demolished)>();
         bool live = false;
         double liveStart = 0, firstTime = 0, lastTouchAny = -1e9;
         int[] teamScore = [0, 0];
@@ -148,7 +158,12 @@ public static class ReplayAnalyzer
         var lastDodge = new Dictionary<string, double>();         // name -> time a flip last started
         var lastJump = new Dictionary<string, double>();          // name -> time a jump or double jump last started
         var demos = new List<double>();                           // times of demolitions
-        var demolished = new HashSet<int>();                      // cars already demolished (keyframes repeat the attribute)
+        var demolished = new HashSet<int>();                      // cars that reported a demolition without a victim we know
+        var demosSeen = new HashSet<string>();                    // reports as sent: keyframes repeat them, a new one has other velocities
+        // for ConcededMoments only, so the script's numbers above stay as they are
+        var boostRead = new HashSet<int>();                       // boost components that reported a value
+        var ownerOfCar = new Dictionary<int, int>();              // car -> PRI, kept after the car is gone
+        (double Time, int Car)? myDemo = null;                    // my last demolition; -1 once that car is deleted
         var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
         (double T, Vec Pos, Vec Vel)? prevBall = null;
         bool inPlay = false, awaitKickoff = false;                // unlike live, not during goal replays and kickoff countdowns
@@ -215,6 +230,8 @@ public static class ReplayAnalyzer
             {
                 var id = d.GetInt32();
                 carState.Remove(id); carPri.Remove(id); compCar.Remove(id); carNose.Remove(id);
+                demolished.Remove(id); boostRead.Remove(id);
+                if (myDemo is var (at, wreck) && wreck == id) myDemo = (at, -1); // my next car can get the same id
             }
             foreach (var u in f.GetProperty("updated_actors").EnumerateArray())
             {
@@ -253,10 +270,11 @@ public static class ReplayAnalyzer
                             else if (ck.Contains("Jump")) lastJump[jn] = now;
                         }
                         break;
-                    case "Engine.Pawn:PlayerReplicationInfo": carPri[id] = Actor(attr); break;
+                    case "Engine.Pawn:PlayerReplicationInfo": carPri[id] = ownerOfCar[id] = Actor(attr); break;
                     case "TAGame.CarComponent_TA:Vehicle": compCar[id] = Actor(attr); break;
                     case "TAGame.CarComponent_Boost_TA:ReplicatedBoost":
                         boostCompVal[id] = attr.GetProperty("ReplicatedBoost").GetProperty("boost_amount").GetInt32() * 100 / 255.0;
+                        boostRead.Add(id);
                         break;
                     case "Engine.PlayerReplicationInfo:PlayerName": PriOf(id).Name = attr.GetProperty("String").GetString(); break;
                     case "Engine.PlayerReplicationInfo:Team": PriOf(id).TeamActor = Actor(attr); break;
@@ -271,7 +289,13 @@ public static class ReplayAnalyzer
                         d.Touches = touches;
                         break;
                     case var o when o.StartsWith("TAGame.Car_TA:ReplicatedDemolish"):
-                        if (demolished.Add(id)) demos.Add(now);
+                        if (!demosSeen.Add(attr.GetRawText())) break;
+                        if (Victim(attr) is int victim && ownerOfCar.TryGetValue(victim, out var owner))
+                        {
+                            demos.Add(now);
+                            if (pri.GetValueOrDefault(owner)?.Name == myName) myDemo = (now, carPri.ContainsKey(victim) ? victim : -1);
+                        }
+                        else if (demolished.Add(id)) demos.Add(now);
                         break;
                 }
             }
@@ -300,7 +324,10 @@ public static class ReplayAnalyzer
                     var d = PriOfCar(car);
                     if (!string.IsNullOrEmpty(d?.Name) && pos is Vec at) snap[d.Name] = (TeamOf(d), at, BoostOfCar(car));
                 }
-                scoredAgainst.Add((now, scoringTeam, snap));
+                scoredAgainst.Add((now, scoringTeam, snap,
+                    BoostKnown: boostRead.Any(c => compCar.TryGetValue(c, out var of) && PriOfCar(of)?.Name == myName),
+                    // no car of mine but the demolished one, in case the replay still lists it
+                    Demolished: myDemo is var (hit, wreck) && now - hit <= RespawnTime && carState.Keys.All(c => c == wreck || PriOfCar(c)?.Name != myName)));
                 continue;
             }
             var dt = f.GetProperty("delta").GetDouble();
@@ -476,9 +503,16 @@ public static class ReplayAnalyzer
 
         var myTeam = acc.TryGetValue(myName, out var mine) ? mine.Team : Int(header[myName], "Team");
         var conceded = new List<ConcededGoal>();
-        foreach (var (time, scoringTeam, snap) in scoredAgainst)
+        var moments = new List<ConcededMoment>();
+        foreach (var (time, scoringTeam, snap, boostKnown, justDemolished) in scoredAgainst)
         {
-            if (scoringTeam == myTeam || !snap.TryGetValue(myName, out var me0)) continue;
+            if (scoringTeam == myTeam) continue;
+            // a goal without a team could be ours, so it is no moment; Conceded counts it, as the script does
+            void Moment(ConcededGoal? where)
+            {
+                if (scoringTeam is not null) moments.Add(new(RoundInt(time - firstTime), justDemolished ? null : where, boostKnown, justDemolished));
+            }
+            if (!snap.TryGetValue(myName, out var me0)) { Moment(null); continue; }
             var sgn = me0.Team == 0 ? 1 : -1;
             var mates = snap.Where(s => s.Value.Team == me0.Team && s.Key != myName).Select(s => s.Value.Pos.Y * sgn).ToList();
             // last back = behind every teammate; MateY is the deepest teammate (the only one in 2v2)
@@ -490,6 +524,7 @@ public static class ReplayAnalyzer
                 MyBoost: RoundInt(me0.Boost),
                 LastBack: mates.Count > 0 && mates.All(m => y < m),
                 MateY: mates.Count > 0 ? RoundInt(mates.Min()) : null));
+            Moment(conceded[^1]);
         }
 
         var stats = new Dictionary<string, IReadOnlyDictionary<string, double>>();
@@ -539,6 +574,7 @@ public static class ReplayAnalyzer
             LengthSeconds = RoundInt(props.TryGetProperty("TotalSecondsPlayed", out var len) ? len.GetDouble() : 0),
             Players = stats,
             Conceded = conceded,
+            ConcededMoments = moments,
         };
     }
 
@@ -564,6 +600,21 @@ public static class ReplayAnalyzer
         bool Any(Func<Vec, bool> near) => near(p0) || near(p1);
         bool nx = Any(p => Math.Abs(p.X) > 3800), ny = Any(p => Math.Abs(p.Y) > 4800), nz = Any(p => p.Z < 160 || p.Z > 1850);
         return (new Vec(nx ? 0 : d.X, ny ? 0 : d.Y, nz ? 0 : d.Z).Length, nx || ny || nz);
+    }
+
+    /// <summary>The demolished car's actor id: a plain number, or an active-actor object in newer replays. Null when the replay does not say.</summary>
+    static int? Victim(JsonElement attr)
+    {
+        if (attr.ValueKind != JsonValueKind.Object) return null;
+        foreach (var shape in attr.EnumerateObject()) // Demolish, DemolishFx or DemolishExtended
+            if (shape.Value.ValueKind == JsonValueKind.Object && shape.Value.TryGetProperty("victim", out var v))
+                return v.ValueKind switch
+                {
+                    JsonValueKind.Number => v.GetInt32(),
+                    JsonValueKind.Object when v.TryGetProperty("actor", out var a) => a.GetInt32(),
+                    _ => null,
+                };
+        return null;
     }
 
     static int Actor(JsonElement attr) => attr.GetProperty("ActiveActor").GetProperty("actor").GetInt32();

@@ -53,6 +53,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - Primary button: Shell fill, Ink text. One primary per surface.
 - Quiet button (Settings): transparent pill, Seam border, Paper text, Cushion on hover; same shape as the period pills.
 - Link button: Shell text, underline on hover. Secondary actions such as "Add an AI key" in the empty state.
+- Goals against (session card): a disclosure, a small muted chevron and "4 goals against" in 13 px semibold Paper, underline on hover and focus; a toggle, so a screen reader hears whether it is open. Opens in place: one row per goal between Seam lines, the time into the replay muted in the card's 64 px time column, one plain sentence on the right. Facts only, by rule, the same in every tone; no jokes, no advice, no AI. Without a list, one muted line says why ("No goals against."). Always "goals against", never "goals" alone: "Goal" is the 15-game goal. Under John's bubble the link "See the 4 goals against" comes first, before Copy; it opens the newest game's list, scrolls the card into sight and moves the focus there. Gone with a session summary; the link row is hidden when it is empty.
 - Period pills: Seam outline; checked is filled Shell with Ink text.
 - Mode pills: "2v2 · 3v3 · 1v1", only the modes you have played, in that order, 12 px before the period pills and styled like them. Hidden when there is only one mode. Open on the newest game's mode; everything below them is that mode, except "Played today" and the day bars.
 - Focus: 2 px Paper ring on every custom control.
@@ -94,6 +95,7 @@ Losses are never coral. Meaning never rests on colour alone: dots carry W/L and 
 - The one exception is John himself (the dashboard header, 168 x 126): real character animation, approved in issue #12. He plays the clips of the issue #12 prototype (approved GIFs in `tests/CouchDebrief.Tests/Fixtures/john-gifs/`) through `src/CouchDebrief.App/John/`: idle he sits and breathes, blinks, glances around, follows the cursor with his eyes, dozes off after a while and wakes with a start when the cursor goes over him; watching, taking notes, roasting (per coach tone) and proud are reactions with anticipation, squash and stretch, follow-through and an in, loop and out. Never a cut or a crossfade between faces; where a clip jumps, the pose blends over 220 ms.
 - John animates only while the window is shown; with Windows animations off he holds the still pose of his state and nothing loops. The tray icon swaps faces on state changes and never animates.
 - The Tonight strip arrives with a fade + 8 px rise over 200 ms; John's session summary settles into his bubble with the take animation.
+- Opening the goals against: the chevron turns in 160 ms, the rows fade in with an 8 px rise over 200 ms; neither with animations off.
 - Settings: own window, sections with a label each, sticky Save/Cancel bar.
 
 ## Not yet decided
