@@ -49,6 +49,19 @@ public partial class MainViewModel
     /// first, so a cancelled one leaves a gap.</summary>
     public bool HistoryRead { get; set; }
 
+    /// <summary>Saved games still have to be read again, which waits until Rocket League is closed. Only a goal that needs them waits too.</summary>
+    public bool RecountWaits { get; set; }
+    /// <summary>Starts another scan of the replay folder. The app wires it.</summary>
+    public Action? Rescan { get; init; }
+
+    /// <summary>Goes on with the waiting games once the game is closed. The session's last replay is read first, or the scan would read it too.</summary>
+    public void RecountIfClosed()
+    {
+        if (!RecountWaits || GameRunning || _analysing > 0 || Rescan is null) return;
+        RecountWaits = HistoryRead = false; // the scan says anew
+        Rescan();
+    }
+
     /// <summary>The scan is over; only one that was <paramref name="completed"/> lets a goal's baseline or verdict be decided.</summary>
     public void EndScan(bool completed)
     {
@@ -70,12 +83,13 @@ public partial class MainViewModel
         if (Goal is not { Result: null } goal) return;
         var history = History.Games(goal.Mode);
         var old = goal.Counting < RocketLeagueMetrics.CurrentCounting;
-        if (old && AllRead && Goals.Recount(goal, history, History.Holds) is { } again) { SavedGoal.Save(goal = again); old = false; }
-        if (goal.BaselineOpen && AllRead && !old) SavedGoal.Save(goal = Goals.CloseBaseline(goal, history));
+        var recounted = AllRead && !RecountWaits;
+        if (old && recounted && Goals.Recount(goal, history, History.Holds) is { } again) { SavedGoal.Save(goal = again); old = false; }
+        if (goal.BaselineOpen && recounted && !old) SavedGoal.Save(goal = Goals.CloseBaseline(goal, history));
         var games = Goals.Played(goal, history, History.Holds);
         // Until everything is read, these may not be the first 15. Still counted the old way by then: it ends without a comparison,
         // unless the saved games could not be read this run, for the next start may do better.
-        if (games.Count == Goals.Length && AllRead && !(old && History.Unread))
+        if (games.Count == Goals.Length && (old || goal.BaselineOpen ? recounted : AllRead) && !(old && History.Unread))
         {
             goal = goal with { Mixed = old };
             SavedGoal.Save(goal with { Games = games, Result = Goals.Judge(goal, games) });
@@ -143,6 +157,7 @@ public partial class MainViewModel
     {
         null => null,
         { Result: not null } => "your goal's done. The verdict's right below.",
+        { Games.Count: Goals.Length } => $"your goal's {Goals.Length} games are in. The verdict comes next.",
         { Games.Count: 0 } => "your goal starts with the next one.",
         { Games.Count: var n } => $"you're {n} {(n == 1 ? "game" : "games")} into your goal. Back to it.",
     };
@@ -161,6 +176,7 @@ public partial class MainViewModel
     public string GoalAsk => PickedGoal is { } o ? $"{o.Stat.Aim} over your next {Goals.Length} saved games?" : "";
     public string GoalCount => $"{GoalPlayed} of {Goals.Length} games";
     public string GoalSoFar => GoalNow is not var (s, before, now) ? ""
+        : Goal!.Counting < RocketLeagueMetrics.CurrentCounting ? $"{Goals.Format(s, before)}{(s.Percent ? "" : " a game")} before." // new games are counted another way
         : GoalPlayed < Goals.FirstLook || now is not { } sofar
             ? $"{Goals.Format(s, before)}{(s.Percent ? "" : " a game")} before. Too early to compare."
             : $"{Goals.Format(s, sofar)}{(s.Percent ? "" : " a game")} so far, {Goals.Format(s, before)} before.";
@@ -206,7 +222,7 @@ public partial class MainViewModel
     void StartGoal()
     {
         if (Goal is not null || SavedGoal.Unread || PickedGoal is not { } o) return;
-        SavedGoal.Save(new Goal(o.Stat.Key, Mode, Clock(), o.Baseline) { BaselineOpen = !AllRead, Counting = RocketLeagueMetrics.CurrentCounting });
+        SavedGoal.Save(new Goal(o.Stat.Key, Mode, Clock(), o.Baseline) { BaselineOpen = !AllRead || RecountWaits, Counting = RocketLeagueMetrics.CurrentCounting });
         NewOffer();
         Refresh();
     }

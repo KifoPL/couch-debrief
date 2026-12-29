@@ -191,6 +191,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         else { _sessionEnd = Clock(); _ = EndSession(); }
         if (!value && !DownloadsDuringGame) FetchRuntimeIfNeeded(); // it waited for the game to close
         Refresh();
+        RecountIfClosed();
     }
 
     public bool IsWeek { get => Period == DashboardPeriod.Week; set { if (value) Period = DashboardPeriod.Week; } }
@@ -571,6 +572,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     public Task OnPlayerChanged(CancellationToken ct = default)
     {
         _generation++;
+        RecountWaits = false; // those were the old player's games
         var restored = Restored || LastSession;
         Restored = LastSession = false; // a restored session was the old player's: it goes, rather than being read again for the new one
         List<ReplayEntry> tonight = restored ? [] : [.. Replays.Reverse().Where(r => r.Path is not null)]; // oldest first
@@ -676,6 +678,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         if (--_analysing > 0) return;
         if (GoalRunning) Refresh(); // its baseline or verdict waited for the last read, also when that one failed
         if (_summaryWaits) { _summaryWaits = false; _ = EndSession(ct); }
+        RecountIfClosed();
     }
 
     // ---- The session: games saved since Rocket League started, summed up when it closes ----
