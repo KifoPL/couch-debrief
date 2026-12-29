@@ -13,6 +13,7 @@ public partial class App
     internal Func<Settings, bool> SaveSettings = s => s.Save();
     internal Action<Action, TimeSpan> After = (act, wait) => DispatcherTimer.RunOnce(act, wait);
 
+    readonly MatchTracker _matches = new();
     SaveReminder? _reminder;
     internal ReminderWindow? _reminderWindow; // there only while it shows
 
@@ -22,7 +23,7 @@ public partial class App
         if (!_vm!.Settings.SaveReminder) return;
         if (_reminder is null)
         {
-            _reminder = new((act, wait) => After(() => Remind(_ => act()), wait)); // a wait can teach it something too
+            _reminder = new((act, wait) => After(() => Remind(_ => act()), wait), _matches); // a wait can teach it something too
             _reminder.Changed += ShowReminder;
         }
         _reminder.LandsOnLeave = _vm.Settings.ReplaysLandOnLeave;
@@ -46,7 +47,11 @@ public partial class App
 
     internal void OnStatsApiStatus(StatsApiStatus status)
     {
-        if (status != StatsApiStatus.Connected) _reminder?.Reset();
+        if (status != StatsApiStatus.Connected)
+        {
+            _matches.Lost();
+            _reminder?.Reset();
+        }
         ShowStatsApi();
     }
 

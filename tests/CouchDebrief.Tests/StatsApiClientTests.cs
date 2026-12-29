@@ -109,6 +109,12 @@ public sealed class StatsApiClientTests : IDisposable
         Assert.Equal("next", Next().MatchGuid);
     }
 
+    /// <summary>What the real game sends when a saved replay opens: a file name and a date, no match.</summary>
+    [Fact]
+    public void An_opened_replay_has_no_match_guid() =>
+        Assert.Equal(new(StatsApiEventKind.ReplayCreated, "", FileName: "0A1B"),
+            StatsApiClient.Parse("""{"Event":"ReplayCreated","Data":{"FileName":"0A1B","Date":"2026-12-29 21-10"}}"""u8));
+
     [Fact]
     public void Broken_text_is_no_event() =>
         Assert.Null(StatsApiClient.Parse([.. """{"Event":"MatchCreated","Data":{"MatchGuid":"""u8, (byte)'"', 0xFF, .. "\"}}"u8]));
@@ -210,6 +216,7 @@ public sealed class StatsApiClientTests : IDisposable
         _client.Stop();
         using var sent = new MemoryStream();
         await game.GetStream().CopyToAsync(sent).WaitAsync(Patience);
+        Assert.Equal((byte)'\n', sent.ToArray()[^1]); // the game ignores a command without it
         using var command = JsonDocument.Parse(sent.ToArray()); // throws on a second object
         Assert.Equal(["Command", "Data"], command.RootElement.EnumerateObject().Select(p => p.Name));
         Assert.Equal("LoadReplay", command.RootElement.GetProperty("Command").GetString());

@@ -35,12 +35,16 @@ public sealed class SaveReminderTests : IDisposable
     static StatsApiEvent Start(string match = "m1") => new(Kind.MatchCreated, match);
     static StatsApiEvent End(string match = "m1", int winner = 1) => new(Kind.MatchEnded, match, winner);
     static StatsApiEvent Leave(string match = "m1") => new(Kind.MatchDestroyed, match);
-    static StatsApiEvent Watch(string match = "m1") => new(Kind.ReplayCreated, match, FileName: "a.replay");
+    /// <summary>The game writes this when a saved replay opens. It names no match; the two start events of that old match follow.</summary>
+    static StatsApiEvent Opened => new(Kind.ReplayCreated, "", FileName: "a");
+    static StatsApiEvent[] Watch(string match = "m1") => [Opened, new(Kind.MatchInitialized, match), Start(match)];
+    /// <summary>Every jump inside a replay.</summary>
+    static StatsApiEvent[] Seek(string match = "m1") => [Leave(match), Start(match)];
 
     /// <summary>A reminder that heard these events, each with two seconds after it.</summary>
     SaveReminder Heard(params StatsApiEvent[] news)
     {
-        var r = new SaveReminder(After, () => _now);
+        var r = new SaveReminder(After, new(() => _now - DateTime.MinValue), () => _now);
         foreach (var n in news) { r.On(n); Pass(SaveReminder.Grace); }
         return r;
     }
@@ -50,7 +54,7 @@ public sealed class SaveReminderTests : IDisposable
     [Fact]
     public void It_shows_two_seconds_after_the_end_and_not_before()
     {
-        var r = new SaveReminder(After, () => _now);
+        var r = new SaveReminder(After, new(() => _now - DateTime.MinValue), () => _now);
         r.On(Start());
         r.On(new(Kind.MatchInitialized, "m1")); // the second start event of the same match
         r.On(End());
@@ -63,7 +67,7 @@ public sealed class SaveReminderTests : IDisposable
     [Fact]
     public void A_file_before_the_end_or_in_the_two_seconds_keeps_it_quiet()
     {
-        var r = new SaveReminder(After, () => _now);
+        var r = new SaveReminder(After, new(() => _now - DateTime.MinValue), () => _now);
         r.On(Start());
         r.FileLanded(_now);
         r.On(End());
@@ -94,8 +98,10 @@ public sealed class SaveReminderTests : IDisposable
 
     [Fact] public void Quiet_offline() => Quiet(Start(""), End(""));
     [Fact] public void Quiet_without_a_winner() => Quiet(Start(), End(winner: -1));
-    [Fact] public void Quiet_in_a_watched_replay_named_before_it_starts() => Quiet(Watch(), Start(), End());
-    [Fact] public void Quiet_in_a_watched_replay_named_after_it_starts() => Quiet(Start(), Watch(), End());
+    [Fact] public void Quiet_in_a_watched_replay() => Quiet([.. Watch(), End()]);
+    [Fact] public void Quiet_in_a_watched_replay_after_jumps() => Quiet([.. Watch(), .. Seek(), .. Seek(), End()]);
+    [Fact] public void Quiet_in_a_second_replay_opened_from_the_first() => Quiet([.. Watch("m0"), .. Seek("m0"), Leave("m0"), .. Watch(), .. Seek(), End()]);
+    [Fact] public void Quiet_in_the_same_replay_opened_again() => Quiet([.. Watch(), Leave(), .. Watch(), End()]);
     [Fact] public void Quiet_when_the_start_was_not_seen() => Quiet(End());
     [Fact] public void Quiet_when_the_player_left_before_the_end() => Quiet(Start(), Leave(), End());
 
@@ -351,11 +357,85 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(ReminderShows.SaveIt, r.Shows); // m2 has no file of its own
     }
 
+    /// <summary>Straight from the replay, or after leaving it.</summary>
     [Fact]
-    public void Leaving_another_match_does_not_end_the_watched_replay()
+    public void A_live_match_after_a_watched_replay_is_reminded()
     {
-        Assert.Equal(ReminderShows.Nothing, Heard(Watch("seen"), Leave("other"), Start("seen"), End("seen")).Shows);
-        Assert.Equal(ReminderShows.SaveIt, Heard(Watch("seen"), Leave("seen"), Start("seen"), End("seen")).Shows);
+        Assert.Equal(ReminderShows.SaveIt, Heard([.. Watch("old"), .. Seek("old"), End("old"), Start("live"), End("live")]).Shows);
+        Assert.Equal(ReminderShows.SaveIt, Heard([.. Watch("old"), .. Seek("old"), End("old"), Leave("old"), Start("live"), End("live")]).Shows);
+    }
+
+    /// <summary>The match on the score screen has ended, so any guid ends it, also the replay's. The replay and the jumps in it then add no
+    /// card and teach nothing, also when it opens too soon after the match to be told from a live one.</summary>
+    [Theory]
+    [InlineData("m1", 1.2, false, false)]
+    [InlineData("m1", 1.2, false, true)]
+    [InlineData("m1", 1.2, true, false)]
+    [InlineData("m1", 1.2, true, true)]
+    [InlineData("m1", 30, false, false)]
+    [InlineData("m1", 30, false, true)]
+    [InlineData("m1", 30, true, false)]
+    [InlineData("m1", 30, true, true)]
+    [InlineData("old", 1.2, false, false)]
+    [InlineData("old", 1.2, false, true)]
+    [InlineData("old", 1.2, true, false)]
+    [InlineData("old", 1.2, true, true)]
+    [InlineData("old", 30, false, false)]
+    [InlineData("old", 30, false, true)]
+    [InlineData("old", 30, true, false)]
+    [InlineData("old", 30, true, true)]
+    public void A_replay_opened_from_the_score_screen_adds_nothing(string endsWith, double opensAfter, bool saved, bool landsOnLeave)
+    {
+        var r = Heard(Start(), End());
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
+        if (saved)
+        {
+            r.FileLanded(_now);
+            Pass(SaveReminder.NextToLeaving);
+            Pass(SaveReminder.GotItFor);
+        }
+        r.LandsOnLeave = landsOnLeave;
+
+        r.On(Leave(endsWith));
+        Assert.Equal(ReminderShows.Nothing, r.Shows);
+        _now = _now.AddSeconds(opensAfter);
+        foreach (var n in (StatsApiEvent[])[.. Watch("old"), .. Seek("old"), .. Seek("old")])
+        {
+            r.On(n);
+            Pass(SaveReminder.Grace);
+            Assert.Equal(ReminderShows.Nothing, r.Shows);
+        }
+        r.On(Leave("old"));
+        Pass(SaveReminder.AfterLeaving);
+        Assert.NotEqual(ReminderShows.SaveIt, r.Shows);
+        if (saved || !landsOnLeave) Assert.Equal(ReminderShows.Nothing, r.Shows); // else the match left without a file may still get its "too late"
+        Assert.Equal(landsOnLeave, r.LandsOnLeave);
+
+        r.On(Start("live"));
+        r.LandsOnLeave = false;
+        r.On(End("live"));
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
+    }
+
+    [Fact]
+    public void Leaving_a_watched_replay_says_nothing_and_teaches_nothing()
+    {
+        var r = Heard();
+        r.LandsOnLeave = true;
+        foreach (var n in (StatsApiEvent[])[.. Watch(), .. Seek(), End(), Leave()]) { r.On(n); Pass(SaveReminder.Grace); }
+        Pass(SaveReminder.AfterLeaving);
+        Assert.Equal((ReminderShows.Nothing, true), (r.Shows, r.LandsOnLeave));
+    }
+
+    /// <summary>Not known: does the game also send ReplayCreated when the player saves? If so, it is still a match, and so is the next one.</summary>
+    [Fact]
+    public void Saving_during_a_match_does_not_make_it_a_replay()
+    {
+        Assert.Equal(ReminderShows.SaveIt, Heard(Start(), Opened, new(Kind.MatchInitialized, "m1"), End()).Shows); // no file came
+        Assert.Equal(ReminderShows.SaveIt, Heard(Start(), End(), Opened, Leave(), Start("m2"), End("m2")).Shows);
+        Assert.Equal(ReminderShows.SaveIt, Heard(Start(), End(), Leave(), Opened, Start("m2"), End("m2")).Shows); // written on leaving
+        Assert.Equal(ReminderShows.SaveIt, Heard(Opened, Leave(), Start("m2"), End("m2")).Shows); // in a match whose start was not seen
     }
 
     [Fact]
