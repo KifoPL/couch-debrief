@@ -162,8 +162,8 @@ public static class ReplayAnalyzer
         var demosSeen = new HashSet<string>();                    // reports as sent: keyframes repeat them, a new one has other velocities
         // for ConcededMoments only, so the script's numbers above stay as they are
         var boostRead = new HashSet<int>();                       // boost components that reported a value
-        var ownerOfCar = new Dictionary<int, int>();              // car -> PRI, kept after the car is gone
-        (double Time, int Car)? myDemo = null;                    // my last demolition; -1 once that car is deleted
+        var ownerOfCar = new Dictionary<int, int>();              // car -> its last PRI, kept after the car lost it or is gone
+        (double Time, int Car)? myDemo = null;                    // my last demolition; -1 once a new car has that id
         var ballJumps = new List<(double From, double To)>();     // ball updates between which its velocity jumped
         (double T, Vec Pos, Vec Vel)? prevBall = null;
         bool inPlay = false, awaitKickoff = false;                // unlike live, not during goal replays and kickoff countdowns
@@ -218,6 +218,8 @@ public static class ReplayAnalyzer
             {
                 var id = a.GetProperty("actor_id").GetInt32();
                 var n = kind[id] = objs[a.GetProperty("object_id").GetInt32()];
+                if (ownerOfCar.ContainsKey(id)) ownerOfCar[id] = -1; // a reused id: the old car's player does not own this one
+                if (myDemo is var (at, wreck) && wreck == id) myDemo = (at, -1); // my next car can get the same id
                 if (n == "Archetypes.Teams.Team0") teamOfTeamActor[id] = 0;
                 if (n == "Archetypes.Teams.Team1") teamOfTeamActor[id] = 1;
                 if (n == Ball)
@@ -231,7 +233,6 @@ public static class ReplayAnalyzer
                 var id = d.GetInt32();
                 carState.Remove(id); carPri.Remove(id); compCar.Remove(id); carNose.Remove(id);
                 demolished.Remove(id); boostRead.Remove(id);
-                if (myDemo is var (at, wreck) && wreck == id) myDemo = (at, -1); // my next car can get the same id
             }
             foreach (var u in f.GetProperty("updated_actors").EnumerateArray())
             {
@@ -270,7 +271,11 @@ public static class ReplayAnalyzer
                             else if (ck.Contains("Jump")) lastJump[jn] = now;
                         }
                         break;
-                    case "Engine.Pawn:PlayerReplicationInfo": carPri[id] = ownerOfCar[id] = Actor(attr); break;
+                    case "Engine.Pawn:PlayerReplicationInfo":
+                        carPri[id] = Actor(attr);
+                        // a demolition is reported after the car lost its player (-1): keep the last real one
+                        if (carPri[id] >= 0 || !ownerOfCar.ContainsKey(id)) ownerOfCar[id] = carPri[id];
+                        break;
                     case "TAGame.CarComponent_TA:Vehicle": compCar[id] = Actor(attr); break;
                     case "TAGame.CarComponent_Boost_TA:ReplicatedBoost":
                         boostCompVal[id] = attr.GetProperty("ReplicatedBoost").GetProperty("boost_amount").GetInt32() * 100 / 255.0;
