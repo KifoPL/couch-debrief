@@ -62,6 +62,12 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(ReminderShows.Nothing, r.Shows);
         Assert.Equal(1, Pass(TimeSpan.FromSeconds(2)));
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
+
+        r.On(Start("m2"));
+        r.On(End("m2"));
+        r.On(Leave("m2")); // gone within the two seconds
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.Nothing, r.Shows);
     }
 
     [Fact]
@@ -109,13 +115,11 @@ public sealed class SaveReminderTests : IDisposable
     {
         var r = Heard(news);
         Assert.Equal(ReminderShows.Nothing, r.Shows);
-        r.LandsOnLeave = true;
         r.On(Leave());
         Pass(SaveReminder.AfterLeaving);
         Assert.Equal(ReminderShows.Nothing, r.Shows);
 
         // The next real match is not affected.
-        r.LandsOnLeave = false;
         r.On(Start("next"));
         r.On(End("next"));
         Pass(SaveReminder.Grace);
@@ -147,118 +151,39 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(0, Pass(SaveReminder.Grace));
     }
 
-    [Fact]
-    public void A_file_that_lands_after_leaving_moves_the_word_to_after_the_match()
-    {
-        var r = Heard(Start(), End(), Leave());
-        r.FileLanded(_now);
-        Assert.True(r.LandsOnLeave);
-        Assert.Equal(ReminderShows.Nothing, r.Shows);
-
-        // The file comes on leaving again: he says nothing at all.
-        r.On(Start("m2"));
-        r.On(End("m2"));
-        Assert.Equal(0, Pass(SaveReminder.Grace));
-        r.On(Leave("m2"));
-        r.FileLanded(_now);
-        Pass(TimeSpan.FromSeconds(10));
-        Assert.Equal(ReminderShows.Nothing, r.Shows);
-        Assert.True(r.LandsOnLeave);
-
-        // No file at all: that one is gone, for six seconds.
-        foreach (var next in new[] { "m3", "m4" })
-        {
-            r.On(Start(next));
-            r.On(End(next));
-            r.On(Leave(next));
-            Assert.Equal(ReminderShows.Nothing, r.Shows);
-            Pass(TimeSpan.FromSeconds(10));
-            Assert.Equal(ReminderShows.TooLate, r.Shows);
-            if (next == "m3") Pass(TimeSpan.FromSeconds(6)); else r.On(Start("m5")); // the next match closes it too
-            Assert.Equal(ReminderShows.Nothing, r.Shows);
-        }
-
-        r.FileLanded(_now); // before leaving m5
-        Pass(SaveReminder.NextToLeaving);
-        Assert.False(r.LandsOnLeave);
-    }
-
-    [Fact]
-    public void A_file_teaches_nothing_when_he_did_not_ask_or_when_it_comes_too_late()
-    {
-        var r = Heard(Start());
-        r.On(End());
-        r.On(Leave()); // gone within the two seconds
-        Pass(SaveReminder.Grace);
-        r.FileLanded(_now);
-        Assert.False(r.LandsOnLeave);
-
-        r = Heard(Start(), End(), Leave());
-        Pass(SaveReminder.AfterLeaving);
-        r.FileLanded(_now);
-        Assert.False(r.LandsOnLeave);
-    }
-
+    /// <summary>The file and the event take different ways here, so either can be first.</summary>
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_file_next_to_leaving_means_the_same_in_either_order(bool fileFirst)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)] // the file second: A_file_saved_before_the_next_match_starts_by_itself_counts_for_the_old_one
+    public void Saving_and_leaving_at_once_does_not_silence_the_next_match(bool fileFirst, bool nextByItself)
     {
-        void Both(SaveReminder r, string match)
-        {
-            if (fileFirst) r.FileLanded(_now);
-            r.On(Leave(match));
-            if (!fileFirst) r.FileLanded(_now);
-            Pass(SaveReminder.NextToLeaving);
-            Pass(SaveReminder.AfterLeaving);
-            Assert.Equal(ReminderShows.Nothing, r.Shows);
-        }
         var r = Heard(Start(), End());
-        Both(r, "m1");
-        Assert.True(r.LandsOnLeave); // he had asked, and the file came with the leaving
-        r.On(Start("m2"));
-        r.On(End("m2"));
-        Both(r, "m2");
-        Assert.True(r.LandsOnLeave); // quiet, and the file still comes with the leaving
+        if (fileFirst) r.FileLanded(_now);
+        var next = nextByItself ? NextByItself : [Leave(), Start("m2"), new(Kind.MatchInitialized, "m2")];
+        r.On(next[0]);
+        if (!fileFirst) r.FileLanded(_now);
+        r.On(next[1]);
+        r.On(next[2]);
+        Pass(SaveReminder.GotItFor);
+        Pass(SaveReminder.AfterLeaving);
+        Assert.Equal(ReminderShows.Nothing, r.Shows);
 
-        r = Heard(Start());
-        Both(r, "m1");
-        Assert.False(r.LandsOnLeave); // he never asked
+        r.On(End("m2"));
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, r.Shows);
     }
 
     [Fact]
-    public void A_file_well_before_leaving_drops_what_was_learned()
-    {
-        var r = Heard(Start());
-        r.LandsOnLeave = true;
-        r.FileLanded(_now);
-        Assert.True(r.LandsOnLeave); // the player may be leaving right now
-        Assert.Equal(1, Pass(TimeSpan.FromSeconds(1)));
-        Assert.False(r.LandsOnLeave);
-
-        r = Heard(Start(), End());
-        r.FileLanded(_now);
-        Pass(SaveReminder.NextToLeaving);
-        r.On(Leave());
-        Assert.False(r.LandsOnLeave);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_file_soon_after_leaving_belongs_to_that_match_even_in_the_next_one(bool landsOnLeave)
+    public void A_file_soon_after_leaving_belongs_to_that_match_even_in_the_next_one()
     {
         var r = Heard(Start("a"), End("a"), Leave("a"));
-        r.LandsOnLeave = landsOnLeave;
         r.On(Start("b"));
         r.FileLanded(_now);
-        Pass(SaveReminder.NextToLeaving);
-        Assert.Equal(landsOnLeave, r.LandsOnLeave);
         Pass(SaveReminder.AfterLeaving);
         Assert.Equal(ReminderShows.Nothing, r.Shows);
 
         // Match b has no file of its own yet.
-        r.LandsOnLeave = false;
         r.On(End("b"));
         Pass(SaveReminder.Grace);
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
@@ -290,9 +215,6 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
         r.FileLanded(started.AddDays(-3));
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
-        r.On(Leave());
-        r.FileLanded(started.AddDays(-3));
-        Assert.False(r.LandsOnLeave);
 
         r = Heard(Start("m2"), End("m2"));
         r.FileLanded(_now.AddSeconds(-2)); // file times are coarse
@@ -345,7 +267,6 @@ public sealed class SaveReminderTests : IDisposable
         {
             r.FileLanded(saved);
             Assert.Equal(ReminderShows.GotIt, r.Shows);
-            Pass(SaveReminder.NextToLeaving);
             Pass(SaveReminder.GotItFor);
             _now = _now.AddSeconds(15);
         }
@@ -355,9 +276,6 @@ public sealed class SaveReminderTests : IDisposable
             if (i + 1 == noticedAfter) r.FileLanded(saved);
         }
         Pass(SaveReminder.AfterLeaving);
-        if (noticedAfter is 0 or 3) Assert.False(r.LandsOnLeave);
-
-        r.LandsOnLeave = false; // which match the file counts for, not what it teaches
         r.On(End("m2"));
         Pass(SaveReminder.Grace);
         Assert.Equal(ReminderShows.SaveIt, r.Shows); // m2 has no file of its own
@@ -372,35 +290,25 @@ public sealed class SaveReminderTests : IDisposable
     }
 
     /// <summary>The match on the score screen has ended, so any guid ends it, also the replay's. The replay and the jumps in it then add no
-    /// card and teach nothing, also when it opens too soon after the match to be told from a live one.</summary>
+    /// card, also when it opens too soon after the match to be told from a live one.</summary>
     [Theory]
-    [InlineData("m1", 1.2, false, false)]
-    [InlineData("m1", 1.2, false, true)]
-    [InlineData("m1", 1.2, true, false)]
-    [InlineData("m1", 1.2, true, true)]
-    [InlineData("m1", 30, false, false)]
-    [InlineData("m1", 30, false, true)]
-    [InlineData("m1", 30, true, false)]
-    [InlineData("m1", 30, true, true)]
-    [InlineData("old", 1.2, false, false)]
-    [InlineData("old", 1.2, false, true)]
-    [InlineData("old", 1.2, true, false)]
-    [InlineData("old", 1.2, true, true)]
-    [InlineData("old", 30, false, false)]
-    [InlineData("old", 30, false, true)]
-    [InlineData("old", 30, true, false)]
-    [InlineData("old", 30, true, true)]
-    public void A_replay_opened_from_the_score_screen_adds_nothing(string endsWith, double opensAfter, bool saved, bool landsOnLeave)
+    [InlineData("m1", 1.2, false)]
+    [InlineData("m1", 1.2, true)]
+    [InlineData("m1", 30, false)]
+    [InlineData("m1", 30, true)]
+    [InlineData("old", 1.2, false)]
+    [InlineData("old", 1.2, true)]
+    [InlineData("old", 30, false)]
+    [InlineData("old", 30, true)]
+    public void A_replay_opened_from_the_score_screen_adds_nothing(string endsWith, double opensAfter, bool saved)
     {
         var r = Heard(Start(), End());
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
         if (saved)
         {
             r.FileLanded(_now);
-            Pass(SaveReminder.NextToLeaving);
             Pass(SaveReminder.GotItFor);
         }
-        r.LandsOnLeave = landsOnLeave;
 
         r.On(Leave(endsWith));
         Assert.Equal(ReminderShows.Nothing, r.Shows);
@@ -413,25 +321,12 @@ public sealed class SaveReminderTests : IDisposable
         }
         r.On(Leave("old"));
         Pass(SaveReminder.AfterLeaving);
-        Assert.NotEqual(ReminderShows.SaveIt, r.Shows);
-        if (saved || !landsOnLeave) Assert.Equal(ReminderShows.Nothing, r.Shows); // else the match left without a file may still get its "too late"
-        Assert.Equal(landsOnLeave, r.LandsOnLeave);
+        Assert.Equal(ReminderShows.Nothing, r.Shows);
 
         r.On(Start("live"));
-        r.LandsOnLeave = false;
         r.On(End("live"));
         Pass(SaveReminder.Grace);
         Assert.Equal(ReminderShows.SaveIt, r.Shows);
-    }
-
-    [Fact]
-    public void Leaving_a_watched_replay_says_nothing_and_teaches_nothing()
-    {
-        var r = Heard();
-        r.LandsOnLeave = true;
-        foreach (var n in (StatsApiEvent[])[.. Watch(), .. Seek(), End(), Leave()]) { r.On(n); Pass(SaveReminder.Grace); }
-        Pass(SaveReminder.AfterLeaving);
-        Assert.Equal((ReminderShows.Nothing, true), (r.Shows, r.LandsOnLeave));
     }
 
     /// <summary>Not known: does the game also send ReplayCreated when the player saves? If so, it is still a match, and so is the next one.</summary>
@@ -447,8 +342,7 @@ public sealed class SaveReminderTests : IDisposable
     [Fact]
     public void Each_tone_has_its_own_line_and_got_it_is_the_same()
     {
-        foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.TooLate })
-            Assert.Equal(3, Enum.GetValues<CoachTone>().Select(t => SaveReminder.Line(what, t)).Distinct().Count());
+        Assert.Equal(3, Enum.GetValues<CoachTone>().Select(t => SaveReminder.Line(ReminderShows.SaveIt, t)).Distinct().Count());
         Assert.All(Enum.GetValues<CoachTone>(), t => Assert.Equal("Got it.", SaveReminder.Line(ReminderShows.GotIt, t)));
     }
 
@@ -641,31 +535,6 @@ public sealed class SaveReminderTests : IDisposable
         Assert.NotNull(app._reminderWindow);
         app.OnStatsApiStatus(StatsApiStatus.Connecting);
         Assert.Null(app._reminderWindow);
-    });
-
-    [Fact]
-    public Task What_it_learned_about_the_file_is_saved_and_dropped() => Ui(On, app =>
-    {
-        void Play(string match, bool early = false)
-        {
-            app.Remind(r => r.On(Start(match)));
-            if (early) app.Remind(r => r.FileLanded(DateTime.UtcNow));
-            app.Remind(r => r.On(End(match)));
-            Pass(SaveReminder.Grace);
-        }
-        Play("m1");
-        app.Remind(r => r.On(Leave("m1")));
-        app.Remind(r => r.FileLanded(DateTime.UtcNow));
-        Pass(SaveReminder.AfterLeaving);
-        Assert.True(Assert.Single(_saves).ReplaysLandOnLeave);
-        Assert.True(app._vm!.Settings.ReplaysLandOnLeave);
-
-        Play("m2");
-        Assert.Null(app._reminderWindow);
-        Play("m3", early: true);
-        Pass(SaveReminder.NextToLeaving); // a wait of the reminder that changes what is saved
-        Assert.Equal(2, _saves.Count);
-        Assert.False(app._vm.Settings.ReplaysLandOnLeave);
     });
 
     // ---- The game's file ----

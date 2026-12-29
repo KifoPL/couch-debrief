@@ -24,7 +24,7 @@ public partial class ScreenshotTests
         var pictures = new HashSet<string>();
         foreach (var coach in Enum.GetValues<CoachVariant>())
             foreach (var tone in Enum.GetValues<CoachTone>())
-                foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt, ReminderShows.TooLate })
+                foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt })
                 {
                     var settings = new Settings { CoachVariant = coach, CoachTone = tone };
                     var w = new ReminderWindow();

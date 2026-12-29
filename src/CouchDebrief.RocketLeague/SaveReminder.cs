@@ -3,7 +3,7 @@ using CouchDebrief.Core;
 namespace CouchDebrief.RocketLeague;
 
 /// <summary>What the reminder window shows.</summary>
-public enum ReminderShows { Nothing, SaveIt, GotIt, TooLate }
+public enum ReminderShows { Nothing, SaveIt, GotIt }
 
 /// <summary>
 /// Decides when the coach asks for the replay: match events and new replay files in, one thing to show out. It has no clock, socket
@@ -18,17 +18,13 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
     /// <summary>A file this soon after leaving belongs to the match just left.</summary>
     public static readonly TimeSpan AfterLeaving = TimeSpan.FromSeconds(10);
     public static readonly TimeSpan GotItFor = TimeSpan.FromSeconds(1.5);
-    public static readonly TimeSpan TooLateFor = TimeSpan.FromSeconds(6);
-
-    /// <summary>A file this soon before leaving came with the leaving: the file and the event take different ways here, so either can be first.</summary>
-    public static readonly TimeSpan NextToLeaving = TimeSpan.FromSeconds(1);
     static readonly TimeSpan Slack = TimeSpan.FromSeconds(2); // file times are coarse
 
     sealed class Match(string guid, DateTime startUtc)
     {
         public readonly string Guid = guid;
         public readonly DateTime StartUtc = startUtc;
-        public bool Saved, JustSaved, Left, Reminded;
+        public bool Saved, Left;
         public bool Ended; // with a winner: no contest gets no reminder
     }
 
@@ -36,10 +32,6 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
     Match? _match; // null: no match, or one whose start was not seen
     Match? _justLeft; // for AfterLeaving; the next match may have started
 
-    /// <summary>True: the game writes the file only when the player leaves, so the score screen is too early to know. Not seen in the real
-    /// game so far: the one save measured (2026-12-29) was written at once. Learned from the first
-    /// file that lands after leaving, dropped at the first one that lands well before. The app keeps it in the settings.</summary>
-    public bool LandsOnLeave { get; set; }
     public ReminderShows Shows { get; private set; }
     /// <summary><see cref="Shows"/> changed.</summary>
     public event Action? Changed;
@@ -63,18 +55,12 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
         match.Saved = true;
         if (match == _justLeft)
         {
-            if (match == _match) LandsOnLeave |= match.Reminded;
-            else if (match.Guid == _match?.Guid) _match.Saved = true; // the player is back in it
+            if (match.Guid == _match?.Guid) _match.Saved = true; // the player is back in it
             return;
         }
-        Show(Shows == ReminderShows.SaveIt ? ReminderShows.GotIt : ReminderShows.Nothing);
-        if (Shows == ReminderShows.GotIt) HideAfter(GotItFor);
-        match.JustSaved = true;
-        after(() =>
-        {
-            match.JustSaved = false;
-            if (match == _match && !match.Left) LandsOnLeave = false;
-        }, NextToLeaving);
+        if (Shows != ReminderShows.SaveIt) return;
+        Show(ReminderShows.GotIt);
+        after(() => { if (Shows == ReminderShows.GotIt) Show(ReminderShows.Nothing); }, GotItFor);
     }
 
     /// <summary>The game closed, the connection is gone, or the player turned the reminder off: what comes next may have gaps.</summary>
@@ -95,12 +81,10 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
     {
         if (_match is not { Left: false } match || guid != match.Guid || winner is null or < 0) return;
         match.Ended = true;
-        if (match.Saved || LandsOnLeave) return;
+        if (match.Saved) return;
         after(() =>
         {
-            if (match != _match || match.Left || match.Saved) return;
-            match.Reminded = true;
-            Show(ReminderShows.SaveIt);
+            if (match == _match && !match.Left && !match.Saved) Show(ReminderShows.SaveIt);
         }, Grace);
     }
 
@@ -111,23 +95,8 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
         if (guid.Length > 0 && guid != match.Guid && !match.Ended) return;
         match.Left = true;
         _justLeft = match;
-        if (match is { JustSaved: true, Reminded: true }) LandsOnLeave = true;
         Show(ReminderShows.Nothing);
-        after(() =>
-        {
-            if (match != _justLeft) return;
-            _justLeft = null; // a later file is not from this match
-            // Without LandsOnLeave the coach already asked, on the score screen.
-            if (match != _match || !match.Ended || match.Saved || !LandsOnLeave) return;
-            Show(ReminderShows.TooLate);
-            HideAfter(TooLateFor);
-        }, AfterLeaving);
-    }
-
-    void HideAfter(TimeSpan wait)
-    {
-        var shown = Shows;
-        after(() => { if (Shows == shown) Show(ReminderShows.Nothing); }, wait);
+        after(() => { if (match == _justLeft) _justLeft = null; }, AfterLeaving); // a later file is not from this match
     }
 
     void Show(ReminderShows what)
@@ -144,9 +113,6 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
         (ReminderShows.SaveIt, CoachTone.Savage) => "Save the replay before you leave, goldfish.",
         (ReminderShows.SaveIt, _) => "Save the replay before you leave, butterfingers.",
         (ReminderShows.GotIt, _) => "Got it.",
-        (ReminderShows.TooLate, CoachTone.Gentle) => "No replay from that one. Try to save the next one.",
-        (ReminderShows.TooLate, CoachTone.Savage) => "No replay from that one. Save the next one, goldfish.",
-        (ReminderShows.TooLate, _) => "No replay from that one. Save the next one, butterfingers.",
         _ => "",
     };
 }
