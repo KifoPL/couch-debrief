@@ -112,6 +112,8 @@
         </Style>
     </Window.Styles>
 
+    <DockPanel>
+    <v:SaveBand Name="Band" DockPanel.Dock="Top" IsVisible="{Binding ShowsReminder}" />
     <ScrollViewer Name="Scroll">
         <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
 
@@ -587,4 +589,5 @@
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    </DockPanel>
 </Window>

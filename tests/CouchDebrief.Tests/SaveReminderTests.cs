@@ -2,8 +2,7 @@ using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
-using CouchDebrief.App.John;
+using CouchDebrief.App;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.App.Views;
 using CouchDebrief.Core;
@@ -350,6 +349,8 @@ public sealed class SaveReminderTests : IDisposable
 
     static readonly Settings On = new() { SaveReminder = true, SaveReminderAsked = true };
     readonly List<Settings> _saves = [];
+    readonly List<int> _played = [];
+    readonly List<string> _log = [];
 
     /// <summary>The app with this file for each replay folder, and nothing written to the real settings.</summary>
     Task Ui(Settings settings, Action<CouchDebrief.App.App> test) => ScreenshotTests.Session.Dispatch(() =>
@@ -361,180 +362,141 @@ public sealed class SaveReminderTests : IDisposable
             {
                 _vm = new MainViewModel(settings), After = After, SaveSettings = s => { _saves.Add(s); return true; },
                 StatsApiSetup = s => new(Ini(s.ReplayFolderOverride ?? "old")),
+                PlayReminder = volume => { _played.Add(volume); return Task.FromResult(true); }, Log = _log.Add,
             };
             test(app);
             app._statsApi.Stop();
-            app._reminderWindow?.Close();
         }
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
-    [Fact]
-    public Task The_window_is_there_only_while_it_shows() => Ui(On, app =>
+    void PlayToTheEnd(CouchDebrief.App.App app)
     {
         app.Remind(r => r.On(Start()));
         app.Remind(r => r.On(End()));
-        Assert.Null(app._reminderWindow);
         Pass(SaveReminder.Grace);
-        var w = app._reminderWindow!;
-        Assert.True(w.IsVisible);
-        var closed = false;
-        w.Closed += (_, _) => closed = true;
+    }
+
+    static readonly string Stamp = @"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d ";
+
+    [Fact]
+    public Task The_band_shows_with_one_sound_and_got_it_is_silent() => Ui(On with { ReminderVolume = 45 }, app =>
+    {
+        app.Remind(r => r.On(Start()));
+        app.Remind(r => r.On(End()));
+        Assert.Equal(ReminderShows.Nothing, app._vm!.Reminder);
+        Pass(SaveReminder.Grace);
+        Assert.Equal(ReminderShows.SaveIt, app._vm.Reminder);
+        Assert.Equal([45], _played);
 
         app.Remind(r => r.FileLanded(DateTime.UtcNow));
-        Assert.Same(w, app._reminderWindow);
-        Assert.Contains(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Got it.");
-        Assert.False(closed);
+        Assert.Equal(ReminderShows.GotIt, app._vm.Reminder);
         Pass(SaveReminder.GotItFor);
-        Assert.True(closed);
-        Assert.Null(app._reminderWindow);
+        Assert.Equal(ReminderShows.Nothing, app._vm.Reminder);
+        Assert.Single(_played);
+        Assert.Equal(["reminder due, window in the tray, sound 45%", "reminder gone, saved"], _log);
     });
 
     [Fact]
-    public Task The_window_never_takes_the_focus_and_holds_a_still_picture() => Ui(On, app =>
+    public Task With_the_sound_off_only_the_band_shows() => Ui(On with { ReminderSound = false }, app =>
     {
-        app.Remind(r => r.On(Start()));
-        app.Remind(r => r.On(End()));
-        Pass(SaveReminder.Grace);
+        PlayToTheEnd(app);
+        Assert.Equal(ReminderShows.SaveIt, app._vm!.Reminder);
+        Assert.Empty(_played);
+        app.Remind(r => r.On(Leave()));
+        Assert.Equal(["reminder due, window in the tray, sound off", "reminder gone, left"], _log);
+    });
+
+    [Fact]
+    public Task A_sound_that_cannot_play_is_logged_and_the_band_still_shows() => Ui(On, app =>
+    {
+        app.PlayReminder = _ => Task.FromResult(false);
+        PlayToTheEnd(app);
+        Assert.Equal(ReminderShows.SaveIt, app._vm!.Reminder);
+        Assert.Equal(["reminder due, window in the tray, sound 70%", "reminder sound could not play"], _log);
+    });
+
+    [Fact]
+    public Task A_log_that_cannot_be_written_changes_nothing() => Ui(On, app =>
+    {
+        app.Log = line => CrashLog.Note(line, _root); // a folder, not a file
+        PlayToTheEnd(app);
+        Assert.Equal((ReminderShows.SaveIt, 1), (app._vm!.Reminder, _played.Count));
+        app.Remind(r => r.On(Leave()));
+        Assert.Equal(ReminderShows.Nothing, app._vm.Reminder);
+    });
+
+    [Fact]
+    public void The_log_adds_lines_with_the_local_time_and_starts_again_when_it_is_big()
+    {
+        var file = Path.Combine(_root, "logs", "app.log");
+        CrashLog.Note("one", file);
+        CrashLog.Note("two", file);
+        var lines = File.ReadAllLines(file);
+        Assert.Equal(2, lines.Length);
+        Assert.Matches(Stamp + "one$", lines[0]);
+        Assert.Equal(DateTimeOffset.Now.Offset, DateTimeOffset.Parse(lines[1].Split(' ')[0], System.Globalization.CultureInfo.InvariantCulture).Offset);
+
+        File.WriteAllText(file, new string('x', 64 * 1024 + 1));
+        CrashLog.Note("after", file);
+        Assert.Matches(Stamp + "after$", Assert.Single(File.ReadAllLines(file)));
+    }
+
+    /// <summary>A window that comes up or takes the focus would minimise a game in full screen.</summary>
+    [Theory, InlineData("in the tray"), InlineData("minimized"), InlineData("visible")]
+    public Task The_window_stays_as_the_player_left_it(string how) => Ui(On, app =>
+    {
+        var w = new MainWindow { DataContext = app._vm };
+        w.Show();
         Dispatcher.UIThread.RunJobs();
-        var w = app._reminderWindow!;
-        w.UpdateLayout();
-        Assert.False(w.ShowActivated);
-        Assert.False(w.IsActive);
-        Assert.True(w.Topmost);
-        Assert.False(w.ShowInTaskbar);
-        Assert.DoesNotContain(w.GetVisualDescendants(), v => v is JohnView);
-        Assert.Single(w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>()); // the whole picture
-        Assert.Empty(w.Styles);
-        Assert.All(w.GetVisualDescendants().OfType<Control>(), c => Assert.Empty(c.Styles)); // so no animation of its own
+        JohnTests.Away(w); // the game is in front
+        if (how == "in the tray") w.Hide();
+        if (how == "minimized") w.WindowState = WindowState.Minimized;
+        Dispatcher.UIThread.RunJobs();
+        var changes = new List<string>();
+        w.PropertyChanged += (_, e) => { if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) changes.Add(e.Property.Name); };
+        w.Activated += (_, _) => changes.Add("activated");
+        Assert.Equal(how, CouchDebrief.App.App.WindowIs(w));
 
-        // Bottom right: 32 px from the side, the card above the game's icons.
-        var screen = w.Screens.Primary!;
-        var card = w.GetVisualDescendants().OfType<Border>().Single(b => b.CornerRadius.TopLeft == 14);
-        var corner = card.TranslatePoint(new(card.Bounds.Width, card.Bounds.Height), w)!.Value;
-        Assert.Equal(screen.Bounds.Right - 32, w.Position.X + corner.X * screen.Scaling, 1.0);
-        Assert.Equal(screen.Bounds.Bottom - Gap(screen), w.Position.Y + corner.Y * screen.Scaling, 1.0);
+        PlayToTheEnd(app);
+        app.Remind(r => r.FileLanded(DateTime.UtcNow));
+        Dispatcher.UIThread.RunJobs();
+        Pass(SaveReminder.GotItFor);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Empty(changes);
+        Assert.Equal(how, CouchDebrief.App.App.WindowIs(w));
+        Assert.Single(_played);
+        w.Close();
     });
-
-    static double Gap(Avalonia.Platform.Screen screen) => Math.Max(64 * screen.Scaling, 0.09 * screen.Bounds.Height);
-
-    /// <summary>The game's chat and friends icons take the lowest 8% of the screen. A 400x100 card with 8 px of room for the rise.</summary>
-    [Theory]
-    [InlineData(1920, 1080, 1, 97)]
-    [InlineData(1920, 1080, 1.5, 97)]
-    [InlineData(1920, 1080, 2, 128)] // 64 scaled is more
-    [InlineData(5120, 2160, 1, 194)]
-    [InlineData(5120, 2160, 1.5, 194)]
-    [InlineData(1280, 600, 1, 64)]
-    public void The_card_sits_above_the_games_icons(int width, int height, double scale, int gap)
-    {
-        var area = new PixelRect(-width, 200, width, height); // a second screen, left of the first
-        var at = ReminderWindow.Corner(area, scale, new Size(400, 108), 8);
-        Assert.Equal(area.Right - 32 * scale, at.X + 400 * scale, 1.0);
-        Assert.Equal(area.Bottom - gap, at.Y + 100 * scale, 1.0);
-        Assert.True(gap > 0.08 * height);
-    }
-
-    /// <summary>Windows' text size makes the whole card bigger; it stays in its corner.</summary>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(1.5)]
-    [InlineData(2.25)]
-    public Task The_card_grows_with_the_text_size_and_keeps_its_corner(double scale) => ScreenshotTests.Session.Dispatch(() =>
-    {
-        foreach (var motion in new[] { false, true }) // with motion the rise uses a transform too
-        {
-            MainWindow.Motion = motion;
-            try
-            {
-                Size Card(double at, out PixelPoint corner, out Size window)
-                {
-                    var w = new ReminderWindow(at);
-                    w.Say(ReminderShows.SaveIt, On);
-                    Dispatcher.UIThread.RunJobs();
-                    w.UpdateLayout();
-                    var card = w.GetVisualDescendants().OfType<Border>().Single(b => b.CornerRadius.TopLeft == 14);
-                    // Without the rise, which may still be running.
-                    var root = (Visual)card.Parent!;
-                    var toWindow = ((Visual)root.GetVisualParent()!).TransformToVisual(w)!.Value;
-                    var (from, to) = (new Point().Transform(toWindow), new Point(card.Bounds.Right, card.Bounds.Bottom).Transform(toWindow));
-                    Assert.Equal(new Point(), from);
-                    corner = w.Position + PixelPoint.FromPoint(to, w.Screens.Primary!.Scaling);
-                    window = w.Bounds.Size;
-                    w.Close();
-                    return new Size(to.X, to.Y);
-                }
-                var normal = Card(1, out _, out _);
-                var card = Card(scale, out var corner, out var window);
-                Assert.Equal(normal.Width * scale, card.Width, scale); // the layout rounds to whole pixels before it scales
-                Assert.Equal(normal.Height * scale, card.Height, scale);
-                Assert.Equal(window.Width, card.Width, scale);
-                Assert.Equal(window.Height - 8 * scale, card.Height, scale); // only the room for the rise is left
-                var screen = new Window().Screens.Primary!;
-                Assert.Equal(screen.Bounds.Right - 32, corner.X, 1 + scale);
-                Assert.Equal(screen.Bounds.Bottom - Gap(screen), corner.Y, 1 + scale);
-            }
-            finally { MainWindow.Motion = true; }
-        }
-    }, CancellationToken.None);
-
-    [Fact]
-    public void A_window_that_would_catch_clicks_says_so()
-    {
-        Assert.Null(ReminderWindow.NotThrough(0x08080028, alphaSet: true)); // with styles of its own next to them
-        Assert.Contains("alpha", ReminderWindow.NotThrough(0x08080020, alphaSet: false));
-        foreach (var missing in new uint[] { 0x20, 0x80000, 0x08000000 })
-            Assert.Contains("0x", ReminderWindow.NotThrough(0x08080020 & ~missing, alphaSet: true));
-    }
-
-    /// <summary>With animations on it fades out, and then the window is really gone.</summary>
-    [Fact]
-    public Task The_window_closes_after_its_fade() => ScreenshotTests.Session.Dispatch(async () =>
-    {
-        var w = new ReminderWindow();
-        var closed = new TaskCompletionSource();
-        w.Closed += (_, _) => closed.SetResult();
-        w.Say(ReminderShows.SaveIt, On);
-        Assert.False(w.IsActive);
-        w.FadeOut();
-        Assert.False(closed.Task.IsCompleted);
-        await closed.Task.WaitAsync(TimeSpan.FromSeconds(20));
-        return true;
-    }, CancellationToken.None);
 
     [Fact]
     public Task Turned_off_it_never_shows_whatever_the_game_says() => Ui(new Settings(), app =>
     {
         // Another feature keeps the events coming.
         app.StatsApiSetup = _ => new(Ini("old")) { Needed = _ => true };
-        void Play()
-        {
-            app.Remind(r => r.On(Start()));
-            app.Remind(r => r.On(End()));
-            Pass(SaveReminder.Grace);
-        }
-        Play();
-        Assert.Null(app._reminderWindow);
+        PlayToTheEnd(app);
+        Assert.Equal(ReminderShows.Nothing, app._vm!.Reminder);
+        Assert.Empty(_played);
 
-        app._vm!.GameRunning = true;
+        app._vm.GameRunning = true;
         app._vm.Settings = On;
-        Play();
-        Assert.NotNull(app._reminderWindow);
+        PlayToTheEnd(app);
+        Assert.Equal(ReminderShows.SaveIt, app._vm.Reminder);
         app._vm.Settings = new();
         app.SyncStatsApi(); // what a change of the settings calls
-        Assert.Null(app._reminderWindow);
+        Assert.Equal(ReminderShows.Nothing, app._vm.Reminder);
+        Assert.Equal("reminder gone, reset", _log[^1]);
     });
 
     [Fact]
-    public Task A_lost_connection_closes_the_window() => Ui(On, app =>
+    public Task A_lost_connection_takes_the_band_away() => Ui(On, app =>
     {
-        app.Remind(r => r.On(Start()));
-        app.Remind(r => r.On(End()));
-        Pass(SaveReminder.Grace);
+        PlayToTheEnd(app);
         app.OnStatsApiStatus(StatsApiStatus.Connected);
-        Assert.NotNull(app._reminderWindow);
+        Assert.Equal(ReminderShows.SaveIt, app._vm!.Reminder);
         app.OnStatsApiStatus(StatsApiStatus.Connecting);
-        Assert.Null(app._reminderWindow);
+        Assert.Equal(ReminderShows.Nothing, app._vm.Reminder);
+        Assert.Equal("reminder gone, reset", _log[^1]);
     });
 
     // ---- The game's file ----

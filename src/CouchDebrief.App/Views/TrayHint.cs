@@ -7,27 +7,36 @@ namespace CouchDebrief.App.Views;
 
 /// <summary>
 /// The one-time note after the first close: a small card in the corner above the tray, for a few seconds. Avalonia's tray icon
-/// has no balloon, and a toast would need an app identity, so it is a <see cref="PopupWindow"/>.
+/// has no balloon, and a toast would need an app identity, so it is a window of its own: borderless, on top, not in the taskbar,
+/// and it never takes the focus.
 /// </summary>
 static class TrayHint
 {
     public static void Show()
     {
-        var card = PopupWindow.Card(new Thickness(18, 12), new StackPanel
+        var card = new Border
         {
-            Spacing = 2,
-            Children =
+            Background = Resource("CushionBrush"), BorderBrush = Resource("SeamBrush"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(18, 12), MaxWidth = 320,
+            Child = new StackPanel
             {
-                new TextBlock { Text = "Still here, in the tray.", FontWeight = FontWeight.SemiBold, Foreground = PopupWindow.Resource("PaperBrush") },
-                new TextBlock
+                Spacing = 2,
+                Children =
                 {
-                    Text = "Couch Debrief keeps watching for Rocket League. Quit from the tray menu.",
-                    TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = PopupWindow.Resource("MutedTextBrush"),
+                    new TextBlock { Text = "Still here, in the tray.", FontWeight = FontWeight.SemiBold, Foreground = Resource("PaperBrush") },
+                    new TextBlock
+                    {
+                        Text = "Couch Debrief keeps watching for Rocket League. Quit from the tray menu.",
+                        TextWrapping = TextWrapping.Wrap, FontSize = 13, Foreground = Resource("MutedTextBrush"),
+                    },
                 },
             },
-        });
-        card.MaxWidth = 320;
-        var window = new PopupWindow { Content = card };
+        };
+        var window = new Window
+        {
+            Content = card, WindowDecorations = WindowDecorations.None, Topmost = true, ShowActivated = false, ShowInTaskbar = false, CanResize = false,
+            SizeToContent = SizeToContent.WidthAndHeight, Background = Brushes.Transparent, TransparencyLevelHint = [WindowTransparencyLevel.Transparent],
+        };
         Avalonia.Automation.AutomationProperties.SetLiveSetting(window, Avalonia.Automation.AutomationLiveSetting.Polite);
         window.Opened += (_, _) =>
         {
@@ -44,4 +53,6 @@ static class TrayHint
         window.Show();
         DispatcherTimer.RunOnce(window.Close, TimeSpan.FromSeconds(7));
     }
+
+    static IBrush Resource(string key) => (IBrush)Application.Current!.FindResource(key)!;
 }

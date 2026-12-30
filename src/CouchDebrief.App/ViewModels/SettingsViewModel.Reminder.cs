@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App.ViewModels;
 
-/// <summary>The save reminder's switch and the one line under it.</summary>
+/// <summary>The save reminder's switch, the one line under it, and its sound.</summary>
 public partial class SettingsViewModel
 {
     bool _reminderWas; // the setting in use; the dashboard's offer can change it while this window is open
@@ -14,6 +15,14 @@ public partial class SettingsViewModel
     [NotifyPropertyChangedFor(nameof(ReminderStatus), nameof(ReminderIsProblem))]
     public partial bool SaveReminder { get; set; }
     partial void OnSaveReminderChanged(bool value) => Error = null;
+
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(ReminderStatus))] public partial bool ReminderSound { get; set; }
+    [ObservableProperty] [NotifyPropertyChangedFor(nameof(VolumeLabel))] public partial double ReminderVolume { get; set; }
+    int Volume => (int)Math.Round(ReminderVolume);
+    public string VolumeLabel => $"{Volume}%";
+    internal Func<int, Task<bool>> PlayReminder { get; init; } = Chime.Play;
+    /// <summary>Plays it as loud as the slider says now, before Save. Not awaited: a button that goes off while it plays would drop the keyboard focus.</summary>
+    [RelayCommand] void HearIt() => _ = PlayReminder(Volume);
 
     /// <summary>The switch that takes back "Show me"'s change to the game's file; there only when it is on, since the yes is given at a goal.</summary>
     [ObservableProperty] public partial bool ShowMe { get; set; }
@@ -29,7 +38,8 @@ public partial class SettingsViewModel
     {
         get
         {
-            var what = $"{CoachFirst} speaks up on the score screen if you forget.";
+            var what = ReminderSound ? $"If you forget, you hear a short sound on the score screen and {CoachFirst} says so in the main window."
+                : $"If you forget, {CoachFirst} says so in the main window. Keep it open to see it.";
             var now = _current?.Invoke() ?? _original;
             if (ReminderChanged && NeedsStatsApi(now with { SaveReminder = false })) return what; // the game's file stays as it is
             return (SaveReminder, ReminderChanged) switch
