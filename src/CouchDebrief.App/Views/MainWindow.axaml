@@ -120,7 +120,7 @@
                 <!-- The coach on the couch plays the clip of what they are doing (JohnView): John, Jane's lashes or Jules's freckles; colours follow the coach tone. -->
                 <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
                                AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
-                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" Tone="{Binding Settings.CoachTone}"
+                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Tone="{Binding Settings.CoachTone}"
                                Variant="{Binding Settings.CoachVariant}" />
 
                 <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -151,7 +151,7 @@
                             </Grid>
                             <ProgressBar Classes="pending" IsIndeterminate="{Binding HeroBarMoves}" Minimum="0" Maximum="100" Value="{Binding HeroBarValue}" Background="{StaticResource SeamBrush}"
                                          Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
-                                         HorizontalAlignment="Left" IsVisible="{Binding HeroPending}" />
+                                         HorizontalAlignment="Left" IsVisible="{Binding HeroBarShows}" />
                             <!-- The newest game's goals against, then the coach's own line about a game or the session: copy it, or save it as a picture card. -->
                             <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasLinks}">
                                 <Button Classes="link" Content="{Binding HeroConceded}" Command="{Binding SeeConcededCommand}" IsVisible="{Binding HeroHasConceded}" />
@@ -248,7 +248,7 @@
                         <TextBlock Classes="display" FontSize="22" Text="Reading your saved replays" />
                         <TextBlock Classes="muted" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding ScanLine}"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <ProgressBar Classes="scanbar" IsIndeterminate="True" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
+                        <ProgressBar Classes="scanbar" IsIndeterminate="{Binding !GameRunning}" IsVisible="{Binding !GameRunning}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
                                      Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
                     </StackPanel>
                     <TextBlock Classes="display" FontSize="22" Text="Nothing to roast yet" IsVisible="{Binding !Scanning}" />

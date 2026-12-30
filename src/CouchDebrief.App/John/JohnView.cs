@@ -13,8 +13,8 @@ namespace CouchDebrief.App.John;
 /// <summary>
 /// The header John: plays the clips of <see cref="JohnDirector"/> on the couch scene, with the springs and the eyes following
 /// the cursor while he sits idle. Runs only while its window is shown, not minimised and in front (active): a frame timer
-/// behind a game costs it frames, so with Rocket League in front John holds still. With motion off (Windows animations
-/// off, or <see cref="MainWindow.Motion"/> false) it draws the held pose of the current state and never starts a timer.
+/// behind a game costs it frames, so with Rocket League in front John holds still. While the game runs, or with motion off
+/// (Windows animations off, or <see cref="MainWindow.Motion"/> false), it draws the held pose of the current state and never starts a timer.
 /// In the background it draws <see cref="JohnRest"/>'s resting still once instead, so the app reads as paused, not frozen.
 /// </summary>
 public sealed class JohnView : Control
@@ -27,10 +27,13 @@ public sealed class JohnView : Control
     /// <summary>Which coach the rig draws: she adds lashes, they freckles; every clip plays the same.</summary>
     public static readonly StyledProperty<CoachVariant> VariantProperty = AvaloniaProperty.Register<JohnView, CoachVariant>(nameof(Variant));
 
+    public static readonly StyledProperty<bool> GameRunningProperty = AvaloniaProperty.Register<JohnView, bool>(nameof(GameRunning));
+
     public string? Reaction { get => GetValue(ReactionProperty); set => SetValue(ReactionProperty, value); }
     public bool Asleep { get => GetValue(AsleepProperty); set => SetValue(AsleepProperty, value); }
     public CoachTone Tone { get => GetValue(ToneProperty); set => SetValue(ToneProperty, value); }
     public CoachVariant Variant { get => GetValue(VariantProperty); set => SetValue(VariantProperty, value); }
+    public bool GameRunning { get => GetValue(GameRunningProperty); set => SetValue(GameRunningProperty, value); }
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(16) };
     readonly Stopwatch _clock = new();
@@ -41,11 +44,11 @@ public sealed class JohnView : Control
     double _now, _acc, _lastMove = double.NegativeInfinity, _lastTick;
     Point _cursor;
 
-    /// <summary>The frame timer runs (only while shown, not minimised, in front, with motion on).</summary>
+    /// <summary>The frame timer runs (only while shown, not minimised, in front, with motion on and no game running).</summary>
     public bool Animating => _timer.IsEnabled;
     /// <summary>The frame on screen.</summary>
     public JohnFrame? Frame => _frame;
-    /// <summary>What he is playing now; null with motion off.</summary>
+    /// <summary>What he is playing now; null while he holds still.</summary>
     public JohnDirector? Director => _director;
     /// <summary>The window is in the background (inactive, hidden or minimised): he holds the resting still.</summary>
     public bool Resting { get; private set; }
@@ -65,6 +68,7 @@ public sealed class JohnView : Control
             else v.Restart();
         });
         AsleepProperty.Changed.AddClassHandler<JohnView>((v, _) => { if (v._director is null) v.Restart(); });
+        GameRunningProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart());
     }
 
     protected override Size MeasureOverride(Size availableSize) => new(168, 126);
@@ -99,7 +103,7 @@ public sealed class JohnView : Control
     }
 
     bool InFront => _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
-    bool ShouldRun => MainWindow.Motion && InFront;
+    bool ShouldRun => MainWindow.Motion && InFront && !GameRunning;
 
     /// <summary>Back to the start of the current state: on show, on motion changes, and while static on every state change.</summary>
     void Restart()

@@ -199,6 +199,7 @@ public partial class MainViewModel
     public bool GoalDone => GoalStage == GoalStage.Verdict;
     /// <summary>The verdict and its numbers are up, the coach is still finding the words.</summary>
     public bool GoalPending => GoalDone && Goal?.Verdict is null;
+    public bool GoalBarMoves => GoalPending && !GameRunning;
     public bool GoalWorded => GoalDone && !GoalPending;
     public bool GoalRuns => GoalRunning && !GoalEnding;
     public bool GoalEnds => GoalRunning && GoalEnding;
@@ -240,7 +241,7 @@ public partial class MainViewModel
 
     void NotifyGoal()
     {
-        foreach (var n in (string[])[nameof(GoalStage), nameof(ShowGoal), nameof(GoalChoices), nameof(GoalSteps), nameof(GoalPending), nameof(GoalTitle), nameof(GoalAsk),
+        foreach (var n in (string[])[nameof(GoalStage), nameof(ShowGoal), nameof(GoalChoices), nameof(GoalSteps), nameof(GoalPending), nameof(GoalBarMoves), nameof(GoalTitle), nameof(GoalAsk),
                      nameof(GoalCount), nameof(GoalSoFar), nameof(GoalAdvice), nameof(GoalNumbers), nameof(GoalMark), nameof(GoalImproved), nameof(GoalVerdict),
                      nameof(GoalPendingLine), nameof(GoalEndAsk), nameof(GoalOffered), nameof(GoalDeclined), nameof(GoalRunning), nameof(GoalDone), nameof(GoalWorded),
                      nameof(GoalRuns), nameof(GoalEnds), nameof(GoalShowsBar)])

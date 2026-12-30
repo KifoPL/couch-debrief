@@ -64,7 +64,7 @@
                     </Grid>
                     <StackPanel Spacing="6" IsVisible="{Binding GoalPending}">
                         <TextBlock Classes="muted" Text="{Binding GoalPendingLine}" />
-                        <ProgressBar Classes="pending" IsIndeterminate="{Binding GoalPending}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
+                        <ProgressBar Classes="pending" IsIndeterminate="{Binding GoalBarMoves}" IsVisible="{Binding GoalBarMoves}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
                                      Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" />
                     </StackPanel>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding GoalWorded}">

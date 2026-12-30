@@ -22,11 +22,14 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        if (Motion) Scroll.Classes.Add("motion");
+        SetMotion(gameRunning: false);
         AddHandler(KeyDownEvent, OnKeyHeld, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, _) => _held = null, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => _held = null; // the key can come up in another window
     }
+
+    /// <summary>Fades cost a running game frames: they are off until it closes.</summary>
+    void SetMotion(bool gameRunning) => Scroll.Classes.Set("motion", Motion && !gameRunning);
 
     Key? _held;
 
@@ -41,6 +44,8 @@ public partial class MainWindow : Window
     {
         base.OnDataContextChanged(e);
         if (DataContext is not MainViewModel vm) return;
+        SetMotion(vm.GameRunning);
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.GameRunning)) SetMotion(vm.GameRunning); };
         // After the layout pass that opens the list, so the whole card counts.
         vm.ConcededShown += entry => Dispatcher.UIThread.Post(() => ShowConceded(entry), DispatcherPriority.Background);
         vm.CopyText = text => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
