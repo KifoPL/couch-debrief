@@ -63,6 +63,7 @@ public sealed record Settings
     /// <summary>The reminder also plays a short sound.</summary>
     public bool ReminderSound { get; set; } = true;
     /// <summary>How loud, 10 to 100: off is <see cref="ReminderSound"/>'s job.</summary>
+    [JsonConverter(typeof(VolumeConverter))]
     public int ReminderVolume { get; set => field = Math.Clamp(value, 10, 100); } = 70;
     /// <summary>The one-time offer on the dashboard was answered, or the switch in Settings was used.</summary>
     public bool SaveReminderAsked { get; init; }
@@ -123,6 +124,21 @@ abstract class WordConverter<T>(T fallback) : JsonConverter<T> where T : struct,
     }
 
     public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options) => writer.WriteStringValue(value.ToString());
+}
+
+/// <summary>A volume that is not a whole number is rounded, and one that is no number reads as the default, instead of failing the whole file.</summary>
+sealed class VolumeConverter : JsonConverter<int>
+{
+    public override bool HandleNull => true;
+
+    public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        if (reader.TokenType == JsonTokenType.Number && reader.TryGetDouble(out var volume)) return (int)Math.Clamp(Math.Round(volume), 10, 100);
+        reader.Skip();
+        return new Settings().ReminderVolume;
+    }
+
+    public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
 sealed class ToneConverter() : WordConverter<CoachTone>(CoachTone.Honest);

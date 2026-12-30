@@ -20,7 +20,7 @@ public partial class SettingsViewModel
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(VolumeLabel))] public partial double ReminderVolume { get; set; }
     int Volume => (int)Math.Round(ReminderVolume);
     public string VolumeLabel => $"{Volume}%";
-    internal Func<int, Task<bool>> PlayReminder { get; init; } = Chime.Play;
+    internal Func<int, Task<ChimeResult>> PlayReminder { get; init; } = Chime.Play;
     /// <summary>Plays it as loud as the slider says now, before Save. Not awaited: a button that goes off while it plays would drop the keyboard focus.</summary>
     [RelayCommand] void HearIt() => _ = PlayReminder(Volume);
 

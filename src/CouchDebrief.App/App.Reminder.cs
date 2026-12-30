@@ -13,7 +13,7 @@ public partial class App
     // Tests replace these.
     internal Func<Settings, bool> SaveSettings = s => s.Save();
     internal Action<Action, TimeSpan> After = (act, wait) => DispatcherTimer.RunOnce(act, wait);
-    internal Func<int, Task<bool>> PlayReminder = Chime.Play;
+    internal Func<int, Task<ChimeResult>> PlayReminder = Chime.Play;
     internal Action<string> Log = line => CrashLog.Note(line);
 
     SaveReminder? _reminder;
@@ -47,7 +47,9 @@ public partial class App
 
     async Task Sound(int volume)
     {
-        if (!await PlayReminder(volume)) Log("reminder sound could not play");
+        var result = await PlayReminder(volume);
+        if (result == ChimeResult.Failed) Log("reminder sound could not play");
+        else if (result == ChimeResult.Skipped) Log("reminder sound skipped, one was already playing");
     }
 
     /// <summary>For the log. "Visible" can still be behind the game: the app cannot tell.</summary>
