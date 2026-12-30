@@ -445,6 +445,7 @@ public partial class App : Application
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
         {
             Updates = _vm,
+            PlayReminder = PlayReminder,
             Runtime = _vm.Runtime,
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,

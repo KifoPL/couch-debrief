@@ -186,7 +186,7 @@ public sealed class SettingsTests : IDisposable
         app.StatsApi = StatsApiStage.Connected;
         Assert.Equal(["Restart Rocket League to finish.", "Connecting to Rocket League…",
             "Rocket League isn't sending match events. Restart the game. If that doesn't help, turn this off, save, and turn it on again.",
-            "On. John speaks up on the score screen if you forget."], told);
+            "On. If you forget, you hear a short sound on the score screen and John says so in the main window."], told);
         vm.SaveReminder = false;
         Assert.Equal("Rocket League goes back to its old setting the next time it starts.", vm.ReminderStatus);
 
@@ -200,7 +200,7 @@ public sealed class SettingsTests : IDisposable
     public void The_line_says_what_Save_does_to_the_game_only_when_it_does_something()
     {
         var (vm, app, _) = Reminder(new());
-        Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+        Assert.Equal("If you forget, you hear a short sound on the score screen and John says so in the main window.", vm.ReminderStatus);
         vm.SaveReminder = true;
         Assert.Equal("Save changes one setting in Rocket League's TAStatsAPI.ini and keeps the rest.", vm.ReminderStatus);
         app.GameRunning = true;
@@ -211,12 +211,48 @@ public sealed class SettingsTests : IDisposable
         {
             (vm, _, _) = Reminder(new() { SaveReminder = on, StatsApiPreviousRate = "0" }, otherNeeds: true);
             vm.SaveReminder = !on;
-            Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+            Assert.Equal("If you forget, you hear a short sound on the score screen and John says so in the main window.", vm.ReminderStatus);
         }
         // The player's own rate stays, so there is nothing to go back to.
         (vm, _, _) = Reminder(new() { SaveReminder = true });
         vm.SaveReminder = false;
-        Assert.Equal("John speaks up on the score screen if you forget.", vm.ReminderStatus);
+        Assert.Equal("If you forget, you hear a short sound on the score screen and John says so in the main window.", vm.ReminderStatus);
+    }
+
+    [Fact]
+    public void A_file_from_before_the_sound_loads_with_it_on_and_a_volume_out_of_range_is_clamped()
+    {
+        File.WriteAllText(_path, """{ "SaveReminder": true, "SaveReminderAsked": true }""");
+        Assert.True(Settings.Load(_path) is { SaveReminder: true, ReminderSound: true, ReminderVolume: 70 });
+        foreach (var (stored, used) in new[] { (-5, 10), (0, 10), (45, 45), (900, 100) })
+        {
+            File.WriteAllText(_path, $$"""{ "ReminderSound": false, "ReminderVolume": {{stored}} }""");
+            Assert.Equal((false, used), (Settings.Load(_path).ReminderSound, Settings.Load(_path).ReminderVolume));
+        }
+    }
+
+    [Fact]
+    public void Hear_it_plays_the_volume_on_screen_and_only_Save_keeps_it()
+    {
+        var played = new List<int>();
+        var now = new Settings { SaveReminder = true };
+        var vm = new SettingsViewModel(now) { PlayReminder = volume => { played.Add(volume); return Task.FromResult(true); } };
+        var saved = new List<Settings>();
+        vm.Saved += saved.Add;
+        vm.HearItCommand.Execute(null);
+        vm.ReminderVolume = 25;
+        Assert.Equal("25%", vm.VolumeLabel);
+        vm.HearItCommand.Execute(null);
+        Assert.Equal([70, 25], played);
+
+        vm.ReminderSound = false;
+        Assert.Equal("If you forget, John says so in the main window. Keep it open to see it.",
+            new SettingsViewModel(new Settings { ReminderSound = false }).ReminderStatus);
+        vm.CancelCommand.Execute(null);
+        Assert.Empty(saved);
+        Assert.True(now is { ReminderSound: true, ReminderVolume: 70 });
+        vm.SaveCommand.Execute(null);
+        Assert.True(saved[^1] is { ReminderSound: false, ReminderVolume: 25 });
     }
 
     [Fact]

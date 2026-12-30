@@ -395,7 +395,6 @@ public sealed class ShowMeTests : IDisposable
             finally
             {
                 rig.App._statsApi.Stop();
-                rig.App._reminderWindow?.Close();
                 rig.Game?.Dispose();
                 MainWindow.Motion = true;
             }
@@ -425,6 +424,7 @@ public sealed class ShowMeTests : IDisposable
             App = new()
             {
                 SaveSettings = _ => true, After = (act, wait) => Reminders.Add((act, wait)), StatsApiSetup = _ => new(Path.Combine(root, "TAStatsAPI.ini")),
+                PlayReminder = _ => Task.FromResult(true), Log = _ => { },
                 GameWindow = null,
                 GameStart = () => justStarted ? DateTime.Now : DateTime.Now.AddMinutes(-10),
                 Wait = wait => { var over = new TaskCompletionSource(); _waits.Add((over, wait)); return over.Task; },
@@ -615,13 +615,13 @@ public sealed class ShowMeTests : IDisposable
         }
         await rig.Say(News("MatchEnded", "r"), News("MatchDestroyed", "r"));
         foreach (var (act, _) in rig.Reminders.ToList()) act();
-        Assert.Null(rig.App._reminderWindow);
+        Assert.Equal(ReminderShows.Nothing, rig.Vm.Reminder);
         Assert.False(rig.Vm.InMatch);
 
         await rig.Say([.. Begin("m"), News("MatchEnded", "m")]); // a real one still counts
         Assert.True(rig.Vm.InMatch);
         foreach (var (act, _) in rig.Reminders.ToList()) act();
-        Assert.Equal(reminder, rig.App._reminderWindow is not null);
+        Assert.Equal(reminder ? ReminderShows.SaveIt : ReminderShows.Nothing, rig.Vm.Reminder);
     }, reminder: reminder);
 
     [Fact]
@@ -682,7 +682,7 @@ public sealed class ShowMeTests : IDisposable
         Assert.False(rig.Vm.InMatch);
         foreach (var (act, _) in rig.Reminders.ToList()) act();
         rig.Reminders.Clear();
-        Assert.False(rig.App._reminderWindow is { IsVisible: true });
+        Assert.Equal(ReminderShows.Nothing, rig.Vm.Reminder);
 
         rig.Answers = true;
         rig.Click();
@@ -691,7 +691,7 @@ public sealed class ShowMeTests : IDisposable
         await rig.Say([News("MatchDestroyed", "r"), .. Begin("live"), News("MatchEnded", "live")]);
         Assert.True(rig.Vm.InMatch);
         foreach (var (act, _) in rig.Reminders.ToList()) act();
-        Assert.True(rig.App._reminderWindow is { IsVisible: true });
+        Assert.Equal(ReminderShows.SaveIt, rig.Vm.Reminder);
     }, reminder: true);
 
     /// <summary>A live match could pass for the replay then, so nothing goes out after LoadReplay.</summary>

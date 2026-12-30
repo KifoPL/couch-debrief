@@ -2,7 +2,7 @@ using CouchDebrief.Core;
 
 namespace CouchDebrief.RocketLeague;
 
-/// <summary>What the reminder window shows.</summary>
+/// <summary>What the reminder shows.</summary>
 public enum ReminderShows { Nothing, SaveIt, GotIt }
 
 /// <summary>
@@ -33,6 +33,8 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
     Match? _justLeft; // for AfterLeaving; the next match may have started
 
     public ReminderShows Shows { get; private set; }
+    /// <summary>False after a <see cref="Reset"/>, until the next match starts.</summary>
+    public bool FollowsMatch => _match is not null;
     /// <summary><see cref="Shows"/> changed.</summary>
     public event Action? Changed;
 

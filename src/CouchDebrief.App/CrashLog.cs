@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using CouchDebrief.Core;
 
@@ -19,5 +20,19 @@ static class CrashLog
             File.AppendAllText(path, $"{DateTimeOffset.Now:O} Couch Debrief {version}{Environment.NewLine}{error}{Environment.NewLine}{Environment.NewLine}");
         }
         catch (Exception) { } // nothing left to tell
+    }
+
+    /// <summary>Adds one line with the local time to app.log, next to the crash log: what the save reminder did, so a player can tell us
+    /// why it was not seen. No names, match ids or paths go in. Never throws, and starts the file again above 64 KB.</summary>
+    public static void Note(string line, string? path = null)
+    {
+        try
+        {
+            path ??= Path.Combine(Path.GetDirectoryName(DefaultPath)!, "app.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            if (new FileInfo(path) is { Exists: true, Length: > 64 * 1024 }) File.Delete(path);
+            File.AppendAllText(path, $"{DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)} {line}{Environment.NewLine}");
+        }
+        catch (Exception) { } // a held or full disk is no reason to disturb the app
     }
 }

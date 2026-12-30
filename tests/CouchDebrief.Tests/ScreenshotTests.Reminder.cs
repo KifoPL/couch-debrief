@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -8,7 +9,7 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
-/// <summary>The save reminder: the card over the game, the dashboard's offer and the switch in Settings.</summary>
+/// <summary>The save reminder: the band in the coach's window, the dashboard's offer and the switch in Settings.</summary>
 public partial class ScreenshotTests
 {
     static Task Still(Action body) => Session.Dispatch(() =>
@@ -18,36 +19,93 @@ public partial class ScreenshotTests
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
+    /// <summary>Lays the window out until the pictures, read on another thread, are in.</summary>
+    static void Settled(Window w)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            w.UpdateLayout();
+            if (w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>().Where(s => s.IsEffectivelyVisible).All(s => s.Bounds.Width > 0)) return;
+            Thread.Sleep(5);
+        }
+    }
+
     [Fact]
-    public Task Reminder_renders_in_every_tone_and_coach() => Still(() =>
+    public Task Reminder_band_renders_in_every_tone_and_coach() => Still(() =>
     {
         var pictures = new HashSet<string>();
         foreach (var coach in Enum.GetValues<CoachVariant>())
             foreach (var tone in Enum.GetValues<CoachTone>())
-                foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt })
-                {
-                    var settings = new Settings { CoachVariant = coach, CoachTone = tone };
-                    var w = new ReminderWindow();
-                    w.Say(what, settings);
-                    Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                    w.UpdateLayout();
-                    var line = Assert.Single(w.GetVisualDescendants().OfType<TextBlock>());
-                    Assert.Equal(SaveReminder.Line(what, tone), line.Text);
-                    Assert.True(line.Bounds.Height >= line.DesiredSize.Height - 0.5, $"{line.Text} clipped");
-                    var picture = Assert.Single(w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>());
-                    for (var i = 0; i < 200 && picture.Bounds.Width == 0; i++) // the picture is read on another thread
+                foreach (var (width, height) in new[] { (960, 680), (720, 680), (720, 520) })
+                    foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt })
                     {
-                        Thread.Sleep(5);
-                        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-                        w.UpdateLayout();
+                        var vm = ReminderDash();
+                        vm.Settings = vm.Settings with { CoachVariant = coach, CoachTone = tone };
+                        vm.Reminder = what;
+                        var name = $"reminder-{what}-{coach}-{tone}-{width}x{height}".ToLowerInvariant();
+                        var w = Open(() => new MainWindow { DataContext = vm }, width, height, false, name); // checks that no text is cut off
+                        Settled(w);
+                        var band = w.GetVisualDescendants().OfType<SaveBand>().Single();
+                        Assert.Equal((new Avalonia.Point(), (double)width), (band.TranslatePoint(new(), w)!.Value, band.Bounds.Width));
+                        Assert.InRange(band.Bounds.Height, 144, 200);
+                        var line = Assert.Single(band.GetVisualDescendants().OfType<TextBlock>());
+                        Assert.Equal(SaveReminder.Line(what, tone), line.Text);
+                        Assert.Equal(Avalonia.Automation.AutomationLiveSetting.Assertive, Avalonia.Automation.AutomationProperties.GetLiveSetting(line));
+                        var picture = Assert.Single(band.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>());
+                        Assert.Equal(108, picture.Bounds.Width);
+                        pictures.Add(picture.Source!);
+                        Keep(w, name);
+                        w.Close();
                     }
-                    Assert.Equal(80, picture.Bounds.Width);
-                    pictures.Add(picture.Source!);
-                    Keep(w, $"reminder-{what}-{coach}-{tone}".ToLowerInvariant());
-                    w.Close();
-                }
         Assert.Equal(9, pictures.Count); // each coach's own portrait for each tone
     });
+
+    /// <summary>The band comes and goes above a dashboard that is scrolled down, with a question being typed under an open answer.</summary>
+    [Fact]
+    public Task Reminder_band_leaves_the_dashboard_as_it_was() => Still(() =>
+    {
+        var vm = AskFixture.Vm(running: true, settings: AskFixture.WithKey with { SaveReminder = true }, pump: () => Avalonia.Threading.Dispatcher.UIThread.RunJobs());
+        vm.Question = AskFixture.GoalsAgainst;
+        vm.SendQuestionCommand.Execute(null);
+        vm.Question = AskFixture.OnMe;
+        var w = Open(() => new MainWindow { DataContext = vm }, 720, 680, false, "reminder over a scrolled dashboard");
+        Settled(w);
+        var band = w.GetVisualDescendants().OfType<SaveBand>().Single();
+        var scroll = w.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "Scroll");
+        scroll.Offset = scroll.Offset.WithY(300);
+        Settled(w);
+        var before = (scroll.Offset, vm.Question, vm.TalkOpen);
+        Assert.Equal((300d, true, false), (scroll.Offset.Y, vm.TalkOpen, band.IsVisible));
+        foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt, ReminderShows.Nothing })
+        {
+            vm.Reminder = what;
+            Settled(w);
+            Assert.Equal(what != ReminderShows.Nothing, band.IsEffectivelyVisible);
+            Assert.Equal(before, (scroll.Offset, vm.Question, vm.TalkOpen));
+        }
+        w.Close();
+    });
+
+    /// <summary>With animations on, as in the app: the band is a still picture that is there at once.</summary>
+    [Fact]
+    public Task Reminder_band_does_not_move() => Session.Dispatch(() =>
+    {
+        var vm = ReminderDash();
+        var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
+        w.Show();
+        vm.Reminder = ReminderShows.SaveIt;
+        w.UpdateLayout();
+        var band = w.GetVisualDescendants().OfType<SaveBand>().Single();
+        foreach (var c in band.GetVisualDescendants().OfType<Control>().Prepend(band))
+        {
+            Assert.IsNotType<CouchDebrief.App.John.JohnView>(c);
+            Assert.True(c.Transitions is null or { Count: 0 });
+            Assert.False(c.IsAnimating(Avalonia.Visual.OpacityProperty) || c.IsAnimating(Avalonia.Visual.RenderTransformProperty));
+            Assert.All(c.Styles.OfType<Avalonia.Styling.Style>(), s => Assert.Empty(s.Animations));
+        }
+        w.Close();
+    }, CancellationToken.None);
 
     static MainViewModel ReminderDash(StatsApiSetupResult result = StatsApiSetupResult.Ok)
     {
@@ -79,7 +137,8 @@ public partial class ScreenshotTests
         Both(vm, "01-goal-asks-first");
         Assert.False(vm.ReminderAsCard);
         vm.StartGoalCommand.Execute(null);
-        Both(vm, "02-offer-goal-running", "Want John to remind you to save replays?", "Remind me", "Not now");
+        Both(vm, "02-offer-goal-running", "Want John to remind you to save replays?",
+            "If you forget, you hear a short sound on the score screen and John says so in this window. This changes one of Rocket League's settings files and keeps the rest of it.", "Remind me", "Not now");
 
         var declined = ReminderDash();
         declined.DeclineGoalCommand.Execute(null);
@@ -114,13 +173,13 @@ public partial class ScreenshotTests
         SettingsWindow.Motion = false;
         try
         {
-            void Shot(string stage, string says, bool on, StatsApiStage api, bool running, bool? toggle = null, StatsApiSetupResult result = StatsApiSetupResult.Ok)
+            void Shot(string stage, string says, bool on, StatsApiStage api, bool running, bool? toggle = null, StatsApiSetupResult result = StatsApiSetupResult.Ok, bool sound = true)
             {
                 foreach (var width in new[] { 600, 480 })
                 {
                     var main = ReminderDash(result);
                     main.GameRunning = running;
-                    main.Settings = main.Settings with { SaveReminder = on, StatsApiPreviousRate = on ? "0" : null };
+                    main.Settings = main.Settings with { SaveReminder = on, ReminderSound = sound, StatsApiPreviousRate = on ? "0" : null };
                     main.StatsApi = api;
                     var vm = new SettingsViewModel(main.Settings, () => main.Settings) { Updates = main };
                     vm.SetPlayers([new("me", "Kestrel", "Epic", 14, 15)], "me");
@@ -130,6 +189,9 @@ public partial class ScreenshotTests
                     var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, false, $"reminder switch {stage} {width}");
                     var line = w.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == vm.ReminderStatus);
                     Assert.StartsWith(says, line.Text);
+                    var slider = w.GetVisualDescendants().OfType<Slider>().Single();
+                    Assert.Equal(vm.SaveReminder && sound, slider.IsEffectivelyVisible);
+                    Assert.Equal(vm.SaveReminder, w.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.OnContent as string == "Play a sound with it").IsEffectivelyVisible);
                     line.BringIntoView();
                     w.UpdateLayout();
                     var scroll = line.FindAncestorOfType<ScrollViewer>()!;
@@ -139,15 +201,16 @@ public partial class ScreenshotTests
                     w.Close();
                 }
             }
-            Shot("01-off", "John speaks up", false, StatsApiStage.GameClosed, false);
+            Shot("01-off", "If you forget, you hear a short sound", false, StatsApiStage.GameClosed, false);
             Shot("02-turned-on-not-saved", "Save changes one setting", false, StatsApiStage.Connecting, true, toggle: true);
             Shot("03-saved-restart-needed", "Restart Rocket League", true, StatsApiStage.NeedsRestart, true);
             Shot("04-on-game-closed", "On. It starts with", true, StatsApiStage.GameClosed, false);
             Shot("05-connecting", "Connecting", true, StatsApiStage.Connecting, true);
-            Shot("06-connected", "On. John speaks up", true, StatsApiStage.Connected, true);
+            Shot("06-connected", "On. If you forget, you hear a short sound", true, StatsApiStage.Connected, true);
             Shot("07-no-answer", "Rocket League isn't sending", true, StatsApiStage.NoAnswer, true);
             Shot("08-error-no-folder", "Save changes one setting", false, StatsApiStage.GameClosed, false, toggle: true, result: StatsApiSetupResult.NoFolder);
             Shot("09-turned-off-not-saved", "Rocket League goes back", true, StatsApiStage.Connected, true, toggle: false);
+            Shot("10-sound-off", "On. If you forget, John says so in the main window. Keep it open", true, StatsApiStage.Connected, true, sound: false);
         }
         finally { SettingsWindow.Motion = true; }
     });

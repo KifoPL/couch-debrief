@@ -15,6 +15,15 @@ public partial class MainViewModel
     /// wanted ones. The app wires it.</summary>
     public Func<Settings, (StatsApiSetupResult Result, Settings Settings)> ApplySettings { get; init; } = wanted => (StatsApiSetupResult.Ok, wanted);
 
+    /// <summary>What the band above the dashboard says. The band shows first, so a screen reader hears its words change.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowsReminder), nameof(ReminderDone), nameof(ReminderFace), nameof(ReminderSays))]
+    public partial ReminderShows Reminder { get; set; }
+    public bool ShowsReminder => Reminder != ReminderShows.Nothing;
+    public bool ReminderDone => Reminder == ReminderShows.GotIt;
+    public string ReminderFace => $"john-tone-{Settings.CoachTone.ToString().ToLowerInvariant()}.svg";
+    public string ReminderSays => SaveReminder.Line(Reminder, Settings.CoachTone);
+
     [ObservableProperty] public partial StatsApiStage StatsApi { get; set; }
     partial void OnStatsApiChanged(StatsApiStage value)
     {
@@ -34,7 +43,7 @@ public partial class MainViewModel
         : _reminderProblem != StatsApiSetupResult.Ok ? "The reminder isn't on yet"
         : $"Want {Settings.CoachFirst} to remind you to save replays?";
     public string ReminderText => ReminderRestart ? "The save reminder works from your first match after that."
-        : Explain(_reminderProblem) ?? "You get a nudge on the score screen if you forget. This changes one of Rocket League's settings files and keeps the rest of it.";
+        : Explain(_reminderProblem) ?? $"If you forget, you hear a short sound on the score screen and {Settings.CoachFirst} says so in this window. This changes one of Rocket League's settings files and keeps the rest of it.";
 
     /// <summary>What went wrong and what to do about it; null when nothing did.</summary>
     static string? Explain(StatsApiSetupResult result) => result switch

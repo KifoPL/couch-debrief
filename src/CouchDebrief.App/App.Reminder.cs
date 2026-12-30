@@ -1,20 +1,22 @@
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CouchDebrief.App.ViewModels;
-using CouchDebrief.App.Views;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
-/// <summary>The save reminder: the game's events and new replay files go in, the window over the game comes out. The rules are in <see cref="SaveReminder"/>.</summary>
+/// <summary>The save reminder: the game's events and new replay files go in, the band in the coach's window and a sound come out. The rules are in <see cref="SaveReminder"/>.</summary>
 public partial class App
 {
-    // Tests replace both.
+    // Tests replace these.
     internal Func<Settings, bool> SaveSettings = s => s.Save();
     internal Action<Action, TimeSpan> After = (act, wait) => DispatcherTimer.RunOnce(act, wait);
+    internal Func<int, Task<bool>> PlayReminder = Chime.Play;
+    internal Action<string> Log = line => CrashLog.Note(line);
 
     SaveReminder? _reminder;
-    internal ReminderWindow? _reminderWindow; // there only while it shows
 
     /// <summary>Tells the reminder what happened, if the player wants one.</summary>
     internal void Remind(Action<SaveReminder> news)
@@ -28,17 +30,28 @@ public partial class App
         news(_reminder);
     }
 
+    /// <summary>Only sets what the window says. It must never show, restore or activate the window: a game in full screen would minimise.</summary>
     void ShowReminder()
     {
-        if (_reminder!.Shows == ReminderShows.Nothing)
+        var (was, settings) = (_vm!.Reminder, _vm.Settings);
+        _vm.Reminder = _reminder!.Shows;
+        if (_vm.Reminder == ReminderShows.SaveIt)
         {
-            _reminderWindow?.FadeOut();
-            _reminderWindow = null;
-            return;
+            var window = (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            Log($"reminder due, window {WindowIs(window)}, sound {(settings.ReminderSound ? $"{settings.ReminderVolume}%" : "off")}");
+            if (settings.ReminderSound) _ = Sound(settings.ReminderVolume);
         }
-        _reminderWindow ??= new(_textScale);
-        _reminderWindow.Say(_reminder.Shows, _vm!.Settings);
+        else if (_vm.Reminder == ReminderShows.Nothing)
+            Log($"reminder gone, {(was == ReminderShows.GotIt ? "saved" : _reminder.FollowsMatch ? "left" : "reset")}");
     }
+
+    async Task Sound(int volume)
+    {
+        if (!await PlayReminder(volume)) Log("reminder sound could not play");
+    }
+
+    /// <summary>For the log. "Visible" can still be behind the game: the app cannot tell.</summary>
+    internal static string WindowIs(Window? w) => w is not { IsVisible: true } ? "in the tray" : w.WindowState == WindowState.Minimized ? "minimized" : "visible";
 
     internal void OnStatsApiStatus(StatsApiStatus status)
     {

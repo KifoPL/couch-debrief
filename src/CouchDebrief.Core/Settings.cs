@@ -60,6 +60,10 @@ public sealed record Settings
 
     /// <summary>The coach speaks up on the score screen when no replay was saved.</summary>
     public bool SaveReminder { get; init; }
+    /// <summary>The reminder also plays a short sound.</summary>
+    public bool ReminderSound { get; set; } = true;
+    /// <summary>How loud, 10 to 100: off is <see cref="ReminderSound"/>'s job.</summary>
+    public int ReminderVolume { get; set => field = Math.Clamp(value, 10, 100); } = 70;
     /// <summary>The one-time offer on the dashboard was answered, or the switch in Settings was used.</summary>
     public bool SaveReminderAsked { get; init; }
     /// <summary>The player let the app turn on the game's live events for "Show me". Off, Show me still works while the reminder keeps them on.</summary>

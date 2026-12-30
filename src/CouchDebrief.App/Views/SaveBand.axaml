@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CouchDebrief.App.ViewModels"
+             xmlns:svg="using:Avalonia.Svg.Skia"
+             xmlns:app="using:CouchDebrief.App"
+             x:Class="CouchDebrief.App.Views.SaveBand"
+             x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <Style Selector="Border.band"><Setter Property="Background" Value="{StaticResource ShellBrush}" /></Style>
+        <Style Selector="Border.band.done"><Setter Property="Background" Value="{StaticResource WinBrush}" /></Style>
+    </UserControl.Styles>
+    <!-- The save reminder. Above the scroll, so it shows wherever the dashboard is scrolled to; one height for both lines. A still: no transition, no animated John. -->
+    <Border Classes="band" Classes.done="{Binding ReminderDone}" Padding="32,14" MinHeight="144">
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" MaxWidth="880">
+            <!-- The ink rim keeps his coral shell apart from the coral band. -->
+            <Border Background="{StaticResource InkBrush}" CornerRadius="28" Padding="4" VerticalAlignment="Center">
+                <svg:Svg Width="108" Height="108">
+                    <svg:Svg.Source>
+                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                            <Binding Path="ReminderFace" />
+                            <Binding Path="Settings.CoachVariant" />
+                        </MultiBinding>
+                    </svg:Svg.Source>
+                </svg:Svg>
+            </Border>
+            <TextBlock Grid.Column="1" Classes="display" FontSize="44" LineHeight="52" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{StaticResource InkBrush}" Text="{Binding ReminderSays}" AutomationProperties.LiveSetting="Assertive" />
+        </Grid>
+    </Border>
+</UserControl>
