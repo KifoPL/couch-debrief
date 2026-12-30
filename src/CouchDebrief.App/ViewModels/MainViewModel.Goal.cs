@@ -7,7 +7,7 @@ namespace CouchDebrief.App.ViewModels;
 public enum GoalStage { Hidden, Offer, Declined, Running, Verdict }
 
 /// <summary>One of the 15 on the bar.</summary>
-public sealed record GoalStep(bool Played, bool Newest, string Tip);
+public sealed record GoalStep(bool Played, string Tip);
 
 public sealed partial class GoalChoice(GoalOption option, bool picked, bool suggested, string coach) : ObservableObject
 {
@@ -102,14 +102,13 @@ public partial class MainViewModel
     void RefreshGoal()
     {
         // Both lists are replaced only when something changed: the app refreshes every minute, and new rows would drop the
-        // keyboard focus and fade the newest segment in again.
+        // keyboard focus.
         if (Goal is { } goal)
         {
             var s = Goals.Stat(goal.Stat);
             IReadOnlyList<GoalStep> steps = [.. Enumerable.Range(0, Goals.Length).Select(i => i < goal.Games.Count
-                ? new GoalStep(true, i == goal.Games.Count - 1,
-                    $"Game {i + 1}: {(Goals.Value(s, [goal.Games[i]]) is { } v ? Goals.Format(s, v) : "no shots")}, {(goal.Games[i].Result == "W" ? "win" : "loss")}")
-                : new GoalStep(false, false, ""))];
+                ? new GoalStep(true, $"Game {i + 1}: {(Goals.Value(s, [goal.Games[i]]) is { } v ? Goals.Format(s, v) : "no shots")}, {(goal.Games[i].Result == "W" ? "win" : "loss")}")
+                : new GoalStep(false, ""))];
             if (!steps.SequenceEqual(GoalSteps)) GoalSteps = steps;
             if (goal is { Result: not null, Verdict: null } && _goalWording != goal.Start) _ = WordVerdict(goal);
         }

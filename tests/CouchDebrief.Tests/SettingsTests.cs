@@ -256,7 +256,7 @@ public sealed class SettingsTests : IDisposable
     {
         var played = new List<int>();
         var now = new Settings { SaveReminder = true };
-        var vm = new SettingsViewModel(now) { PlayReminder = volume => { played.Add(volume); return Task.FromResult(ChimeResult.Played); } };
+        var vm = new SettingsViewModel(now) { Log = _ => { }, PlayReminder = volume => { played.Add(volume); return Task.FromResult(ChimeResult.Played); } };
         var saved = new List<Settings>();
         vm.Saved += saved.Add;
         vm.HearItCommand.Execute(null);
@@ -273,6 +273,23 @@ public sealed class SettingsTests : IDisposable
         Assert.True(now is { ReminderSound: true, ReminderVolume: 70 });
         vm.SaveCommand.Execute(null);
         Assert.True(saved[^1] is { ReminderSound: false, ReminderVolume: 25 });
+    }
+
+    [Fact]
+    public void Hear_it_logs_each_result_and_says_when_the_sound_failed()
+    {
+        var log = new List<string>();
+        var result = ChimeResult.Played;
+        var vm = new SettingsViewModel(new Settings { SaveReminder = true }) { Log = log.Add, PlayReminder = _ => Task.FromResult(result) };
+        bool Fails(ChimeResult next) { result = next; vm.HearItCommand.Execute(null); return vm.SoundFailed; }
+
+        Assert.False(Fails(ChimeResult.Played));
+        Assert.False(Fails(ChimeResult.Skipped)); // a click while it still plays
+        Assert.True(Fails(ChimeResult.Failed));
+        Assert.True(Fails(ChimeResult.Skipped)); // nothing new is known
+        Assert.False(Fails(ChimeResult.Played));
+        Assert.Equal(["hear it, 70%, sound played", "hear it, 70%, sound skipped, one was already playing", "hear it, 70%, sound could not play",
+            "hear it, 70%, sound skipped, one was already playing", "hear it, 70%, sound played"], log);
     }
 
     [Fact]

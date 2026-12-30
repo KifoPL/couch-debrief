@@ -394,7 +394,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     bool HeroSums => HeroSession && SummaryState == TakeState.Ready;
     /// <summary>His face (window and tray) follows the summary for 45 minutes after the session, as it does a take.</summary>
     bool HoldsSummary => HeroSums && Clock() - _sessionEnd < TakeHold;
-    /// <summary>John is saying an AI line (a take or the summary), so it settles in with the take animation.</summary>
+    /// <summary>John is saying an AI line (a take or the summary).</summary>
     public bool HeroSpeaks => HeroSums || HeroTakes;
     public string HeroLine => HeroSums ? SummaryTake : HeroTakes ? Latest!.Take : JohnUpdates ? JohnUpdateLine : Coach;
 

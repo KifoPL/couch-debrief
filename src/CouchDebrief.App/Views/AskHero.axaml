@@ -1,14 +1,5 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.AskHero" x:DataType="vm:MainViewModel">
     <UserControl.Styles>
-        <!-- An answer settles into his bubble like a take: fade + rise 8 px, 200 ms; still while Rocket League runs. -->
-        <Style Selector="ScrollViewer.motion TextBlock.answer.in">
-            <Style.Animations>
-                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
-                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="8" /></KeyFrame>
-                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
-                </Animation>
-            </Style.Animations>
-        </Style>
         <Style Selector="TextBlock.says"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
         <Style Selector="TextBlock.says.quiet"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
         <Style Selector="Button.send">
@@ -72,10 +63,8 @@
                             <Button Classes="link" Content="Use an API key" IsVisible="{Binding KeyAction}"
                                     Command="{Binding $parent[v:AskHero].((vm:MainViewModel)DataContext).UseApiKeyInsteadCommand, FallbackValue={x:Null}}" />
                         </WrapPanel>
-                        <TextBlock Classes="display answer" Classes.in="{Binding Fades}" FontSize="17" LineHeight="24" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                                   IsVisible="{Binding Answered}" v:JohnText.Text="{Binding Answer}" AutomationProperties.LiveSetting="Polite">
-                            <TextBlock.RenderTransform><TranslateTransform /></TextBlock.RenderTransform>
-                        </TextBlock>
+                        <TextBlock Classes="display answer" FontSize="17" LineHeight="24" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
+                                   IsVisible="{Binding Answered}" v:JohnText.Text="{Binding Answer}" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </Border>
             </Grid>

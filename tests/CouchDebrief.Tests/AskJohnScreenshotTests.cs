@@ -187,7 +187,7 @@ public class AskJohnScreenshotTests
         }
     });
 
-    /// <summary>With animations on, as in the app: no bar, no blinking caret and no fade behind a running game; all of them when it is closed.</summary>
+    /// <summary>With animations on, as in the app: no bar and no blinking caret behind a running game; both when it is closed.</summary>
     [Theory, InlineData(true), InlineData(false)]
     public Task Nothing_animates_while_the_game_runs(bool running) => ScreenshotTests.Session.Dispatch(() =>
     {
@@ -201,9 +201,6 @@ public class AskJohnScreenshotTests
         var presenter = Box(w).GetVisualDescendants().OfType<TextPresenter>().Single();
         var timer = (DispatcherTimer?)typeof(TextPresenter).GetField("_caretTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(presenter);
         Assert.Equal(!running, timer is { IsEnabled: true });
-        wait.SetResult("ok");
-        Settle(w);
-        Assert.Equal(!running, ask.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("answer")).Classes.Contains("in"));
         w.Close();
     }, CancellationToken.None);
 

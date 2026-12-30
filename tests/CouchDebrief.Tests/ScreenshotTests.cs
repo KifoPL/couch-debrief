@@ -140,7 +140,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task Coach_take_renders() => Session.Dispatch(() =>
     {
-        MainWindow.Motion = false; // a frame must not catch the take mid-fade
+        MainWindow.Motion = false;
         try
         {
             var now = new DateTime(2026, 12, 17, 20, 30, 0);

@@ -1,15 +1,4 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.GoalStrip" x:DataType="vm:MainViewModel">
-    <UserControl.Styles>
-        <!-- The verdict settles in: fade + rise 8 px, 200 ms. -->
-        <Style Selector="ScrollViewer.motion StackPanel.verdictin">
-            <Style.Animations>
-                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
-                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /><Setter Property="TranslateTransform.Y" Value="8" /></KeyFrame>
-                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
-                </Animation>
-            </Style.Animations>
-        </Style>
-    </UserControl.Styles>
     <!-- The Next game strip grows into the goal. One place on the dashboard says what to fix. -->
     <Border Classes="fix">
         <Grid ColumnDefinitions="3,*">
@@ -56,8 +45,7 @@
                     </StackPanel>
                 </Grid>
 
-                <StackPanel Classes.verdictin="{Binding GoalDone}" Spacing="10" IsVisible="{Binding GoalDone}">
-                    <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                <StackPanel Spacing="10" IsVisible="{Binding GoalDone}">
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                         <Border Classes="verdict" Classes.better="{Binding GoalImproved}"><TextBlock Text="{Binding GoalMark}" /></Border>
                         <TextBlock Grid.Column="1" FontFeatures="tnum" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding GoalNumbers}" />
