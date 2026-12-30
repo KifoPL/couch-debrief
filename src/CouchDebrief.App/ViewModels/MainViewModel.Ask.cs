@@ -16,8 +16,6 @@ public sealed partial class AskTurn(string question) : ObservableObject
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAction), nameof(Downloads))] public partial string Action { get; set; } = "";
     /// <summary>The bar loops only while Rocket League is closed.</summary>
     [ObservableProperty] public partial bool Moves { get; set; }
-    /// <summary>The answer fades in only while Rocket League is closed.</summary>
-    [ObservableProperty] public partial bool Fades { get; set; }
     public bool Pending => State == TakeState.Pending;
     public bool Answered => State == TakeState.Ready;
     public bool Problem => !Pending && !Answered;
@@ -137,7 +135,6 @@ public partial class MainViewModel
     void SetTurn(AskTurn turn, TakeState state)
     {
         turn.Moves = state == TakeState.Pending && !GameRunning;
-        turn.Fades = state == TakeState.Ready && !GameRunning;
         turn.Note = state switch
         {
             TakeState.Pending => $"{Settings.CoachFirst} is going over your games…",

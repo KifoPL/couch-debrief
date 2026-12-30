@@ -14,7 +14,7 @@ namespace CouchDebrief.App.Views;
 public partial class MainWindow : Window
 {
     /// <summary>
-    /// Off when Windows animations are off, and in headless screenshots so a frame never catches a take mid-fade. Off, John
+    /// Off when Windows animations are off, and in headless screenshots. Off, John
     /// holds the static pose of his state and nothing loops.
     /// </summary>
     public static bool Motion { get; set; } = true;
@@ -28,7 +28,7 @@ public partial class MainWindow : Window
         Deactivated += (_, _) => _held = null; // the key can come up in another window
     }
 
-    /// <summary>Fades cost a running game frames: they are off until it closes.</summary>
+    /// <summary>Only the chevron turns. It costs a running game frames, so it is off until that closes.</summary>
     void SetMotion(bool gameRunning) => Scroll.Classes.Set("motion", Motion && !gameRunning);
 
     Key? _held;

@@ -399,7 +399,6 @@ public class AskJohnTests
         Assert.Equal(john, (t.Vm.JohnState, t.Vm.JohnReaction, t.Vm.HeroPose));
         wait.SetResult("a");
         Assert.True(SpinWait.SpinUntil(() => t.Vm.Turn!.Answered, 5000));
-        Assert.False(t.Vm.Turn!.Fades);
 
         var closed = new Talk { Reply = (_, _) => new TaskCompletionSource<string>().Task };
         closed.Send("q");

@@ -13,21 +13,12 @@
             <Setter Property="Background" Value="{StaticResource MarigoldBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource MarigoldBrush}" />
         </Style>
-        <!-- The game that just counted fades in, once. -->
-        <Style Selector="ScrollViewer.motion Border.seg.newest">
-            <Style.Animations>
-                <Animation Duration="0:0:0.2" Easing="CubicEaseOut" FillMode="Forward">
-                    <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0" /></KeyFrame>
-                    <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
-                </Animation>
-            </Style.Animations>
-        </Style>
     </UserControl.Styles>
     <ItemsControl ItemsSource="{Binding GoalSteps}" UseLayoutRounding="False">
         <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:GoalStep">
-                <Border Classes="seg" Classes.played="{Binding Played}" Classes.newest="{Binding Newest}" ToolTip.Tip="{Binding Tip}" />
+                <Border Classes="seg" Classes.played="{Binding Played}" ToolTip.Tip="{Binding Tip}" />
             </DataTemplate>
         </ItemsControl.ItemTemplate>
     </ItemsControl>

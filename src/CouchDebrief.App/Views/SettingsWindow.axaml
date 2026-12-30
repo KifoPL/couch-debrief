@@ -535,12 +535,14 @@
                     <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding SaveReminder}">
                         <ToggleSwitch IsChecked="{Binding ReminderSound}" AutomationProperties.Name="Play a sound with the reminder"
                                       OnContent="Play a sound with it" OffContent="Play a sound with it" />
-                        <Grid ColumnDefinitions="Auto,*,44,Auto" ColumnSpacing="12" IsVisible="{Binding ReminderSound}">
+                        <Grid ColumnDefinitions="Auto,*,44,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" IsVisible="{Binding ReminderSound}">
                             <TextBlock Text="Volume" VerticalAlignment="Center" />
                             <Slider Grid.Column="1" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True"
                                     Value="{Binding ReminderVolume}" VerticalAlignment="Center" AutomationProperties.Name="Reminder volume" />
                             <TextBlock Grid.Column="2" Classes="muted" FontFeatures="tnum" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeLabel}" />
                             <Button Grid.Column="3" Content="Hear it" Command="{Binding HearItCommand}" AutomationProperties.Name="Hear the reminder sound" />
+                            <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="0,4,0,0" Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap"
+                                       Text="The sound didn't play. Check the sound output in Windows, then try again." AutomationProperties.LiveSetting="Polite" IsVisible="{Binding SoundFailed}" />
                         </Grid>
                     </StackPanel>
                     <!-- Only the way back: "Show me" itself asks before it is on. -->

@@ -50,7 +50,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
+            MainWindow.Motion = WindowsAnimations(); // off: John holds still
             Accessibility.ApplyContrast(this);
             _textScale = Accessibility.TextScale();
             var settings = Settings.Load();
@@ -445,7 +445,7 @@ public partial class App : Application
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
         {
             Updates = _vm,
-            PlayReminder = PlayReminder,
+            PlayReminder = PlayReminder, Log = Log,
             Runtime = _vm.Runtime,
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,

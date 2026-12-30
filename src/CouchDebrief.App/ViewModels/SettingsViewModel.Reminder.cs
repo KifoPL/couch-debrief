@@ -21,8 +21,18 @@ public partial class SettingsViewModel
     int Volume => (int)Math.Round(ReminderVolume);
     public string VolumeLabel => $"{Volume}%";
     internal Func<int, Task<ChimeResult>> PlayReminder { get; init; } = Chime.Play;
+    internal Action<string> Log { get; init; } = line => CrashLog.Note(line);
+    /// <summary>The last try could not play, and none has played since.</summary>
+    [ObservableProperty] public partial bool SoundFailed { get; private set; }
     /// <summary>Plays it as loud as the slider says now, before Save. Not awaited: a button that goes off while it plays would drop the keyboard focus.</summary>
-    [RelayCommand] void HearIt() => _ = PlayReminder(Volume);
+    [RelayCommand] void HearIt() => _ = Hear(Volume);
+
+    async Task Hear(int volume)
+    {
+        var result = await PlayReminder(volume);
+        Log($"hear it, {volume}%, sound {result switch { ChimeResult.Played => "played", ChimeResult.Failed => "could not play", _ => "skipped, one was already playing" }}");
+        if (result != ChimeResult.Skipped) SoundFailed = result == ChimeResult.Failed;
+    }
 
     /// <summary>The switch that takes back "Show me"'s change to the game's file; there only when it is on, since the yes is given at a goal.</summary>
     [ObservableProperty] public partial bool ShowMe { get; set; }
