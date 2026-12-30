@@ -1,3 +1,4 @@
+using CouchDebrief.App;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
@@ -231,12 +232,31 @@ public sealed class SettingsTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("null", 70)]
+    [InlineData("\"70\"", 70)]
+    [InlineData("\"loud\"", 70)]
+    [InlineData("true", 70)]
+    [InlineData("{ \"a\": [1] }", 70)]
+    [InlineData("70.5", 70)]
+    [InlineData("45.0", 45)]
+    [InlineData("99999999999", 100)]
+    [InlineData("-1e400", 10)]
+    public void A_volume_that_is_no_whole_number_keeps_every_other_setting(string stored, int used)
+    {
+        var s = new Settings { CoachFirstName = "Agnes", AiKeyProtected = "secret", PlayerId = "me", SaveReminder = true, ReminderSound = false, StatsApiPreviousRate = "0" };
+        s.Save(_path);
+        File.WriteAllText(_path, File.ReadAllText(_path).Replace("\"ReminderVolume\": 70", $"\"ReminderVolume\": {stored}"));
+        Assert.Contains(stored, File.ReadAllText(_path));
+        Assert.Equal(s with { ReminderVolume = used }, Settings.Load(_path));
+    }
+
     [Fact]
     public void Hear_it_plays_the_volume_on_screen_and_only_Save_keeps_it()
     {
         var played = new List<int>();
         var now = new Settings { SaveReminder = true };
-        var vm = new SettingsViewModel(now) { PlayReminder = volume => { played.Add(volume); return Task.FromResult(true); } };
+        var vm = new SettingsViewModel(now) { PlayReminder = volume => { played.Add(volume); return Task.FromResult(ChimeResult.Played); } };
         var saved = new List<Settings>();
         vm.Saved += saved.Add;
         vm.HearItCommand.Execute(null);

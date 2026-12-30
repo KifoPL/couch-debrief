@@ -31,14 +31,15 @@ public class ChimeTests
         var played = 0;
         var first = Chime.Play(70, _ => { played++; return end.Wait(TimeSpan.FromSeconds(20)); }); // blocks its own thread only
         Assert.False(first.IsCompleted);
-        Assert.False(await Chime.Play(70, _ => { played++; return true; }));
+        Assert.Equal(ChimeResult.Skipped, await Chime.Play(70, _ => { played++; return true; }));
         end.Set();
-        Assert.True(await first);
+        Assert.Equal(ChimeResult.Played, await first);
         Assert.Equal(1, played);
 
-        Assert.False(await Chime.Play(70, _ => throw new DllNotFoundException()));
-        Assert.False(await Chime.Play(0, _ => { played++; return true; }));
+        Assert.Equal(ChimeResult.Failed, await Chime.Play(70, _ => throw new DllNotFoundException()));
+        Assert.Equal(ChimeResult.Failed, await Chime.Play(70, _ => false)); // no sound device
+        Assert.Equal(ChimeResult.Skipped, await Chime.Play(0, _ => { played++; return true; }));
         Assert.Equal(1, played);
-        Assert.True(await Chime.Play(70, _ => true)); // free again after each of them
+        Assert.Equal(ChimeResult.Played, await Chime.Play(70, _ => true)); // free again after each of them
     }
 }

@@ -9,6 +9,7 @@ using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CouchDebrief.App;
 using CouchDebrief.App.ViewModels;
 using CouchDebrief.App.Views;
 using CouchDebrief.Core;
@@ -424,7 +425,7 @@ public sealed class ShowMeTests : IDisposable
             App = new()
             {
                 SaveSettings = _ => true, After = (act, wait) => Reminders.Add((act, wait)), StatsApiSetup = _ => new(Path.Combine(root, "TAStatsAPI.ini")),
-                PlayReminder = _ => Task.FromResult(true), Log = _ => { },
+                PlayReminder = _ => Task.FromResult(ChimeResult.Played), Log = _ => { },
                 GameWindow = null,
                 GameStart = () => justStarted ? DateTime.Now : DateTime.Now.AddMinutes(-10),
                 Wait = wait => { var over = new TaskCompletionSource(); _waits.Add((over, wait)); return over.Task; },

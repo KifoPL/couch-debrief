@@ -362,7 +362,7 @@ public sealed class SaveReminderTests : IDisposable
             {
                 _vm = new MainViewModel(settings), After = After, SaveSettings = s => { _saves.Add(s); return true; },
                 StatsApiSetup = s => new(Ini(s.ReplayFolderOverride ?? "old")),
-                PlayReminder = volume => { _played.Add(volume); return Task.FromResult(true); }, Log = _log.Add,
+                PlayReminder = volume => { _played.Add(volume); return Task.FromResult(ChimeResult.Played); }, Log = _log.Add,
             };
             test(app);
             app._statsApi.Stop();
@@ -407,13 +407,15 @@ public sealed class SaveReminderTests : IDisposable
         Assert.Equal(["reminder due, window in the tray, sound off", "reminder gone, left"], _log);
     });
 
-    [Fact]
-    public Task A_sound_that_cannot_play_is_logged_and_the_band_still_shows() => Ui(On, app =>
+    [Theory]
+    [InlineData(false, "reminder sound could not play")]
+    [InlineData(true, "reminder sound skipped, one was already playing")] // "Hear it" at that moment
+    public Task A_sound_that_does_not_play_is_logged_with_the_reason_and_the_band_still_shows(bool busy, string why) => Ui(On, app =>
     {
-        app.PlayReminder = _ => Task.FromResult(false);
+        app.PlayReminder = _ => Task.FromResult(busy ? ChimeResult.Skipped : ChimeResult.Failed);
         PlayToTheEnd(app);
         Assert.Equal(ReminderShows.SaveIt, app._vm!.Reminder);
-        Assert.Equal(["reminder due, window in the tray, sound 70%", "reminder sound could not play"], _log);
+        Assert.Equal(["reminder due, window in the tray, sound 70%", why], _log);
     });
 
     [Fact]

@@ -3,20 +3,22 @@ using System.Runtime.InteropServices;
 
 namespace CouchDebrief.App;
 
+/// <summary>Skipped: another one was still playing, or the volume was 0. Failed: no sound device, or not on Windows.</summary>
+enum ChimeResult { Played, Skipped, Failed }
+
 /// <summary>The reminder's sound. Windows plays it from memory and lets go of the audio device; between two sounds nothing is open and no thread waits.</summary>
 static class Chime
 {
     static int _playing;
 
-    /// <summary>Plays it at this volume, 1 to 100, and never throws. False when it did not play: no sound device, one is still
-    /// playing, volume 0, or not on Windows.</summary>
-    public static Task<bool> Play(int volume) => OperatingSystem.IsWindows() ? Play(volume, PlayToEnd) : Task.FromResult(false);
+    /// <summary>Plays it at this volume, 1 to 100, and never throws.</summary>
+    public static Task<ChimeResult> Play(int volume) => OperatingSystem.IsWindows() ? Play(volume, PlayToEnd) : Task.FromResult(ChimeResult.Failed);
 
-    internal static async Task<bool> Play(int volume, Func<byte[], bool> playToEnd)
+    internal static async Task<ChimeResult> Play(int volume, Func<byte[], bool> playToEnd)
     {
-        if (volume <= 0 || Interlocked.Exchange(ref _playing, 1) == 1) return false;
-        try { return await Task.Run(() => playToEnd(Wav(volume))).ConfigureAwait(false); }
-        catch (Exception) { return false; } // a reminder without its sound is still a reminder
+        if (volume <= 0 || Interlocked.Exchange(ref _playing, 1) == 1) return ChimeResult.Skipped;
+        try { return await Task.Run(() => playToEnd(Wav(volume))).ConfigureAwait(false) ? ChimeResult.Played : ChimeResult.Failed; }
+        catch (Exception) { return ChimeResult.Failed; } // a reminder without its sound is still a reminder
         finally { Volatile.Write(ref _playing, 0); }
     }
 
