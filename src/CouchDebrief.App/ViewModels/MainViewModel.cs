@@ -144,7 +144,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary), nameof(SessionHeader))]
+    [NotifyPropertyChangedFor(nameof(Status), nameof(EmptyHint), nameof(HasSummary), nameof(SessionHeader), nameof(HeroBarMoves), nameof(HeroBarShows), nameof(GoalBarMoves))]
     public partial bool GameRunning { get; set; }
 
     public ObservableCollection<ReplayEntry> Replays { get; } = [];
@@ -379,7 +379,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         foreach (var n in (string[])[nameof(HeroTakes), nameof(HeroSession), nameof(HeroVerdict), nameof(HeroSpeaks), nameof(Status), nameof(JohnState), nameof(JohnReaction), nameof(HeroLine), nameof(HeroPose), nameof(HeroNote), nameof(HeroPending),
                      nameof(HeroAction), nameof(HeroHasAction), nameof(HeroKeyAction), nameof(StripTake), nameof(HasStripTake), nameof(JohnUpdates), nameof(JohnAsleep),
-                     nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarValue),
+                     nameof(HeroShare), nameof(HeroCanShare), nameof(ShowsFix), nameof(ShowNextGame), nameof(HeroBarMoves), nameof(HeroBarShows), nameof(HeroBarValue),
                      nameof(GoalAdvises), nameof(GoalKeepsFix), nameof(GoalOwnTag), nameof(HeroHasConceded), nameof(HeroConceded), nameof(HeroHasLinks)])
             OnPropertyChanged(n);
         NotifyAsk();

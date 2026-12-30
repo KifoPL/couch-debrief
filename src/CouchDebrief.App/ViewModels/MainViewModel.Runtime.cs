@@ -88,7 +88,10 @@ public partial class MainViewModel
     }
 
     string RuntimeAction => Runtime.CanDownload ? Runtime.DownloadLabel : "";
-    /// <summary>The bar loops while the AI is asked, and follows the percent of a download.</summary>
-    public bool HeroBarMoves => !HeroRuntime && !JohnUpdates;
+    bool HeroDownloads => HeroRuntime || JohnUpdates;
+    /// <summary>The bar loops while the AI is asked, and follows the percent of a download. A loop costs a running game frames, so then
+    /// there is no bar for a take, only the line above it.</summary>
+    public bool HeroBarMoves => !HeroDownloads && !GameRunning;
+    public bool HeroBarShows => HeroPending && (HeroDownloads || HeroBarMoves);
     public int HeroBarValue => HeroRuntime ? Runtime.Percent : UpdateProgress;
 }

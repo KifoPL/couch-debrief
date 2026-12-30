@@ -369,7 +369,7 @@ public class JohnTests
     }
 
     /// <summary>Another app (the game) comes to the front: the headless window has no public way to lose focus.</summary>
-    static void Away(Window w)
+    internal static void Away(Window w)
     {
         var deactivated = typeof(Avalonia.Platform.IWindowBaseImpl).GetProperty("Deactivated")!;
         ((Action)deactivated.GetValue(w.PlatformImpl)!).Invoke();
@@ -377,9 +377,9 @@ public class JohnTests
         Assert.False(w.IsActive);
     }
 
-    static MainViewModel Watching()
+    static MainViewModel Watching(bool gameRunning = true)
     {
-        var vm = new MainViewModel(WithKey) { Clock = () => Now, GameRunning = true };
+        var vm = new MainViewModel(WithKey) { Clock = () => Now, GameRunning = gameRunning };
         vm.Refresh();
         return vm;
     }
@@ -387,15 +387,14 @@ public class JohnTests
     [Fact]
     public Task Johns_timer_runs_only_while_the_window_is_shown_and_in_front() => ScreenshotTests.Session.Dispatch(() =>
     {
-        var vm = Watching();
+        var vm = Watching(gameRunning: false); // with the game: StillInGameTests
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         var john = ScreenshotTests.HeaderJohn(w);
         Assert.False(john.Animating); // not shown yet
         w.Show();
-        Assert.False(john.Animating); // shown behind the game: the headless window starts inactive
+        Assert.False(john.Animating); // shown behind another window: the headless window starts inactive
         Front(w);
         Assert.True(john.Animating);
-        Assert.Equal("watching", john.Director!.Target);
 
         w.WindowState = WindowState.Minimized;
         Assert.False(john.Animating);
@@ -423,7 +422,7 @@ public class JohnTests
         var john = ScreenshotTests.HeaderJohn(w);
         Assert.True(vm.JohnAsleep); // no games for days
         Assert.Equal(JohnDirector.Act.Sleep, john.Director!.Now);
-        vm.GameRunning = true;
+        vm.Update = UpdateStage.Downloading; // a running game holds him still, see StillInGameTests
         Assert.Equal("watching", john.Director.Target);
         john.Advance(200);
         Assert.Equal(JohnDirector.Act.Wake, john.Director.Now); // he wakes up first
@@ -554,8 +553,10 @@ public class JohnTests
 
         Front(w);
         Assert.False(john.Resting);
+        Assert.False(john.Animating); // in front he shows what he does, but still, until the game closes
+        Assert.NotSame(JohnRest.Frame, john.Frame);
+        vm.GameRunning = false;
         Assert.True(john.Animating);
-        Assert.Equal("watching", john.Director!.Target);
 
         w.WindowState = WindowState.Minimized;
         Rests();
