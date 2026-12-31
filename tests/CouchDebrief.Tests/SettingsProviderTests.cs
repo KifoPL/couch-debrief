@@ -64,6 +64,43 @@ public class SettingsProviderTests
         Assert.Equal((AiProvider.OpenRouterUrl, ""), (fresh.AiBaseUrl, fresh.AiModel));
     }
 
+    /// <summary>Regression: coming back from a look at another provider or a plan put the preset in the place of the player's own model, and Save kept it.</summary>
+    [Theory, InlineData("OpenAI"), InlineData("Anthropic"), InlineData("Gemini")]
+    public void The_saved_provider_comes_back_with_its_own_model(string name)
+    {
+        var all = new[] { AiProvider.OpenAi, AiProvider.Anthropic, AiProvider.Gemini };
+        var mine = all.Single(p => p.Name == name);
+        var start = new Settings
+        {
+            AiBaseUrl = mine.BaseUrl, AiModel = "my-own-model", AiKeyProtected = "x", ChatGptTokenProtected = "x", ChatGptEmail = "mika@example.com", ChatGptPlanUsage = true,
+            CopilotTokenProtected = "x", CopilotLogin = "example-player",
+        };
+        Settings SaveOn(Settings from, params AiProvider[] picks)
+        {
+            var vm = new SettingsViewModel(from);
+            Settings? saved = null;
+            vm.Saved += s => saved = s;
+            foreach (var p in picks)
+            {
+                vm.Provider = p;
+                if (all.Contains(p)) Assert.Equal((p.BaseUrl, p == mine ? "my-own-model" : p.Model), (vm.AiBaseUrl, vm.AiModel)); // another one still gets its preset
+            }
+            vm.SaveCommand.Execute(null);
+            Assert.Null(vm.Error);
+            return saved!;
+        }
+        foreach (var other in new[] { AiProvider.OpenAi, AiProvider.Anthropic, AiProvider.Gemini, AiProvider.Custom, AiProvider.ChatGpt, AiProvider.Copilot }.Where(p => p != mine))
+        {
+            var back = SaveOn(start, other, mine); // in one window
+            Assert.Equal((mine.BaseUrl, "my-own-model", "x"), (back.AiBaseUrl, back.AiModel, back.AiKeyProtected));
+        }
+        foreach (var plan in new[] { AiProvider.ChatGpt, AiProvider.Copilot })
+        {
+            var back = SaveOn(SaveOn(start, plan), mine); // the plan saved, Settings opened again
+            Assert.Equal((mine.BaseUrl, "my-own-model", "x", false, false), (back.AiBaseUrl, back.AiModel, back.AiKeyProtected, back.UseChatGpt, back.UseCopilot));
+        }
+    }
+
     [Fact]
     public void A_saved_key_from_another_provider_blocks_save_until_switching_back()
     {
