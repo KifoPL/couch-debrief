@@ -423,7 +423,7 @@ public class GoalTests
 
     [Fact]
     public void Without_a_goal_the_coach_line_is_as_before() =>
-        Assert.EndsWith("one stat sets your losses apart from your wins. It's right below.", Vm(Before(), () => Start).Coach);
+        Assert.EndsWith("one stat sets your losses apart from your wins. It's on the dashboard.", Vm(Before(), () => Start).Coach);
 
     // ---- goals.json ----
 

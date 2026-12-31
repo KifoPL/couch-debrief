@@ -93,13 +93,17 @@ public class ConcededScreenshotTests
                 var vm = Vm(game);
                 var latest = vm.Latest!;
                 if (open && tall) latest.ConcededOpen = true;
+                vm.DashboardOpen = true;
                 var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, tall, $"{name} {size}");
                 Assert.True(w.GetVisualDescendants().OfType<GoalStrip>().Single().IsEffectivelyVisible);
                 Assert.Equal(latest.HasConceded, Disclosure(w, latest).IsEffectivelyVisible);
                 Assert.DoesNotContain(w.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Show me");
                 if (!tall && open)
                 {
-                    vm.SeeConcededCommand.Execute(null); // the real way there: the link under John, which scrolls
+                    vm.DashboardOpen = false; // the real way there: the link under his bubble, which opens the dashboard and scrolls
+                    Settle(w);
+                    vm.SeeConcededCommand.Execute(latest);
+                    Settle(w);
                     Settle(w);
                     InSight(w, latest);
                 }
@@ -109,7 +113,7 @@ public class ConcededScreenshotTests
             }
     });
 
-    /// <summary>With nothing to link the row is gone, so the hero is as high as without the feature.</summary>
+    /// <summary>With nothing to link the row under the bubble is gone, and before the first game there is no link at all.</summary>
     [Fact]
     public Task An_empty_link_row_takes_no_height() => Still(() =>
     {
@@ -117,8 +121,16 @@ public class ConcededScreenshotTests
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         w.Show();
         Settle(w);
+        Assert.DoesNotContain(w.GetVisualDescendants().OfType<Button>(), b => b.Command == vm.SeeConcededCommand);
+        w.Close();
+
+        vm = Vm(Game("2-0", []));
+        vm.SetTake(vm.Latest!, TakeState.Failed); // nothing to copy, no goal against
+        w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
+        w.Show();
+        Settle(w);
         var link = w.GetVisualDescendants().OfType<Button>().Single(b => b.Command == vm.SeeConcededCommand);
-        Assert.False(vm.HeroHasLinks);
+        Assert.False(((TalkTake)vm.Newest()).LinksBelow);
         Assert.False(((WrapPanel)link.Parent!).IsVisible);
         w.Close();
     });
@@ -150,7 +162,7 @@ public class ConcededScreenshotTests
         w.Show();
         w.Activate();
         Settle(w);
-        for (var i = 0; i < 10 && (w.FocusManager!.GetFocusedElement() as Button)?.Content as string != "See the 4 goals against"; i++) Press(w, PhysicalKey.Tab);
+        for (var i = 0; i < 20 && (w.FocusManager!.GetFocusedElement() as Button)?.Content as string != "See the 4 goals against"; i++) Press(w, PhysicalKey.Tab);
         Press(w, PhysicalKey.Space);
 
         var latest = vm.Latest!;

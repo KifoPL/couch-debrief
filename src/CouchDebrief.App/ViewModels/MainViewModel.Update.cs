@@ -6,7 +6,7 @@ namespace CouchDebrief.App.ViewModels;
 /// <summary>Where the update check is. Failed is only shown where the user asked for something (a download); a failed check stays silent.</summary>
 public enum UpdateStage { None, Checking, Available, Downloading, Ready, Failed }
 
-/// <summary>The update offer: John says it when his bubble is free, Settings shows it in its Version section.</summary>
+/// <summary>The update offer: John says it when he has nothing else to say, Settings shows it in its Version section.</summary>
 public partial class MainViewModel
 {
     /// <summary>The running version: Velopack's when installed, else the build's (set by CI from the tag).</summary>
@@ -39,7 +39,7 @@ public partial class MainViewModel
     partial void OnUpdateChanged(UpdateStage value) => NotifyHero();
     partial void OnAppVersionChanged(string value) => NotifyHero();
     partial void OnNewVersionChanged(string value) => NotifyHero();
-    partial void OnUpdateProgressChanged(int value) => NotifyHero();
+    partial void OnUpdateProgressChanged(int value) { OnPropertyChanged(nameof(HeroNote)); CountInTalk(); }
     partial void OnCheckFailedChanged(bool value) => NotifyHero();
 
     /// <summary>One line for the state: Settings, and John's note while he offers it.</summary>
@@ -66,7 +66,7 @@ public partial class MainViewModel
 
     public string VersionLine => $"Couch Debrief {AppVersion}";
 
-    /// <summary>John offers the update while his bubble is free: a take or the session summary always wins, and the offer comes back after.</summary>
+    /// <summary>John offers the update while he has nothing newer to say: a take or the session summary always wins, and the offer comes back after.</summary>
     public bool JohnUpdates => !HeroSession && !HeroTakes
                                && (Update is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Ready || Update == UpdateStage.Failed && !CheckFailed);
     string JohnUpdateLine => Update switch

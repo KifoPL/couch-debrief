@@ -374,8 +374,8 @@ public class ChatGptSigninTests
         Assert.Equal(TakeState.UsedUp, vm.Latest!.TakeState);
         Assert.Equal("Your ChatGPT plan's limit is reached.", vm.HeroNote);
         Assert.Equal("Manage usage", vm.HeroAction);
-        Assert.True(vm.HeroKeyAction);
-        vm.RunHeroActionCommand.Execute(null);
+        Assert.True(vm.Newest().KeyAction);
+        vm.Press();
         Assert.Equal(["https://chatgpt.com/settings/usage"], opened);
         vm.UseApiKeyInsteadCommand.Execute(null);
         Assert.Equal(1, onKey);
@@ -384,7 +384,7 @@ public class ChatGptSigninTests
 
         var copilot = Home(new Settings { UseCopilot = true, CopilotTokenProtected = "t" }, _ => throw new CoachTakeException(TakeState.UsedUp));
         await copilot.OnReplaySaved("a.replay");
-        Assert.False(copilot.HeroKeyAction); // Copilot's allowance keeps its one line
+        Assert.False(copilot.Newest().KeyAction); // Copilot's allowance keeps its one line
     }
 
     [Fact]
@@ -395,8 +395,8 @@ public class ChatGptSigninTests
         await vm.OnReplaySaved("a.replay");
         Assert.Equal("ChatGPT signed you out. Sign in again in Settings.", vm.HeroNote);
         Assert.Equal("Sign in again", vm.HeroAction);
-        Assert.False(vm.HeroKeyAction);
-        vm.RunHeroActionCommand.Execute(null);
+        Assert.False(vm.Newest().KeyAction);
+        vm.Press();
         Assert.Equal(1, opened);
     }
 
@@ -459,7 +459,7 @@ public class ChatGptSigninTests
         Assert.Equal(0, calls);
         Assert.Equal("Turn on plan usage in Settings and John has a take on every game.", vm.HeroNote);
         Assert.Equal("Turn on plan usage", vm.HeroAction);
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
         vm.SetSummary(TakeState.NoKey);
         Assert.Equal("Turn on plan usage in Settings and John sums up every session.", vm.SummaryNote);

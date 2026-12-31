@@ -9,7 +9,7 @@ Your AI coach, roasting your replays from the couch.
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save, and you can ask him about your games. Any take can be copied or saved as a picture.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save, and you can ask him about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers are behind the *Dashboard* button.
 
 ## How it works
 
@@ -28,7 +28,7 @@ Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or 
 
 ### Save reminder
 
-Off until you say yes on the dashboard or turn on *Remind me to save the replay* in Settings. After an online match with
+Off until you say yes in the app's window or turn on *Remind me to save the replay* in Settings. After an online match with
 no saved replay, you hear a short sound and your coach says so in the app's window, for example on a second monitor. The app
 never opens that window or takes the focus from the game: with the window closed to the tray you only hear the sound. The sound
 and its volume are in Settings. The reminder goes when you save or leave.
@@ -168,8 +168,8 @@ Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 
-![Dashboard](docs/screenshots/dashboard.png)
 ![John's take on the last game](docs/screenshots/coach-take.png)
 ![John sums up the session when the game closes](docs/screenshots/session-summary.png)
 ![John answers a question about the goals against](docs/screenshots/ask-john.png)
+![Dashboard](docs/screenshots/dashboard.png)
 ![Settings](docs/screenshots/settings.png)

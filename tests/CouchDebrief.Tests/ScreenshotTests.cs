@@ -64,6 +64,7 @@ public partial class ScreenshotTests
             ["a.replay"] = Game("W", "3-1", 312, 2, 1, 4, 1, 47.2), ["b.replay"] = Game("L", "1-4", 300, 6, 3, 2, 2, 31.5), ["c.replay"] = null,
         };
         var busy = BusyWindow(results);
+        busy.DashboardOpen = true; // the session list
         Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 1240);
     }, CancellationToken.None);
 
@@ -127,11 +128,12 @@ public partial class ScreenshotTests
         Assert.Equal(CoachMood.Asleep, vm.Mood);
         Assert.NotNull(vm.NextGame);
         Assert.NotNull(vm.WinRateChange);
+        vm.DashboardOpen = true;
         Shot(new MainWindow { DataContext = vm }, "dashboard", 960, 680); // the fold: hero, fix and first row must show
         Shot(new MainWindow { DataContext = vm }, "dashboard-full", 960, 1180);
         Shot(new MainWindow { DataContext = vm }, "dashboard-narrow", 720, 1300);
 
-        var fresh = new MainViewModel(new Settings());
+        var fresh = new MainViewModel(new Settings()) { DashboardOpen = true };
         fresh.Refresh();
         Shot(new MainWindow { DataContext = fresh }, "dashboard-empty", 960, 800);
     }, CancellationToken.None);
@@ -178,7 +180,7 @@ public partial class ScreenshotTests
                 }
                 Assert.Equal(state, latest.TakeState);
                 Assert.Equal(state == TakeState.Ready, vm.HeroTakes);
-                Assert.Equal(state is not (TakeState.Ready or TakeState.Pending), vm.HeroHasAction);
+                Assert.Equal(state is not (TakeState.Ready or TakeState.Pending), vm.Newest().HasAction);
 
                 foreach (var (size, width, full) in new[] { ("960", 960.0, false), ("720", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
                 {
@@ -186,15 +188,15 @@ public partial class ScreenshotTests
                     w.Show();
                     if (full)
                     {
-                        var extent = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First().Extent.Height;
+                        var extent = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First(s => s.IsEffectivelyVisible).Extent.Height;
                         w.Close();
                         w = new MainWindow { DataContext = vm, Width = width, Height = Math.Ceiling(extent) + 4 };
                         w.Show();
                     }
                     w.UpdateLayout();
-                    // Nothing in the hero is cut off: the bubble, the note and its action sit fully inside the window.
+                    // Nothing in the conversation is cut off: the bubble, the note and its action sit fully inside the window.
                     foreach (var c in w.GetVisualDescendants().OfType<Avalonia.Controls.Control>()
-                                 .Where(c => c.IsEffectivelyVisible && (c.Classes.Contains("bubble") || c.Classes.Contains("note") || c.Classes.Contains("link") && c.DataContext == vm)))
+                                 .Where(c => c.IsEffectivelyVisible && (c.Classes.Contains("words") || c.Classes.Contains("note") || c.Classes.Contains("link") && c.DataContext is (MainViewModel or TalkItem))))
                     {
                         var corner = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), w)!.Value;
                         Assert.True(corner.X <= width && corner.Y <= w.Height, $"{stage} {size}: {c.GetType().Name} ends at {corner}");
@@ -275,7 +277,7 @@ public partial class ScreenshotTests
         w.Show();
         if (full)
         {
-            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
+            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First(s => s.IsEffectivelyVisible);
             var tall = Math.Ceiling(height + sv.Extent.Height - sv.Viewport.Height) + 4;
             w.Close();
             w = make(); w.Width = width; w.Height = Math.Max(height, tall);
@@ -291,9 +293,9 @@ public partial class ScreenshotTests
         return w;
     }
 
-    /// <summary>The dashboard header's animated John.</summary>
+    /// <summary>The animated John beside the conversation.</summary>
     internal static CouchDebrief.App.John.JohnView HeaderJohn(Avalonia.Controls.Window w) =>
-        Avalonia.Controls.ControlExtensions.FindControl<CouchDebrief.App.John.JohnView>(w, "John")!;
+        Avalonia.Controls.ControlExtensions.FindControl<CouchDebrief.App.John.JohnView>(Avalonia.Controls.ControlExtensions.FindControl<TalkView>(w, "TalkPane")!, "John")!;
 
     static string Source(Avalonia.Controls.Window w, string name) =>
         w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>().Single(s => s.Name == name).Source ?? "";

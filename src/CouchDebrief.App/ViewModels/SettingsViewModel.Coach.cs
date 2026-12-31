@@ -8,7 +8,7 @@ public partial class SettingsViewModel
 {
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsHe), nameof(IsShe), nameof(IsThey), nameof(CoachPreview), nameof(NamePlaceholder),
-        nameof(HeName), nameof(SheName), nameof(TheyName), nameof(LookingLine), nameof(NoReplaysLine))]
+        nameof(HeName), nameof(SheName), nameof(TheyName), nameof(LookingLine), nameof(NoReplaysLine), nameof(ReminderStatus))]
     public partial CoachVariant Variant { get; set; }
 
     // A name the user never typed follows the pick; a typed name stays.

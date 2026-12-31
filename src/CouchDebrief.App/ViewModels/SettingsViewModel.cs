@@ -64,7 +64,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(HeName), nameof(SheName), nameof(TheyName))]
+    [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(HeName), nameof(SheName), nameof(TheyName), nameof(ReminderStatus))]
     public partial string CoachFirstName { get; set; }
 
     [ObservableProperty] public partial bool StartWithWindows { get; set; }

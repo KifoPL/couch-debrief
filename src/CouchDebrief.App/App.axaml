@@ -20,6 +20,11 @@
         <Color x:Key="WinColor">#5CC8CE</Color>
         <Color x:Key="LossColor">#8A85B8</Color>
 
+        <!-- Only a match label wears these: the player's own team in that match. The ink on them has 6.9:1 at least. -->
+        <Color x:Key="TeamBlueColor">#5AA0FF</Color>
+        <Color x:Key="TeamOrangeColor">#FF9F45</Color>
+        <Color x:Key="TeamInkColor">#0E0D1C</Color>
+
         <SolidColorBrush x:Key="RoomBrush" Color="{StaticResource RoomColor}" />
         <SolidColorBrush x:Key="CushionBrush" Color="{StaticResource CushionColor}" />
         <SolidColorBrush x:Key="SeamBrush" Color="{StaticResource SeamColor}" />
@@ -31,6 +36,11 @@
         <SolidColorBrush x:Key="WinBrush" Color="{StaticResource WinColor}" />
         <SolidColorBrush x:Key="LossBrush" Color="{StaticResource LossColor}" />
         <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
+        <!-- The fill behind the player's words and a label without a team; Seam, but dark in high contrast because text sits on it. -->
+        <SolidColorBrush x:Key="PlayerBrush" Color="{StaticResource SeamColor}" />
+        <SolidColorBrush x:Key="TeamBlueBrush" Color="{StaticResource TeamBlueColor}" />
+        <SolidColorBrush x:Key="TeamOrangeBrush" Color="{StaticResource TeamOrangeColor}" />
+        <SolidColorBrush x:Key="TeamInkBrush" Color="{StaticResource TeamInkColor}" />
 
         <FontFamily x:Key="DisplayFont">avares://CouchDebrief/Assets/fonts#Fredoka</FontFamily>
     </Application.Resources>

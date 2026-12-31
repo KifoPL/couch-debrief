@@ -43,7 +43,7 @@ public class CopilotDownloadScreenshotTests
         public void At(RuntimeStage stage, int percent = 100) { World.At(stage, percent); Pump(); }
         public void Done() { World.Done(); Pump(); }
         public void Fail(RuntimeProblem p) { World.Fail(p); Pump(); }
-        public void Try() { World.Main.RunHeroActionCommand.Execute(null); Pump(); }
+        public void Try() { World.Main.Press(); Pump(); }
         public void Remove() { Vm.AskRemoveCommand.Execute(null); Vm.RemoveRuntimeCommand.Execute(null); Pump(); }
         public void Save() { var s = World.Save(); while (!s.IsCompleted) Pump(); Pump(); }
 

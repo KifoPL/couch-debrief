@@ -49,7 +49,7 @@ public partial class ScreenshotTests
             List<string> pills = [];
             foreach (var (size, width, full) in ModeSizes)
             {
-                var w = Open(() => new MainWindow { DataContext = make() }, width, 680, full, $"{name} {size}");
+                var w = Open(() => { var vm = make(); vm.DashboardOpen = true; return new MainWindow { DataContext = vm }; }, width, 680, full, $"{name} {size}");
                 pills = [.. w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>()
                     .Where(r => r.GroupName == "mode" && r.IsEffectivelyVisible).Select(r => (r.IsChecked == true ? "*" : "") + r.Content)];
                 Keep(w, $"modes-{name}-{size}");

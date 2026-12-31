@@ -1,7 +1,5 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.AskHero" x:DataType="vm:MainViewModel">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" x:Class="CouchDebrief.App.Views.AskHero" x:DataType="vm:MainViewModel">
     <UserControl.Styles>
-        <Style Selector="TextBlock.says"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
-        <Style Selector="TextBlock.says.quiet"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
         <Style Selector="Button.send">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -43,47 +41,18 @@
         <Style Selector="TextBox.ask:focus /template/ Border#pill"><Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" /><Setter Property="BorderThickness" Value="2" /></Style>
     </UserControl.Styles>
 
-    <StackPanel Spacing="12">
-        <!-- The last exchange takes the place of his take. -->
-        <StackPanel Spacing="8" IsVisible="{Binding TalkOpen}">
-            <TextBlock Margin="16,0,0,0" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Turn.Question, FallbackValue=''}" />
-            <Grid ColumnDefinitions="Auto,*">
-                <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,16,-1,0" />
-                <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
-                    <StackPanel x:DataType="vm:AskTurn" DataContext="{Binding $parent[v:AskHero].((vm:MainViewModel)DataContext).Turn, FallbackValue={x:Null}}">
-                        <StackPanel Spacing="8" IsVisible="{Binding Pending}">
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Note}" AutomationProperties.LiveSetting="Polite" />
-                            <ProgressBar IsIndeterminate="{Binding Moves}" IsVisible="{Binding Moves}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}"
-                                         Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" AutomationProperties.Name="Waiting for the answer" />
-                        </StackPanel>
-                        <WrapPanel ItemSpacing="12" IsVisible="{Binding Problem}">
-                            <TextBlock Classes="muted says" Classes.quiet="{Binding Downloads}" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Note}" />
-                            <Button Classes="link" Content="{Binding Action}" IsVisible="{Binding HasAction}" Click="OnPressed"
-                                    Command="{Binding $parent[v:AskHero].((vm:MainViewModel)DataContext).RunAskActionCommand, FallbackValue={x:Null}}" />
-                            <Button Classes="link" Content="Use an API key" IsVisible="{Binding KeyAction}"
-                                    Command="{Binding $parent[v:AskHero].((vm:MainViewModel)DataContext).UseApiKeyInsteadCommand, FallbackValue={x:Null}}" />
-                        </WrapPanel>
-                        <TextBlock Classes="display answer" FontSize="17" LineHeight="24" TextWrapping="Wrap" MaxWidth="640" HorizontalAlignment="Left"
-                                   IsVisible="{Binding Answered}" v:JohnText.Text="{Binding Answer}" AutomationProperties.LiveSetting="Polite" />
-                    </StackPanel>
-                </Border>
-            </Grid>
-        </StackPanel>
-
-        <StackPanel Margin="14,0,0,0" IsVisible="{Binding AskShows}">
-            <TextBox Name="Box" Classes="ask" TextChanged="OnTextChanged" IsVisible="{Binding CanAsk}" Text="{Binding Question}" MaxLength="{x:Static vm:MainViewModel.MaxQuestion}" PlaceholderText="{Binding AskHint}"
-                     CaretBlinkInterval="{Binding CaretBlink}" AutomationProperties.Name="{Binding AskHint}">
-                <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendQuestionCommand}" /></TextBox.KeyBindings>
-                <TextBox.InnerRightContent>
-                    <Button Classes="send" Command="{Binding SendQuestionCommand}" Click="OnPressed" AutomationProperties.Name="Ask" />
-                </TextBox.InnerRightContent>
-            </TextBox>
-            <!-- No AI yet: the field's place says how to get one. -->
-            <WrapPanel ItemSpacing="12" IsVisible="{Binding AskNeedsSetup}">
-                <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AskSetupLine}" />
-                <Button Classes="link" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
-            </WrapPanel>
-        </StackPanel>
-        <Button Name="Back" Classes="link soft" Margin="16,-4,0,0" HorizontalAlignment="Left" Content="{Binding BackLabel}" Command="{Binding LeaveTalkCommand}" Click="OnPressed" IsVisible="{Binding TalkOpen}" />
+    <StackPanel IsVisible="{Binding AskShows}">
+        <TextBox Name="Box" Classes="ask" TextChanged="OnTextChanged" IsVisible="{Binding CanAsk}" Text="{Binding Question}" MaxLength="{x:Static vm:MainViewModel.MaxQuestion}" PlaceholderText="{Binding AskHint}"
+                 CaretBlinkInterval="{Binding CaretBlink}" AutomationProperties.Name="{Binding AskHint}">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendQuestionCommand}" /></TextBox.KeyBindings>
+            <TextBox.InnerRightContent>
+                <Button Classes="send" Command="{Binding SendQuestionCommand}" Click="OnPressed" AutomationProperties.Name="Ask" />
+            </TextBox.InnerRightContent>
+        </TextBox>
+        <!-- No AI yet: the field's place says how to get one. -->
+        <WrapPanel ItemSpacing="12" IsVisible="{Binding AskNeedsSetup}">
+            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AskSetupLine}" />
+            <Button Classes="link" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
+        </WrapPanel>
     </StackPanel>
 </UserControl>

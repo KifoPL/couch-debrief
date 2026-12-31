@@ -20,7 +20,7 @@ public sealed class RecountTests : IDisposable
     /// <summary>The game as it was saved before: 2 double commits too many, those after goals, and nothing on each goal against.</summary>
     static RocketLeagueMetrics Old(RocketLeagueMetrics g) => g with
     {
-        Counting = 0, ConcededMoments = null,
+        Counting = 0, ConcededMoments = null, Overtime = null,
         Players = g.Players.ToDictionary(p => p.Key, p => p.Key != g.Me ? p.Value
             : new Dictionary<string, double>(p.Value) { ["double_commits"] = p.Value["double_commits"] + 2 }),
     };
@@ -60,6 +60,25 @@ public sealed class RecountTests : IDisposable
         Assert.Equal(now.Values.Select(Commits).Order(), next.AllGames().Select(Commits).Order());
         await Recount(next, now);
         Assert.Equal(25, _reads);
+    }
+
+    /// <summary>Games counted right but stored before overtime was: their replays are read once more, and only once.</summary>
+    [Fact]
+    public async Task A_stored_game_that_does_not_know_about_overtime_is_read_once()
+    {
+        var games = Games(12);
+        var h = GameHistory.Load("epic:k", Json);
+        h.SetPlayer("epic:k");
+        Add(h, games.Select((g, i) => i < 4 ? g with { Overtime = null } : g));
+        h.Save();
+        foreach (var g in games) File.WriteAllText(Path.Combine(Replays, g.File), "");
+        var now = games.ToDictionary(g => g.File, g => g with { Overtime = true });
+        for (var i = 0; i < 2; i++)
+        {
+            await Recount(h, now);
+            Assert.Equal((4, 4, 0), (_reads, h.AllGames().Count(g => g.Overtime == true), h.AllGames().Count(g => g.Overtime is null)));
+            h = GameHistory.Load("epic:k", Json);
+        }
     }
 
     [Fact]
@@ -326,19 +345,19 @@ public sealed class RecountTests : IDisposable
 
     static Task Ui(Action test) => ScreenshotTests.Session.Dispatch(test, CancellationToken.None);
 
-    /// <summary>The app starts with the game running, with games counted the old way or without start frames: they wait for it to close.</summary>
-    [Theory, InlineData(true), InlineData(false)]
-    public Task With_the_game_running_old_games_wait_until_it_closes(bool counting) => Ui(() =>
+    /// <summary>The app starts with the game running, with games counted the old way, without start frames or without a word on overtime: they wait for it to close.</summary>
+    [Theory, InlineData("counting"), InlineData("frames"), InlineData("overtime")]
+    public Task With_the_game_running_old_games_wait_until_it_closes(string missing) => Ui(() =>
     {
         List<RocketLeagueMetrics> games = [.. Games(12).Select(g => Lost(g, 1000))];
         var (h, now) = Saved(games);
-        if (!counting)
+        if (missing != "counting")
         {
             h = GameHistory.InMemory();
             h.SetPlayer("epic:k");
-            Add(h, games.Select(g => Lost(g, null)));
+            Add(h, games.Select(g => missing == "frames" ? Lost(g, null) : g with { Overtime = null }));
         }
-        bool Right() => h.AllGames().All(g => g.Counting == 1 && g.ConcededMoments!.All(m => m.StartFrame == 1000));
+        bool Right() => h.AllGames().All(g => g.Counting == 1 && g.Overtime == false && g.ConcededMoments!.All(m => m.StartFrame == 1000));
         var live = Lost(GoalGame(Story.Improved, 14), 1000);
         now[live.File] = live;
 

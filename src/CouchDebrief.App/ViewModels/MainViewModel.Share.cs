@@ -18,10 +18,9 @@ public partial class MainViewModel
 
     [ObservableProperty] public partial string CopyTakeLabel { get; private set; } = "Copy";
 
-    /// <summary>What the hero bubble is saying, when it is the coach's own AI line about a game or the session.</summary>
+    /// <summary>What the coach says now, when it is his own AI line about the newest game or the session.</summary>
     public SharedTake? HeroShare => HeroSums ? new(SummaryTake, $"{When}: {SummaryRecord}")
         : HeroTakes && Latest is { } l ? Share(l) : null;
-    public bool HeroCanShare => HeroShare is not null;
 
     static SharedTake? Share(ReplayEntry e) => e is { HasTake: true, Game: { } g }
         ? new(e.Take, $"{(g.Result == "W" ? "Win" : "Loss")} {g.Score.Replace('-', '–')}" + (e.HasVs ? $" · {e.Verdict}" : ""))

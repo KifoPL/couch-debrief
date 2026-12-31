@@ -70,6 +70,7 @@ public partial class ScreenshotTests
         vm.Question = AskFixture.GoalsAgainst;
         vm.SendQuestionCommand.Execute(null);
         vm.Question = AskFixture.OnMe;
+        vm.DashboardOpen = true;
         var w = Open(() => new MainWindow { DataContext = vm }, 720, 680, false, "reminder over a scrolled dashboard");
         Settled(w);
         var band = w.GetVisualDescendants().OfType<SaveBand>().Single();
@@ -128,9 +129,15 @@ public partial class ScreenshotTests
             foreach (var width in new[] { 960, 720 })
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"reminder {stage} {width}");
-                var texts = w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text).ToList();
-                foreach (var s in says) Assert.Contains(s, texts);
+                List<string?> Texts() => [.. w.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).Select(t => t.Text)];
+                var talk = Texts();
+                Keep(w, $"conversation-{stage}-{width}x680");
+                vm.DashboardOpen = true; // the goal is there, the coach's offer is with him
+                Settled(w);
+                var dashboard = Texts();
+                foreach (var s in says) Assert.Contains(s, s.Contains("goal") ? dashboard : talk);
                 Keep(w, $"dashboard-{stage}-{width}x680");
+                vm.DashboardOpen = false;
                 w.Close();
             }
         }

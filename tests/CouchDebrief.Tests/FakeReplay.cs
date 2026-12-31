@@ -18,7 +18,7 @@ sealed class FakeReplay(int teamSize = 2)
         "Archetypes.CarComponents.CarComponent_Jump", "Archetypes.CarComponents.CarComponent_Dodge",
         "TAGame.CarComponent_TA:Vehicle", "TAGame.CarComponent_TA:ReplicatedActive",
         "Archetypes.CarComponents.CarComponent_Boost", "TAGame.CarComponent_Boost_TA:ReplicatedBoost", "TAGame.Car_TA:ReplicatedDemolish",
-        "ProjectX.GRI_X:MatchGuid", "ProjectX.GRI_X:MatchGUID",
+        "ProjectX.GRI_X:MatchGuid", "ProjectX.GRI_X:MatchGUID", "TAGame.GameEvent_Soccar_TA:bOverTime",
     ];
     const int BallId = 3;
 
@@ -64,6 +64,8 @@ sealed class FakeReplay(int teamSize = 2)
     public FakeReplay Ball(double x, double y, double z = 93, double vx = 0, double vy = 0, double vz = 0) => Body(BallId, x, y, z, vx, vy, vz);
     /// <summary>The match's id, under one of the two names the game's versions use.</summary>
     public FakeReplay Match(object guid, string name = "MatchGuid") => Update(1, "ProjectX.GRI_X:" + name, new { String = guid });
+    /// <summary>The match says whether it is in overtime. Without a call the replay never does.</summary>
+    public FakeReplay Overtime(bool on) => Update(1, "TAGame.GameEvent_Soccar_TA:bOverTime", new { Boolean = on });
     /// <summary>Player n's Epic account id, as the network data's UniqueId carries it.</summary>
     public FakeReplay Epic(int n, string epicId) =>
         Update(20 + n, "Engine.PlayerReplicationInfo:UniqueId", new { UniqueId = new { system_id = 11, remote_id = new { Epic = epicId }, local_id = 0 } });

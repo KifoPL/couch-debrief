@@ -55,7 +55,7 @@ public class AskJohnAttackTests
         vm.AskQuestion = (q, e, ct) => CoachClient.AskQuestionAsync(null!, new Settings { UseCopilot = true }, null, vm.Facts(), e, q, ct, (_, _, _) => { calls++; return Task.FromResult("ok"); });
         Send(vm, new string('a', 299) + "\ud83d");
         Assert.True(SpinWait.SpinUntil(() => !vm.Turn!.Pending, 5000));
-        if (vm.Turn!.Problem) vm.RunAskActionCommand.Execute(null);
+        if (vm.Turn!.Problem) vm.Press();
         Assert.Equal(("", "ok", 1), (vm.Turn.Note, vm.Turn.Answer, calls));
     }
 
@@ -83,36 +83,37 @@ public class AskJohnAttackTests
     });
 
     [Fact]
-    public void Leave_while_waiting_then_ask_again()
+    public void Ask_again_while_waiting()
     {
         var wait = new TaskCompletionSource<string>();
         var asked = new List<(string Q, int Earlier)>();
         var vm = Vm();
         vm.AskQuestion = (q, e, _) => { asked.Add((q, e.Count)); return asked.Count == 1 ? wait.Task : Task.FromResult("second"); };
         Send(vm, "one");
-        vm.LeaveTalkCommand.Execute(null);
         Send(vm, "two");
         Assert.Single(asked); // one at a time
         Assert.Equal("two", vm.Question); // typed text is kept
         wait.SetResult("first");
         Assert.True(SpinWait.SpinUntil(() => vm.SendQuestionCommand.CanExecute(null), 5000));
-        Assert.True(vm.TalkOpen); // the answer opens the bubble again: it was paid for
+        Assert.Equal("first", vm.Newest().Text); // it was paid for
         vm.SendQuestionCommand.Execute(null);
         Assert.Equal([("one", 0), ("two", 1)], asked);
         Assert.Equal((true, "second"), (vm.TalkOpen, vm.Turn!.Answer));
     }
 
-    /// <summary>An answer that comes in while his take is back in the bubble must be reachable: it was paid for.</summary>
+    /// <summary>An answer that comes in behind the dashboard must be reachable: it was paid for.</summary>
     [Fact]
-    public Task An_answer_that_came_after_Back_can_be_reached() => Still(() =>
+    public Task An_answer_that_came_behind_the_dashboard_can_be_reached() => Still(() =>
     {
         var wait = new TaskCompletionSource<string>();
         var vm = Shown();
         vm.AskQuestion = (_, _, _) => wait.Task;
         var w = Open(vm);
         Send(vm, "one"); Settle(w);
-        vm.LeaveTalkCommand.Execute(null); Settle(w);
+        vm.DashboardOpen = true; Settle(w);
         wait.SetResult("the paid answer"); Settle(w);
+        Assert.True(vm.HasNews);
+        vm.DashboardOpen = false; Settle(w);
         var shown = w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == "the paid answer");
         var buttons = string.Join(" | ", w.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible).Select(b => b.Content as string ?? AutomationProperties.GetName(b)));
         w.Close();
@@ -221,20 +222,25 @@ public class AskJohnAttackTests
         Assert.True(fonts is "Fredoka" or "Inter Medium" && !missing, $"{fonts}; missing {missing}");
     });
 
-    /// <summary>Tab order and names of all that the ask part shows, and where the focus goes after "Back to ...".</summary>
+    /// <summary>Tab order and names of all that the ask part shows, and that the focus holds in the field and on the way to the dashboard and back.</summary>
     [Fact]
-    public Task Back_by_keyboard_keeps_the_focus_in_the_field() => Still(() =>
+    public Task The_way_there_and_back_by_keyboard_keeps_the_focus() => Still(() =>
     {
         var vm = Shown();
         var w = Open(vm);
         Box(w).Focus(); w.KeyTextInput("q"); w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); w.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None); Settle(w);
-        w.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None); Settle(w);
-        Assert.Equal("Back to the session", (w.FocusManager!.GetFocusedElement() as Button)?.Content);
-        w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); w.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None); Settle(w);
-        Assert.False(vm.TalkOpen);
         Assert.True(Box(w).IsFocused);
-        foreach (var c in w.GetVisualDescendants().OfType<AskHero>().Single().GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible))
-            Assert.False(string.IsNullOrEmpty(c.Content as string ?? AutomationProperties.GetName(c)));
+        void Names() => Assert.All(w.GetVisualDescendants().OfType<Button>().Where(b => b.IsEffectivelyVisible), b => Assert.False(string.IsNullOrEmpty(AutomationProperties.GetName(b) ?? b.Content as string)));
+        Names();
+        var there = w.FindControl<Button>("Switch")!;
+        for (var i = 0; i < 40 && w.FocusManager!.GetFocusedElement() != there; i++) { w.KeyPressQwerty(PhysicalKey.Tab, RawInputModifiers.None); Settle(w); }
+        foreach (var open in new[] { true, false })
+        {
+            w.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None); w.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None); Settle(w);
+            Assert.Equal(open, vm.DashboardOpen);
+            Assert.Same(there, w.FocusManager!.GetFocusedElement());
+            Names();
+        }
         w.Close();
     });
 
@@ -250,7 +256,7 @@ public class AskJohnAttackTests
         Assert.Equal("gg \U0001F600", text);
     });
 
-    /// <summary>After "Back to ..." a late answer or error shows at once, still while the game runs, and leaves the field alone.</summary>
+    /// <summary>A late answer or error shows at once, still while the game runs, and leaves the field alone.</summary>
     [Theory, InlineData(true, true), InlineData(true, false), InlineData(false, true), InlineData(false, false)]
     public Task A_late_answer_or_error_leaves_the_field_alone_also_in_a_game(bool running, bool answers) => Still(() =>
     {
@@ -259,7 +265,6 @@ public class AskJohnAttackTests
         vm.AskQuestion = (_, _, _) => wait.Task;
         var w = Open(vm, 720);
         Send(vm, "one"); Settle(w);
-        vm.LeaveTalkCommand.Execute(null); Settle(w);
         Box(w).Focus(); w.KeyTextInput("next"); Settle(w);
         if (answers) wait.SetResult("late answer"); else wait.SetException(new CoachTakeException(TakeState.Timeout));
         Settle(w);

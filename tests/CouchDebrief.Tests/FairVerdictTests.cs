@@ -590,7 +590,8 @@ public class FairVerdictTests
         Assert.Equal(n.Vm.Mood.ToString().ToLowerInvariant(), n.Vm.HeroPose);
         Assert.Contains(nameof(MainViewModel.JohnReaction), told);
         Assert.Contains(nameof(MainViewModel.HeroPose), told);
-        Assert.Equal("Summary.", n.Vm.HeroLine); // only his face lets go
+        Assert.Single(n.Vm.Talk, t => t is TalkSummary { Ready: true, Text: "Summary." }); // it stays where it was said
+        Assert.Equal(n.Vm.Coach, Assert.IsType<TalkNow>(n.Vm.Newest()).Text); // and his usual line comes under it
     }
 
     /// <summary>What the app asks with: the card's own comparison and call, and the focus of the game's mode, not the pinned one.</summary>

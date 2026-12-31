@@ -35,6 +35,7 @@ public class PerMatchLayoutTests
         {
             var vm = new MainViewModel(new Settings()) { Clock = () => GoalFixture.Now, History = GoalFixture.Before(teamSize: teamSize) };
             vm.Refresh();
+            vm.DashboardOpen = true;
             Assert.Equal(teamSize > 1, vm.HasMateLeft);
             var w = new MainWindow { DataContext = vm, Width = width, Height = 900 };
             w.Show();
@@ -63,6 +64,7 @@ public class PerMatchLayoutTests
             var vm = new MainViewModel(new Settings { PlayerId = "me", AiModel = "x", AiKeyProtected = "x" })
             { Clock = () => Now, History = widest ? AllIn() : DashboardFixture.HistoryWithPast(Now) };
             vm.Refresh();
+            vm.DashboardOpen = true;
             var w = new MainWindow { DataContext = vm, Width = width, Height = 900 };
             w.Show();
             w.UpdateLayout();

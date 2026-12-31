@@ -155,7 +155,7 @@ public partial class MainViewModel
     string? GoalSays => Goal switch
     {
         null => null,
-        { Result: not null } => "your goal's done. The verdict's right below.",
+        { Result: not null } => "your goal's done. The verdict's on the dashboard.",
         { Games.Count: Goals.Length } => $"your goal's {Goals.Length} games are in. The verdict comes next.",
         { Games.Count: 0 } => "your goal starts with the next one.",
         { Games.Count: var n } => $"you're {n} {(n == 1 ? "game" : "games")} into your goal. Back to it.",

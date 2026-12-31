@@ -1,6 +1,6 @@
 namespace CouchDebrief.App.ViewModels;
 
-/// <summary>A Copilot player whose runtime isn't here (just updated, cancelled, failed): the line under John says so, and the
+/// <summary>A Copilot player whose runtime isn't here (just updated, cancelled, failed): his line in the conversation says so, and the
 /// newest game's take waits for it instead of failing.</summary>
 public partial class MainViewModel
 {
@@ -19,12 +19,13 @@ public partial class MainViewModel
             field = value;
             value.PropertyChanged += (_, e) =>
             {
+                using var held = Together();
                 switch (e.PropertyName)
                 {
                     case nameof(CopilotRuntime.Percent): // up to four a second while a game may run: only what shows it
                         OnPropertyChanged(nameof(HeroNote));
-                        OnPropertyChanged(nameof(HeroBarValue));
-                        ShowAskRuntime();
+                        if (Turn is { State: TakeState.NoRuntime } t) t.Note = RuntimeNote;
+                        CountInTalk();
                         break;
                     case nameof(CopilotRuntime.Stage):
                         if (value.IsReady) AskWaiting();
@@ -88,10 +89,4 @@ public partial class MainViewModel
     }
 
     string RuntimeAction => Runtime.CanDownload ? Runtime.DownloadLabel : "";
-    bool HeroDownloads => HeroRuntime || JohnUpdates;
-    /// <summary>The bar loops while the AI is asked, and follows the percent of a download. A loop costs a running game frames, so then
-    /// there is no bar for a take, only the line above it.</summary>
-    public bool HeroBarMoves => !HeroDownloads && !GameRunning;
-    public bool HeroBarShows => HeroPending && (HeroDownloads || HeroBarMoves);
-    public int HeroBarValue => HeroRuntime ? Runtime.Percent : UpdateProgress;
 }

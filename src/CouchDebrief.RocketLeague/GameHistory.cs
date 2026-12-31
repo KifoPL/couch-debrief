@@ -30,6 +30,9 @@ public sealed partial class GameHistory
     partial class HistoryJson : JsonSerializerContext; // compile-time JSON for Native AOT
 
     readonly string? _path;
+    readonly SaveFailures _failures = new();
+    /// <summary>Gets a line when a save failed; the app keeps it in app.log.</summary>
+    public Action<string>? Log { get; set; }
     readonly Store _store;
     readonly HashSet<string> _tried = []; // replays RecountAsync could not read; not saved, for the next start may do better
     readonly Lock _lock = new();
@@ -91,7 +94,7 @@ public sealed partial class GameHistory
     {
         lock (_lock)
         {
-            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Skipped.Clear(); _tried.Clear(); }
+            if (_store.PlayerId is { } old && old != playerId) { _store.Games.Clear(); _store.Skipped.Clear(); _tried.Clear(); _changes++; }
             _store.PlayerId = playerId;
         }
     }
@@ -105,6 +108,25 @@ public sealed partial class GameHistory
         lock (_lock) return _store.Skipped.Contains(name) || _store.Games.Any(e => e.Game.File == name);
     }
 
+    int _changes;
+    /// <summary>Another number when a game was added, counted again or dropped, so what was read stays good until then.</summary>
+    public int Changes { get { lock (_lock) return _changes; } }
+    /// <summary>How often the games were gone through; the tests count it, for a long history makes each time cost.</summary>
+    internal int Reads { get; private set; }
+
+    /// <summary>The games in these files, by file name. Unlike <see cref="AllGames"/> it does not look for matches saved twice, which compares every game with every other.</summary>
+    public IReadOnlyDictionary<string, RocketLeagueMetrics> Find(IEnumerable<string> files)
+    {
+        var wanted = files.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var found = new Dictionary<string, RocketLeagueMetrics>(StringComparer.OrdinalIgnoreCase);
+        lock (_lock)
+        {
+            Reads++;
+            foreach (var e in _store.Games) if (wanted.Contains(e.Game.File)) found[e.Game.File] = e.Game;
+        }
+        return found;
+    }
+
     /// <summary>Whether this file's game is here, also when another copy of the match is the one that counts.</summary>
     public bool Holds(string file) { lock (_lock) return _store.Games.Any(e => e.Game.File == file); }
 
@@ -116,6 +138,7 @@ public sealed partial class GameHistory
             if (game.PlayerId is not null && _store.PlayerId is not null && game.PlayerId != _store.PlayerId) return false;
             _store.Games.RemoveAll(e => e.Game.File == game.File);
             _store.Games.Add(new(game, written));
+            _changes++;
             return true;
         }
     }
@@ -135,7 +158,7 @@ public sealed partial class GameHistory
 
     /// <summary>
     /// Reads the replays in <paramref name="folder"/> of games counted before <see cref="RocketLeagueMetrics.CurrentCounting"/>, or with a goal
-    /// against that has no start frame, again, newest first, and swaps in their numbers. A game whose replay cannot be read stays as it is, and so does one whose replay is not there,
+    /// against that has no start frame, or that do not say whether they went to overtime, again, newest first, and swaps in their numbers. A game whose replay cannot be read stays as it is, and so does one whose replay is not there,
     /// until a scan finds it. Each game carries its counting, so a run cut short goes on where the last save left it. The file as it was is
     /// copied first; without that copy nothing is changed. A replay that cannot be read is tried once per app run.
     /// </summary>
@@ -147,7 +170,7 @@ public sealed partial class GameHistory
     {
         // Not a new counting: a goal whose games lost their replays would then have nothing fair to compare with, for numbers that are the same.
         static bool Unframed(RocketLeagueMetrics g) => g.ConcededMoments?.Any(m => m.StartFrame is null) == true;
-        static bool Due(RocketLeagueMetrics g) => g.Counting < RocketLeagueMetrics.CurrentCounting || Unframed(g);
+        static bool Due(RocketLeagueMetrics g) => g.Counting < RocketLeagueMetrics.CurrentCounting || Unframed(g) || g.Overtime is null;
         List<RocketLeagueMetrics> old;
         lock (_lock)
             old = [.. _store.Games.Where(e => Due(e.Game) && !_tried.Contains(e.Game.File)).OrderByDescending(e => e.Written).Select(e => e.Game)
@@ -174,8 +197,8 @@ public sealed partial class GameHistory
             lock (_lock)
             {
                 var i = _store.Games.FindIndex(e => ReferenceEquals(e.Game, was)); // gone or already newer: a live read was faster
-                if (i >= 0) _store.Games[i] = _store.Games[i] with { Game = now };
-                if (Unframed(now)) _tried.Add(was.File); // this replay does not say it
+                if (i >= 0) { _store.Games[i] = _store.Games[i] with { Game = now }; _changes++; }
+                if (Unframed(now) || now.Overtime is null) _tried.Add(was.File); // this replay does not say it
             }
             if (++swapped % 10 == 0) { Save(); saved(); }
         }
@@ -211,13 +234,13 @@ public sealed partial class GameHistory
     /// <summary>The games that count: duplicate saves dropped, one mode (2v2 unless <paramref name="mode"/> says otherwise), oldest first (see <see cref="ReplaySet.Select"/>).</summary>
     public IReadOnlyList<RocketLeagueMetrics> Games(int mode = 2)
     {
-        lock (_lock) return ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), mode: mode);
+        lock (_lock) { Reads++; return ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), mode: mode); }
     }
 
     /// <summary>Every mode at once, duplicates dropped, oldest first. A replay without a team size is in no mode, as before.</summary>
     public IReadOnlyList<RocketLeagueMetrics> AllGames()
     {
-        lock (_lock) return [.. ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), allModes: true).Where(g => g.TeamSize is not null)];
+        lock (_lock) { Reads++; return [.. ReplaySet.Select(_store.Games.Select(e => (e.Game, e.Written)).ToList(), allModes: true).Where(g => g.TeamSize is not null)]; }
     }
 
     /// <summary>
@@ -231,8 +254,12 @@ public sealed partial class GameHistory
         {
             string text;
             lock (_lock) text = JsonSerializer.Serialize(_store, HistoryJson.Default.Store);
-            try { FileDebriefStore.Retry(() => { AtomicFile.Write(_path, text); return 0; }, null); } // a virus scanner may hold the last write
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            try
+            {
+                FileDebriefStore.Retry(() => { AtomicFile.Write(_path, text); return 0; }, null); // a virus scanner may hold the last write
+                _failures.Note(Log, "history", null);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _failures.Note(Log, "history", e); }
         }
     }
 }

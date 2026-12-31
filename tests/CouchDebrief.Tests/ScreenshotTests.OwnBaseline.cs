@@ -64,6 +64,16 @@ public partial class ScreenshotTests
     static int Showing(Avalonia.Controls.Window w, string text) =>
         w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Count(t => t.IsEffectivelyVisible && t.Text == text);
 
+    /// <summary>How often this shows in the conversation.</summary>
+    static int InTalk(MainViewModel vm, string text)
+    {
+        Assert.False(vm.DashboardOpen);
+        var w = Open(() => new MainWindow { DataContext = vm }, 960, 680, false, "conversation");
+        var shown = Showing(w, text);
+        w.Close();
+        return shown;
+    }
+
     [Theory]
     [InlineData("01-loss-vs-usual", Past.Normal, new[] { 0, 1, 2 })]
     [InlineData("02-win-vs-usual", Past.Normal, new[] { 0, 1 })]
@@ -79,12 +89,14 @@ public partial class ScreenshotTests
             var latest = vm.Latest!;
             Assert.True(latest.HasVs);
             Assert.Equal(stage is "04-no-wins-yet" or "05-no-losses-yet", latest.Vs!.FirstOfKind);
+            Assert.Equal(1, InTalk(vm, latest.Verdict)); // under his bubble
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"game {stage} {size}");
-                Assert.Equal(2, Showing(w, latest.Verdict)); // under John's bubble and on its card
+                Assert.Equal(1, Showing(w, latest.Verdict)); // on its card
                 Assert.Equal(which.Length, w.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
-                    .Count(b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible) - 1);
+                    .Count(b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible));
                 Keep(w, $"baseline-game-{stage}-{size}");
                 w.Close();
             }
@@ -121,11 +133,13 @@ public partial class ScreenshotTests
             Assert.True(vm.HasSummary);
             Assert.Equal(ai switch { "pending" => TakeState.Pending, "nokey" => TakeState.NoKey, "failed" => TakeState.Failed, _ => TakeState.Ready },
                 vm.SummaryState);
+            Assert.Equal(0, InTalk(vm, vm.Latest!.Verdict)); // the newest bubble is the summary now
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {stage} {size}");
                 Assert.Equal(1, Showing(w, vm.SummaryLine)); // the Tonight strip
-                Assert.Equal(1, Showing(w, vm.Latest!.Verdict)); // only on its card now: John's bubble belongs to the summary
+                Assert.Equal(1, Showing(w, vm.Latest!.Verdict)); // on its card
                 Keep(w, $"baseline-summary-{stage}-{size}");
                 w.Close();
             }
@@ -140,9 +154,13 @@ public partial class ScreenshotTests
         var vm = new MainViewModel(new Settings()) { History = DashboardFixture.History(Now), Clock = () => Now };
         vm.Refresh();
         Assert.Null(vm.Latest);
+        foreach (var dashboard in new[] { false, true })
+        {
+        vm.DashboardOpen = dashboard;
         var w = Open(() => new MainWindow { DataContext = vm }, 960, 680, false, "no verdict");
         Assert.DoesNotContain(w.GetVisualDescendants().OfType<Avalonia.Controls.Border>(), b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible);
         w.Close();
+        }
     }, CancellationToken.None);
 
     /// <summary>B10: John's summary face (a roast after 1 W 2 L) wears the saved tone's colours.</summary>
