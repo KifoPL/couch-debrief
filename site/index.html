@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Couch Debrief: your AI coach, roasting your replays from the couch</title>
-<meta name="description" content="Couch Debrief sits in your Windows tray, reads the Rocket League replays you save and finds the one gap between your wins and losses to fix next game. Free and open source.">
+<meta name="description" content="Couch Debrief is an AI coach for your Rocket League replays. Save a replay and John tells you what stood out, with the number behind it. Then ask him about it. Free and open source, for Windows.">
 <meta name="theme-color" content="#15142A">
 <meta name="keywords" content="Rocket League, replay analysis, Rocket League coach, AI coach, replay stats, rrrocket, Windows, open source">
 <meta name="robots" content="index, follow">
@@ -17,7 +17,7 @@
 <meta property="og:locale" content="en_US">
 <meta property="og:url" content="https://couchdebrief.com/">
 <meta property="og:title" content="Couch Debrief: your AI coach, roasting your replays from the couch">
-<meta property="og:description" content="Your coach on the couch reads the Rocket League replays you save and gives you one thing to fix next game. Free and open source, for Windows.">
+<meta property="og:description" content="Save a Rocket League replay and John tells you what stood out, with the number behind it. Then ask him about it. Free and open source, for Windows.">
 <meta property="og:image" content="https://couchdebrief.com/assets/share-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1280">
@@ -29,10 +29,10 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Couch Debrief",
-  "description": "Couch Debrief sits in your Windows tray, reads the Rocket League replays you save and finds the one gap between your wins and losses to fix next game. Free and open source.",
+  "description": "Couch Debrief is an AI coach for your Rocket League replays. Save a replay and John tells you what stood out, with the number behind it. Then ask him about it. Free and open source, for Windows.",
   "url": "https://couchdebrief.com/",
   "image": "https://couchdebrief.com/assets/share-card.png",
-  "screenshot": "https://couchdebrief.com/assets/screens/dashboard-full@2x.png",
+  "screenshot": "https://couchdebrief.com/assets/screens/conversation@2x.png",
   "applicationCategory": "GameApplication",
   "operatingSystem": "Windows",
   "downloadUrl": "https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe",
@@ -41,6 +41,7 @@
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
 }
 </script>
+<script>document.documentElement.classList.add('js')</script>
 <link rel="stylesheet" href="assets/base.css">
 <script src="assets/john.js" defer></script>
 <style>
@@ -54,58 +55,94 @@
   .top a:not(.wordmark):hover { color: var(--paper); }
   .top nav { display: flex; gap: inherit; }
 
-  /* ---------- hero: John's take is the headline ---------- */
+  /* ---------- hero: a conversation. John sits beside the newest bubble, on the cable; the actions are under it ---------- */
   .hero { overflow-x: clip; }
   .stage {
-    display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
-    gap: 0 clamp(1.5rem, 3vw, 3rem); align-items: end; min-height: min(calc(100svh - 92px), 820px);
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-rows: auto 1fr;
+    grid-template-areas: "what talk" "couch talk" "floor floor" "get ask" "small ask";
+    column-gap: clamp(2rem, 4vw, 3.5rem); overflow-anchor: none;
   }
-  .say { align-self: center; padding-block: 1rem 2rem; }
-  .bubble {
-    position: relative; background: var(--paper); color: var(--ink);
-    border-radius: 36px; padding: clamp(1.5rem, 3vw, 2.25rem) clamp(1.5rem, 3.4vw, 3rem) clamp(1.4rem, 2.6vw, 2rem);
+  .what { grid-area: what; font: 400 clamp(1.0625rem, 1.5vw, 1.25rem)/1.45 var(--body); color: var(--muted); letter-spacing: 0; max-width: 34ch; text-wrap: pretty; padding-top: 0.25rem; }
+  .what b { display: block; font: 600 clamp(2.1rem, 3.4vw, 2.9rem)/1.05 var(--display); letter-spacing: -0.02em; color: var(--paper); margin-bottom: 0.4rem; }
+  .couch { grid-area: couch; align-self: end; }
+  .couch .john { width: clamp(300px, 125svh - 640px, 100%); margin-inline: auto; }
+  /* John's tail cable runs the width of the page as the floor */
+  .floor { height: 0; border-top: 5px solid var(--shell-shade); margin-top: calc(-2.4% - 2px); width: 300vw; margin-left: -150vw; position: relative; z-index: -1; }
+  .stage .floor { grid-area: floor; margin-top: -14px; }
+
+  .talk { grid-area: talk; display: grid; align-content: end; gap: 0.9rem; }
+  /* a fixed window on the thread, like the app's: an answer scrolls it and moves nothing else on the page */
+  .thread {
+    display: flex; flex-direction: column; gap: 0.75rem; height: clamp(340px, 100svh - 470px, 480px); overflow-y: auto;
+    margin-left: -44px; padding: 4px 10px 1.9rem 44px; scrollbar-width: thin; border-radius: 20px;
   }
-  /* the tail points at John */
-  .bubble::after {
-    content: ""; position: absolute; right: -34px; bottom: 72px;
-    border: 22px solid transparent; border-left: 44px solid var(--paper); border-right: 0;
+  .thread > :first-child { margin-top: auto; }
+  .thread.past { mask-image: linear-gradient(transparent, #000 2.5rem); }
+  .ex { display: flex; flex-direction: column; gap: 0.75rem; }
+  .js .ex:not(.on), html:not(.js) .ex ~ .ex { display: none; }
+  html:not(.js) .thread { height: auto; overflow: visible; }
+
+  /* John speaks on paper; the newest bubble has a tail toward him. Your own words are on the right. */
+  .bubble { position: relative; align-self: start; max-width: 600px; background: var(--paper); color: var(--ink); border-radius: 24px; padding: 0.95rem 1.4rem 1.1rem; }
+  .bubble .words { font: 600 1.1875rem/1.35 var(--display); }
+  .bubble.new::before, html:not(.js) .ex .bubble::before { content: ""; position: absolute; left: -30px; bottom: 34px; border: 15px solid transparent; border-right: 34px solid var(--paper); border-left: 0; }
+  html:not(.js) .take.new::before { display: none; }
+  .you { align-self: end; max-width: 460px; background: var(--seam); color: var(--paper); border-radius: 22px; padding: 0.6rem 1.15rem; }
+  .words { display: grid; text-wrap: pretty; }
+  .words > span { grid-area: 1 / 1; visibility: hidden; }
+  .words > span.on { visibility: visible; }
+  .words em { font-style: normal; color: #cc3a20; }   /* Shell shade, a touch darker: 4.5:1 on paper */
+  .take .words { font-size: clamp(1.7rem, 2.5vw, 2.15rem); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+
+  /* the match label: your team's colour, your goals first */
+  .match { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font: 400 0.875rem/1.4 var(--body); color: #5b567f; }
+  .chip { background: #5aa0ff; color: #0e0d1c; font-weight: 700; border-radius: 9px; padding: 0.15rem 0.6rem; }
+  .chip.orange { background: #ff9f45; }
+  .chip.ot { background: none; color: #3b3766; box-shadow: inset 0 0 0 1px #8a85b8; }
+
+  .proof { display: flex; flex-wrap: wrap; gap: 0.5rem 2.5rem; margin-top: 0.9rem; padding-top: 0.8rem; border-top: 2px dashed #e4d9cb; }
+  .proof .n { display: flex; align-items: center; gap: 0.7rem; }
+  .proof b { font: 600 2.1rem/1 var(--display); font-variant-numeric: tabular-nums; }
+  .proof .lose b { color: #cc3a20; }
+  .proof small { color: #5b567f; font-size: 0.875rem; line-height: 1.3; }
+
+  .ask { grid-area: ask; padding-top: 1.35rem; }
+  .ask h2 { font-size: 1.25rem; }
+  .asks { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.9rem; }
+  .asks button {
+    font: 600 1rem/1.3 var(--body); color: var(--paper); background: var(--seam); border: 1px solid #56518a; border-radius: 22px;
+    min-height: 44px; padding: 0.55rem 1.1rem; cursor: pointer; text-align: left; transition: background-color 180ms var(--ease), border-color 180ms var(--ease);
   }
-  .tones { display: inline-flex; gap: 4px; background: #efe6da; border-radius: 999px; padding: 5px; border: 0; margin: 0; }
+  .asks button:hover { background: #3d3970; border-color: var(--muted); }
+  .asks button:focus-visible { border-radius: 22px; }
+  .asks button[aria-disabled="true"] { background: none; border-color: var(--seam); color: var(--muted); cursor: default; }
+  html:not(.js) :is(.tones, .ask h2, .asks) { display: none; }
+  .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* John says it: the words arrive one by one while his mouth moves (script adds .w spans with a delay each) */
+    .words .w { display: inline-block; animation: word 320ms var(--ease) both; animation-delay: var(--d); }
+    @keyframes word { from { opacity: 0; transform: translateY(0.25em); filter: blur(3px); } }
+    .js .ex .you, .js .ex .bubble { animation: arrive 380ms var(--ease) both; }
+    .js .ex.waiting .bubble { visibility: hidden; animation: none; }
+    @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
+  }
+
+  .tones { justify-self: start; display: inline-flex; gap: 4px; background: var(--cushion); border: 1px solid var(--seam); border-radius: 999px; padding: 4px; margin: 0; }
   .tones legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .tones label { position: relative; }
   .tones input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
   .tones span {
     display: block; padding: 0.55rem 1.15rem; border-radius: 999px; min-height: 40px;
-    font: 600 1rem/1.5 var(--display); color: #5b567f; transition: background-color 220ms var(--ease), color 220ms var(--ease);
+    font: 600 1rem/1.5 var(--display); color: var(--muted); transition: background-color 220ms var(--ease), color 220ms var(--ease);
   }
-  .tones label:hover span { color: var(--ink); }
-  .tones input:checked + span { background: var(--ink); color: var(--paper); }
+  .tones label:hover span { color: var(--paper); }
+  .tones input:checked + span { background: var(--paper); color: var(--ink); }
   .tones input:focus-visible + span { outline: 2px solid var(--shell); outline-offset: 2px; }
 
-  /* what it is, before John's take: the product name and one plain line */
-  .what { font: 400 clamp(1.0625rem, 1.5vw, 1.25rem)/1.4 var(--body); color: var(--muted); letter-spacing: 0; margin-bottom: 1.1rem; max-width: 72ch; text-wrap: pretty; }
-  .what b { font: 600 1.2em/1 var(--display); color: var(--paper); }
-  .take { font-family: var(--display); font-weight: 600; text-wrap: balance; }
-  .take { margin-top: 1.4rem; font-size: clamp(2.4rem, 4.9vw, 4.25rem); line-height: 1.02; letter-spacing: -0.022em; max-width: 16ch; display: grid; }
-  .take > span { grid-area: 1 / 1; visibility: hidden; }
-  .take > span.on { visibility: visible; }
-  .take em { font-style: normal; color: var(--shell-shade); }
-  /* John says it: the words arrive one by one while his mouth moves (script adds .w spans with a delay each) */
-  .take .w { display: inline-block; animation: word 320ms var(--ease) both; animation-delay: var(--d); }
-  @keyframes word { from { opacity: 0; transform: translateY(0.25em); filter: blur(3px); } }
-
-  .proof { display: flex; flex-wrap: wrap; align-items: end; gap: 1.25rem 2.5rem; margin-top: 1.5rem; padding-top: 1.35rem; border-top: 2px dashed #e4d9cb; }
-  .proof .n { display: grid; }
-  .proof b { font: 600 clamp(2.2rem, 3.4vw, 2.85rem)/1 var(--display); font-variant-numeric: tabular-nums; }
-  .proof .lose b { color: var(--shell-shade); }
-  .proof small { color: #5b567f; font-size: 0.875rem; margin-top: 0.4rem; }
-  .proof .fix { margin-left: auto; max-width: 27ch; font-size: 0.9375rem; color: #3b3766; }
-  .proof .fix strong { display: block; font: 600 1.0625rem/1.3 var(--display); color: var(--ink); }
-
-  .act { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
-  .act p { color: var(--muted); font-size: 0.9375rem; max-width: 44ch; }
-  .act p strong { color: var(--paper); font-weight: 600; }
-  .act .get p.alt, .get .alt { max-width: none; }
+  .small { grid-area: small; padding-top: 0.9rem; color: var(--muted); font-size: 0.9375rem; max-width: 50ch; }
+  .small strong { color: var(--paper); font-weight: 600; }
+  .stage .get { grid-area: get; padding-top: 1.6rem; }
   .get { display: grid; justify-items: start; gap: 0.6rem; }
   .get .alt { display: flex; flex-wrap: wrap; gap: 0.25rem 1.1rem; color: var(--muted); }
   .get .alt a { color: var(--paper); }
@@ -119,36 +156,22 @@
     .js .download.phone { display: inline-flex; }
     .js .alt .on-phone { display: inline; }
   }
-  .warn { margin-top: 1rem; max-width: 84ch; }
-  .warn b { color: var(--paper); font-weight: 600; }
-
-  .couch { position: relative; align-self: end; }
-  .couch .john { width: 118%; max-width: 640px; margin-left: -6%; }
-  /* John's tail cable runs the width of the page as the floor */
-  .floor { height: 0; border-top: 5px solid var(--shell-shade); margin-top: calc(-2.4% - 2px); width: 300vw; margin-left: -150vw; position: relative; z-index: -1; }
+  .small .fine { margin-top: 0.6rem; }
+  .small b { color: var(--paper); font-weight: 600; }
 
   /* ---------- how: a saved replay travels the cable to John ---------- */
   .how { padding-block: clamp(5rem, 10vw, 8rem) clamp(4rem, 8vw, 6rem); }
-  .how h2, .week h2, .not h2, .end h2 { font-size: clamp(2.2rem, 4.4vw, 3.5rem); max-width: 18ch; }
+  .how h2, .views h2, .goals h2, .fifteen h2, .not h2, .end h2 { font-size: clamp(2.2rem, 4.4vw, 3.5rem); max-width: 18ch; }
   .how .intro { color: var(--muted); font-size: 1.1875rem; max-width: 52ch; margin-top: 1rem; }
   .track { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 2rem; margin-top: clamp(2.5rem, 5vw, 4rem); position: relative; }
   .track::before { content: ""; position: absolute; left: 0; right: 0; top: 137px; border-top: 5px solid var(--shell-shade); }
   .beat { position: relative; display: grid; align-content: start; gap: 0.9rem; }
   .beat .pic { height: 140px; display: flex; align-items: end; }
   .beat h3 { font-size: 1.5rem; margin-top: 0.6rem; }
-  .beat p { color: var(--muted); max-width: 34ch; }
+  .beat > p { color: var(--muted); max-width: 34ch; }
   .token { width: 92px; transition: transform 900ms cubic-bezier(0.34, 1.56, 0.64, 1) 250ms, opacity 300ms ease 250ms; }
   .reader { width: 210px; height: auto; overflow: visible; }
-  .strip {
-    /* the app's Next game strip (DESIGN.md): cushion fill, Marigold edge and label */
-    background: var(--cushion); color: var(--paper); border: 1px solid var(--seam); border-left: 3px solid var(--marigold);
-    border-radius: var(--radius); padding: 1rem 1.25rem; width: 100%;
-    display: flex; gap: 1rem; align-items: center; transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms, opacity 400ms ease 1250ms;
-  }
-  .strip small { display: block; font: 600 0.8125rem/1.3 var(--body); color: var(--marigold); }
-  .strip strong { font: 600 1.25rem/1.15 var(--display); display: block; }
-  .strip .num { margin-left: auto; text-align: right; font: 600 0.8125rem/1.3 var(--body); }
-  .strip .num b { display: block; font: 600 1.9rem/1 var(--display); }
+  .out { transition: transform 700ms cubic-bezier(0.34, 1.56, 0.64, 1) 1250ms, opacity 400ms ease 1250ms; }
   @media (prefers-reduced-motion: no-preference) {
     /* the timeline arrives: the cable draws left to right, each step rises as the cable reaches it */
     .track::before { transform-origin: left; transition: transform 1400ms var(--ease); }
@@ -160,15 +183,15 @@
     .js .how:not(.in) .beat { opacity: 0; transform: translateY(22px); }
     .js .how:not(.in) .reader { transform: scale(0.7); }
     .js .how:not(.in) .token { transform: translateY(-90px) rotate(-24deg); opacity: 0; }
-    .js .how:not(.in) .strip { transform: scale(0.85); opacity: 0; }
+    .js .how:not(.in) .out { transform: scale(0.85); opacity: 0; }
     /* One 9 s story, every part on the same clock: the saved replay rides the cable and jumps into the coach's hands,
-       the coach reads it line by line while the tape fills, then looks up and the fix pops out. */
+       the coach reads it line by line while the tape fills, then looks up and his bubble pops out. */
     .beat:first-child { z-index: 1; }
     .reader g[class], .r-tape { transform-box: fill-box; }
-    .how.in :is(.token, .r-john, .r-brow, .r-look, .r-lid, .r-hold, .r-prop, .r-tape, .r-hand-l, .r-hand-r, .strip) { animation: 9s linear 2.2s infinite; }
+    .how.in :is(.token, .r-john, .r-brow, .r-look, .r-lid, .r-hold, .r-prop, .r-tape, .r-hand-l, .r-hand-r, .out) { animation: 9s linear 2.2s infinite; }
     .how.in .token { animation-name: ride; }
     .how.in .track.stacked .token { animation-name: drop; }
-    .how.in .strip { animation-name: pop; }
+    .how.in .out { animation-name: pop; }
     .how.in .r-john { animation-name: r-john; animation-fill-mode: backwards; transform-origin: 50% 100%; }
     .how.in .r-brow { animation-name: r-brow; animation-fill-mode: backwards; }
     .how.in .r-look { animation-name: r-look; animation-fill-mode: backwards; }
@@ -279,46 +302,47 @@
     82%, 100% { transform: none; }
   }
 
-  /* ---------- the app, as it looks after tonight ---------- */
-  .app { padding-block: clamp(2rem, 5vw, 4rem) clamp(5rem, 10vw, 8rem); }
-  .win { background: var(--room); border: 1px solid var(--seam); border-radius: 16px; box-shadow: 0 40px 90px -30px rgb(0 0 0 / 0.7); overflow: hidden; max-width: 980px; margin-inline: auto; }
-  .bar { display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 1.1rem; font-size: 0.8125rem; color: var(--muted); border-bottom: 1px solid var(--seam); }
-  .bar img { width: 20px; }
-  .bar svg { margin-left: auto; width: 84px; height: 12px; }
-  .head { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 1.25rem; padding: 1.4rem 1.6rem 0; align-items: end; }
-  .head .cushion-say { background: var(--paper); color: var(--ink); border-radius: 22px; padding: 1.1rem 1.4rem; margin-bottom: 3rem; position: relative; }
-  .head .cushion-say::after { content: ""; position: absolute; left: -20px; bottom: 26px; border: 12px solid transparent; border-right: 22px solid var(--paper); border-left: 0; }
-  .head .cushion-say p:first-child { font: 600 1.5rem/1.15 var(--display); }
-  .win .cable { border-top: 4px solid var(--shell-shade); margin-top: -2.4rem; }
-  .win .strip { margin: 1.4rem 1.6rem 0; width: auto; transition: none; }
-  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; padding: 1rem 1.6rem 1.6rem; }
-  .cards div { background: var(--cushion); border: 1px solid var(--seam); border-radius: var(--radius); padding: 1rem 1.15rem; }
-  .cards small { color: var(--muted); font-size: 0.8125rem; display: block; }
-  .cards b { display: block; font: 600 1.9rem/1.1 var(--display); margin-top: 0.2rem; font-variant-numeric: tabular-nums; }
-  .cards i { font-style: normal; font-size: 0.8125rem; color: var(--win); }
+  /* ---------- the two views: real screenshots ---------- */
+  .views { padding-block: clamp(2rem, 5vw, 4rem) 0; }
+  .lede { color: var(--muted); font-size: 1.1875rem; max-width: 56ch; margin-top: 1rem; }
+  .pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem clamp(1.5rem, 3vw, 2.5rem); align-items: end; margin-top: clamp(2rem, 4vw, 3rem); }
+  .pair figure { margin: 0; }
+  .shot { display: block; }
+  figcaption { margin-top: 0.9rem; color: var(--muted); font-size: 0.9375rem; max-width: 56ch; }
+  figcaption b { display: block; font: 600 1.25rem/1.25 var(--display); color: var(--paper); margin-bottom: 0.2rem; }
 
-  /* ---------- the week: marigold, the number climbs ---------- */
-  .week { background: var(--marigold); color: var(--ink); padding-block: clamp(4.5rem, 9vw, 7rem) 0; overflow-x: clip; }
-  .week .lede { font-size: 1.1875rem; max-width: 50ch; margin-top: 1rem; color: #3d3415; }
-  .chart { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr); align-items: end; gap: 1rem; margin-top: clamp(2rem, 5vw, 3.5rem); }
-  .bars { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(6px, 1.4vw, 18px); align-items: end; height: 300px; padding: 0; margin: 0; }
-  .bars li { list-style: none; display: grid; align-content: end; justify-items: center; gap: 0.5rem; height: 100%; }
-  .bars .v { font: 600 clamp(1rem, 2vw, 1.6rem)/1 var(--display); font-variant-numeric: tabular-nums; }
-  .bars .b { width: 100%; background: var(--ink); border-radius: 12px 12px 0 0; height: calc(var(--p) * 4.4px); transform-origin: bottom; transition: transform 700ms var(--ease) calc(var(--i) * 90ms); }
-  .bars li:last-child .b { background: var(--shell); }
-  .bars .d { font-size: 0.875rem; font-weight: 600; color: #4a3a10; padding-bottom: 0.6rem; }
-  @media (prefers-reduced-motion: no-preference) { .js .week:not(.in) .b { transform: scaleY(0.08); } }
-  .chart .john-end { position: relative; }
-  .chart .john-end img { width: 100%; max-width: 440px; }
-  .chart .john-end .note {
+  /* ---------- goals against ---------- */
+  .goals { padding-block: clamp(5rem, 10vw, 8rem); }
+  .goals > .shot { margin-top: clamp(2rem, 4vw, 3rem); padding-top: 0.6rem; background: var(--cushion); }
+  .follow { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2.5rem clamp(2rem, 6vw, 5rem); margin-top: 2.5rem; }
+  .follow h3 { font-size: 1.5rem; }
+  .follow p:not(.you, .words) { color: var(--muted); margin-top: 0.6rem; max-width: 48ch; }
+  .chat { display: flex; flex-direction: column; gap: 0.75rem; margin-top: 1.1rem; }
+
+  /* ---------- the 15-game goal: marigold, one block per game ---------- */
+  .fifteen { background: var(--marigold); color: var(--ink); padding-block: clamp(4.5rem, 9vw, 7rem) 0; overflow-x: clip; }
+  .fifteen .lede { color: #3d3415; }
+  .run { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.6fr); align-items: end; gap: 1rem clamp(1rem, 4vw, 3rem); margin-top: clamp(2rem, 5vw, 3.5rem); }
+  .count { padding-bottom: clamp(2.5rem, 6vw, 4.5rem); }
+  .count > p:first-child { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; font: 600 1.25rem/1.4 var(--display); }
+  .bar { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: clamp(3px, 0.6vw, 8px); margin-top: 0.8rem; }
+  .bar i { height: clamp(52px, 7vw, 88px); border-radius: clamp(6px, 0.9vw, 12px); background: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); transition: background-color 260ms linear calc(var(--i) * 70ms); }
+  .result { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.1rem; margin-top: 1.4rem; font: 600 clamp(1.4rem, 2.4vw, 1.9rem)/1.2 var(--display); }
+  .result b { font-size: 1.25rem; background: var(--ink); color: var(--win); border-radius: 12px; padding: 0.5rem 0.9rem; }
+  @media (prefers-reduced-motion: no-preference) {
+    .result { transition: opacity 400ms ease 1250ms, transform 500ms var(--ease) 1250ms; }
+    .js .fifteen:not(.in) .bar i { background-color: transparent; }
+    .js .fifteen:not(.in) .result { opacity: 0; transform: translateY(8px); }
+  }
+  .john-end { position: relative; }
+  .john-end img { width: 100%; max-width: 440px; }
+  .john-end .note {
     position: absolute; left: -6%; top: -6rem; width: min(300px, 90%); background: var(--ink); color: var(--paper);
     border-radius: 20px; padding: 0.9rem 1.1rem; font: 600 1.1rem/1.3 var(--display);
   }
-  .chart .john-end .note::after { content: ""; position: absolute; left: 62%; bottom: -18px; border: 10px solid transparent; border-top: 20px solid var(--ink); border-bottom: 0; }
-  html:not(.js) .tones { display: none; }
-  .chart .john-end .note small { display: block; font: 400 0.75rem/1.4 var(--body); color: var(--muted); margin-top: 0.4rem; }
-  .week .floor { margin-top: -5px; z-index: 0; }
-  .week .fine { color: #4a3a10; padding-block: 1.2rem 2rem; }
+  .john-end .note::after { content: ""; position: absolute; left: 62%; bottom: -18px; border: 10px solid transparent; border-top: 20px solid var(--ink); border-bottom: 0; }
+  .fifteen .floor { margin-top: -5px; z-index: 0; }
+  .fifteen .fine { color: #4a3a10; padding-block: 1.2rem 2rem; }
 
   /* ---------- coaches ---------- */
   .who { padding-block: clamp(5rem, 9vw, 7rem) 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 4rem); align-items: center; }
@@ -356,7 +380,7 @@
   .ss { margin: 2.25rem 0 0; max-width: 560px; }
   .ss img { width: 100%; }
   .ss figcaption { margin-top: 0.5rem; }
-  .ss b { color: var(--paper); font-weight: 600; }
+  .ss figcaption b { display: inline; font: inherit; font-weight: 600; margin: 0; }
 
   /* ---------- privacy ---------- */
   .privacy { padding-block: clamp(2rem, 4vw, 3rem) clamp(3rem, 6vw, 4rem); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 1.5rem clamp(2rem, 5vw, 4rem); }
@@ -376,56 +400,70 @@
   .qs summary:hover { color: var(--shell); }
   .qs details p { color: var(--muted); padding-bottom: 1.25rem; max-width: 60ch; }
   .qs details b { color: var(--paper); font-weight: 600; }
-  .qs code { font: 0.875em/1.4 Consolas, ui-monospace, monospace; color: var(--paper); word-break: break-all; }
-  .end .floor { grid-column: 1 / -1; margin-top: -2.6rem; }
+  .qs code { font: 0.875em/1.4 Consolas, ui-monospace, monospace; color: var(--paper); overflow-wrap: anywhere; }
+  .end .floor { grid-column: 1 / -1; align-self: start; margin-top: -2.6rem; }
 
   footer { border-top: 1px solid var(--seam); padding-block: 2rem 3rem; display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; justify-content: space-between; margin-top: 3rem; }
   footer .links { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
 
   @media (max-width: 960px) {
-    .stage { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-    .bubble::after { display: none; }
-    .couch { order: -1; width: 46%; max-width: 220px; justify-self: end; margin: 0 0 0.5rem; z-index: 1; }
-    .hero .floor { display: none; }
+    /* one column: the thread grows with each answer, John and the questions stay under it (the script holds them still on screen) */
+    .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "what" "get" "talk" "couch" "floor" "ask" "small"; }
+    .what { max-width: none; }
+    .stage .get { padding-block: 1.1rem 1.6rem; }
+    .thread { height: auto; overflow: visible; margin: 0; padding: 0 0 1.9rem; }
+    .bubble.new::before, html:not(.js) .ex .bubble::before { left: 64px; bottom: -26px; border: 13px solid transparent; border-top: 30px solid var(--paper); border-bottom: 0; }
+    .words > span:not(.on) { display: none; }   /* no spare line in a narrow bubble; what is under it may move by one */
+    .couch .john { width: clamp(150px, 30vw, 230px); margin: 0; }
+    .stage .floor { margin-top: -7px; }
     .track { grid-template-columns: minmax(0, 1fr); }
     .track::before { display: none; }
-    .chart { grid-template-columns: minmax(0, 1fr); }
-    .chart .john-end { justify-self: end; width: 70%; margin-top: 7rem; }
-    .chart .john-end .note { top: -6.5rem; left: -30%; }
+    .pair, .follow { grid-template-columns: minmax(0, 1fr); }
+    .run { grid-template-columns: minmax(0, 1fr); }
+    .count { padding-bottom: 0; }
+    .john-end { justify-self: end; width: 70%; margin-top: 7.5rem; }
+    .john-end .note { top: -6.5rem; left: -30%; }
     .who, .end { grid-template-columns: minmax(0, 1fr); }
     .who a, .end .rest { justify-self: center; }
     .privacy, .qs { grid-template-columns: minmax(0, 1fr); }
     .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .head { grid-template-columns: minmax(0, 1fr); }
-    .head img { max-width: 220px; }
-    .head .cushion-say { margin-bottom: 1rem; }
-    .head .cushion-say::after { display: none; }
-    .win .cable { margin-top: 0.5rem; }
-    .cards { grid-template-columns: minmax(0, 1fr); }
+  }
+  /* phones: the useful part of each screenshot, edge to edge and large enough to read; a tap opens the whole picture.
+     Percentages are pixels in the screenshot over the pixels that fit the frame: 600 across for the conversation, 487 for the others. */
+  @media (max-width: 640px) {
+    .pair .shot, .goals > .shot { margin-inline: -1.5rem; border-inline: 0; border-radius: 0; }
+    .pair .shot img, .goals > .shot img { max-width: none; }
+    /* the question sits further right than the frame reaches, so John and the question are two more crops of the same picture, set above the answer */
+    .pair figure:first-child .shot { position: relative; aspect-ratio: 600 / 322; }
+    .pair figure:first-child .shot::before { content: ""; display: block; aspect-ratio: 600 / 130; background: url("assets/screens/conversation@2x.png") 83.3% 62.5% / 160% auto no-repeat; clip-path: inset(60% 0 0 50%); }
+    .pair figure:first-child .shot::after { content: ""; position: absolute; left: 3%; top: 1.5%; width: 25%; aspect-ratio: 150 / 124; background: url("assets/screens/conversation@2x.png") 7.2% 86.5% / 640% auto no-repeat; }
+    .pair figure:first-child img { width: 160%; margin: -79.33% 0 0 -37.5%; clip-path: inset(70% 0 0); }
+    .pair figure:last-child .shot { aspect-ratio: 487 / 336; }
+    .pair figure:last-child img { width: 197.1%; margin: -46.4% 0 0 -5.75%; }
+    .goals > .shot img { width: 180.3%; }
+    .pair figure:last-child .shot, .goals > .shot { mask-image: linear-gradient(to right, #000 calc(100% - 1.75rem), transparent); }
   }
   @media (max-width: 560px) {
+    .pair .shot, .goals > .shot { margin-inline: -1rem; }
     .wrap { width: calc(100% - 2rem); }
     .top { gap: 1rem; }
     .top .hide-s { display: none; }
-    .bubble { border-radius: 26px; }
     .tones span { padding: 0.5rem 0.85rem; font-size: 0.9375rem; }
-    .proof { gap: 0.9rem 1.25rem; margin-top: 1.1rem; padding-top: 1rem; }
-    .proof .n { flex: 1 1 40%; }
-    .proof b { font-size: 2rem; }
-    .proof .fix { margin-left: 0; flex-basis: 100%; }
-    .take { font-size: 2.15rem; margin-top: 1rem; }
-    .say { padding-block: 0 1rem; }
-    .act { margin-top: 1.25rem; }
-    .couch { width: 38%; margin-bottom: 0.25rem; }
-    .act .download, .end .download { width: 100%; justify-content: center; }
+    .thread > .early { display: none; }
+    .thread > .take { margin-top: 0; }
+    .bubble { padding: 0.85rem 1.1rem 1rem; }
+    .bubble .words { font-size: 1.125rem; }
+    .take .words { font-size: 1.6rem; }
+    .proof { gap: 0.5rem 1.25rem; }
+    .proof .n { flex: 1; }
+    .proof b { font-size: 1.75rem; }
+    .asks button { width: 100%; }
+    .stage .download, .end .download { width: 100%; justify-content: center; }
     .facts { grid-template-columns: minmax(0, 1fr); }
-    .bars { height: 220px; }
-    .bars .b { height: calc(var(--p) * 3.1px); }
   }
   @media (prefers-reduced-motion: reduce) {
-    .take .w { animation: none; }
     .beat, .track::before { transition: none; }
-    .token, .strip, .bars .b, .tones span { transition: none; }
+    .token, .out, .bar i, .tones span, .asks button { transition: none; }
   }
 </style>
 </head>
@@ -444,43 +482,76 @@
 
   <section class="hero" aria-labelledby="hero-h">
     <div class="wrap stage">
-      <div class="say">
-        <h1 id="hero-h" class="what"><b>Couch Debrief</b> is an AI coach for your Rocket League replays. Free, for Windows.</h1>
-        <div class="bubble">
-          <fieldset class="tones">
-            <legend>How hard the coach goes on you</legend>
-            <label><input type="radio" name="tone" value="gentle"><span>Gentle</span></label>
-            <label><input type="radio" name="tone" value="honest" checked><span>Honest</span></label>
-            <label><input type="radio" name="tone" value="savage"><span>Savage</span></label>
-          </fieldset>
-          <div aria-live="polite"><p class="take"><span data-tone="gentle">Your aim is great when you win. In losses, <em>two in three</em> shots miss.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage"><em>Two in three</em> shots miss when you lose. What are you aiming at?</span></p></div>
-          <div class="proof">
-            <div class="n"><b>58%</b><small>on target in wins, example</small></div>
-            <div class="n lose"><b>34%</b><small>on target in losses, example</small></div>
-            <p class="fix"><strong>Next game</strong>Pick a corner before you shoot.</p>
+      <h1 id="hero-h" class="what"><b>Couch Debrief</b> is an AI coach for your Rocket League replays. Free, for Windows.</h1>
+      <div class="get">
+        <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
+          Download for Windows
+        </a>
+        <button class="download phone" type="button" data-share>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+          Windows only: send the link to your PC
+        </button>
+        <p class="alt fine"><a class="on-phone" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">Installer</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Portable.zip">Portable zip</a><span role="status" data-shared></span></p>
+      </div>
+      <div class="talk">
+        <fieldset class="tones">
+          <legend>How hard the coach goes on you</legend>
+          <label><input type="radio" name="tone" value="gentle"><span>Gentle</span></label>
+          <label><input type="radio" name="tone" value="honest" checked><span>Honest</span></label>
+          <label><input type="radio" name="tone" value="savage"><span>Savage</span></label>
+        </fieldset>
+        <div class="thread" role="region" aria-label="Example conversation with John" tabindex="0">
+          <div class="bubble early">
+            <p class="match"><span class="chip">Win 3–2</span><span class="chip ot">OT</span>20:14</p>
+            <p class="words"><span data-tone="gentle">Three of your five shots on target, and you won it in overtime. Lovely stuff.</span><span data-tone="honest" class="on">Three of five shots on target, and it held up in overtime. Do that again.</span><span data-tone="savage">Three of five shots on target, in overtime too. So you do know where the net is.</span></p>
+          </div>
+          <div class="bubble take new">
+            <p class="match"><span class="chip orange">Loss 3–4</span>20:26</p>
+            <p class="words"><span data-tone="gentle">Your aim is great when you win. In losses, <em>two in three</em> shots miss.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage"><em>Two in three</em> shots miss when you lose. What are you aiming at?</span></p>
+            <div class="proof">
+              <div class="n lose"><b>34%</b><small>on target<br>in losses</small></div>
+              <div class="n"><b>58%</b><small>on target<br>in wins</small></div>
+            </div>
+          </div>
+          <div class="ex" data-q="next">
+            <p class="you">What do I change next game?</p>
+            <div class="bubble"><p class="words"><span data-tone="gentle">One small thing: pick a corner before you shoot. Three of your nine shots were on target.</span><span data-tone="honest" class="on">Pick a corner before you shoot. Three of your nine shots were on target in that one.</span><span data-tone="savage">Pick a corner before you shoot. Three of nine on target, and the net hasn't moved since you installed the game.</span></p></div>
+          </div>
+          <div class="ex" data-q="goals">
+            <p class="you">Where was I on the goals against?</p>
+            <div class="bubble"><p class="words"><span data-tone="gentle">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. That's a hard spot to save from.</span><span data-tone="honest" class="on">Last back for two of the four. You had 9 boost at 1:12 and none at 3:40. For the other two you were in their third.</span><span data-tone="savage">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. For the other two you were in their third, enjoying the view.</span></p></div>
+          </div>
+          <div class="ex" data-q="fault">
+            <p class="you">So was the loss my fault?</p>
+            <div class="bubble"><p class="words"><span data-tone="gentle">A replay can't tell me that. You lost by one and six of your nine shots missed, so we'll start with those.</span><span data-tone="honest" class="on">The replay can't tell me that. It does say six of your nine shots missed and you lost by one. Start there.</span><span data-tone="savage">I can't prove it. Six of your nine shots missed and you lost by one, so I have my suspicions.</span></p></div>
+          </div>
+          <div class="ex" data-q="week">
+            <p class="you">Am I better than last week?</p>
+            <div class="bubble"><p class="words"><span data-tone="gentle">You are. 46% of your shots are on target this week, up from 41%. Losses are still at 34%, so that's where the next bit comes from.</span><span data-tone="honest" class="on">A bit. 46% of your shots are on target this week, up from 41%. Losses are still at 34%.</span><span data-tone="savage">46% on target, up from 41%. Don't frame it yet. Losses are still at 34%.</span></p></div>
           </div>
         </div>
-        <div class="act">
-          <div class="get">
-            <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
-              Download for Windows
-            </a>
-            <button class="download phone" type="button" data-share>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
-              Windows only: send the link to your PC
-            </button>
-            <p class="alt fine"><a class="on-phone" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">Installer</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Portable.zip">Portable zip</a><span role="status" data-shared></span></p>
-          </div>
-          <p><strong>Free and open source.</strong> It sits in your tray and reads the Rocket League replays you already save. Your replays never leave your PC.</p>
-        </div>
-        <p class="warn fine">Windows warns once, because the app is not code-signed yet: click <b>More info</b>, then <b>Run anyway</b>. <a href="#smartscreen">Show me</a></p>
+        <p class="heard" aria-live="polite"></p>
       </div>
       <div class="couch">
         <span class="john" role="img" aria-label="John Debrief, a coral gamepad with thumbstick eyes, lounging on a teal couch with a yellow cushion.">
           <img src="assets/art/couch-smug.svg" alt="" width="512" height="384">
         </span>
-        <div class="floor" aria-hidden="true"></div>
+      </div>
+      <div class="floor" aria-hidden="true"></div>
+      <div class="ask">
+        <h2 id="ask-h">Ask John about it</h2>
+        <div class="asks" role="group" aria-labelledby="ask-h">
+          <button type="button" data-ask="next">What do I change next game?</button>
+          <button type="button" data-ask="goals">Where was I on the goals against?</button>
+          <button type="button" data-ask="fault">So was the loss my fault?</button>
+          <button type="button" data-ask="week">Am I better than last week?</button>
+        </div>
+        <p class="fine">This is an example with made-up numbers and prepared answers. In the app you type your own questions, about your own games. For that John needs an AI set up.</p>
+      </div>
+      <div class="small">
+        <p><strong>Free and open source.</strong> It sits in your tray and reads the replays you already save. They never leave your PC.</p>
+        <p class="fine">Windows warns once, because the app is not code-signed yet: click <b>More info</b>, then <b>Run anyway</b>. <a href="#smartscreen">See the two clicks</a></p>
       </div>
     </div>
   </section>
@@ -492,7 +563,7 @@
       <div class="beat">
         <div class="pic"><img class="token" src="assets/art/replay-token.svg" alt="" width="92" height="92"></div>
         <h3>The match ends</h3>
-        <p>Save the replay like you normally would. Couch Debrief notices it on your PC, from Steam or Epic.</p>
+        <p>Save the replay like you normally would, on Steam or Epic. If you tend to forget, turn on the reminder: a short sound when an online match ends with no saved replay.</p>
       </div>
       <div class="beat">
         <div class="pic"><svg class="reader" width="210" height="158" aria-hidden="true" viewBox="0 108 512 384">
@@ -565,54 +636,73 @@
       </div>
       <div class="beat">
         <div class="pic">
-          <div class="strip"><div><small>Next game</small><strong>Pick a corner before you shoot</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
+          <div class="bubble out">
+            <p class="match"><span class="chip orange">Loss 3–4</span>20:26</p>
+            <p class="words">Two in three shots missed. Pick a corner before you shoot.</p>
+          </div>
         </div>
-        <h3>One fix comes out</h3>
-        <p>It's the habit with the biggest gap between your wins and losses, and you see the number behind it.</p>
+        <h3>He tells you what stood out</h3>
+        <p>When something went wrong, you get one thing to fix and the number behind it. When you played well, he says so and leaves it there.</p>
       </div>
     </div>
   </section>
 
-  <section class="app wrap" aria-label="The dashboard after a session">
-    <div class="win">
-      <div class="bar"><img src="assets/art/john-icon-32.svg" alt="" width="20" height="20">Couch Debrief
-        <svg viewBox="0 0 84 12" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 6h10"/><rect x="37" y="1" width="10" height="10" rx="1"/><path d="M71 1l10 10M81 1 71 11"/></svg></div>
-      <div class="head">
-        <img src="assets/art/couch-smug.svg" alt="John on his couch in the app's header." width="300" height="225">
-        <div class="cushion-say"><p>Two in three of your shots in losses missed the net. I&nbsp;counted twice.</p></div>
+  <section class="views wrap" aria-labelledby="views-h">
+    <h2 id="views-h">It opens on the conversation.</h2>
+    <p class="lede">Every game you save adds a new bubble, labelled with the score and your team's colour. Type a question under it and John answers in the next one, in the language you asked in.</p>
+    <div class="pair">
+      <figure>
+        <a class="shot" href="assets/screens/conversation@2x.png"><img src="assets/screens/conversation.png" srcset="assets/screens/conversation.png 960w, assets/screens/conversation@2x.png 1920w" sizes="(max-width: 640px) 160vw, (max-width: 960px) 94vw, 720px" width="960" height="680" loading="lazy"
+          alt="The app's window. Two bubbles from John labelled Win 2–0 and Loss 1–4 in blue, a summary of the night, then the question: Where was I on the goals against? John's answer names all four goals with their times. Under it is a field that says: Ask a follow-up."></a>
+        <figcaption><b>John</b>He gets your stats, with no video. He can tell you where you were and how much boost you had. He can't tell you how a shot looked.</figcaption>
+      </figure>
+      <figure>
+        <a class="shot" href="assets/screens/dashboard@2x.png"><img src="assets/screens/dashboard.png" srcset="assets/screens/dashboard.png 960w, assets/screens/dashboard@2x.png 1920w" sizes="(max-width: 640px) 197vw, (max-width: 960px) 94vw, 480px" width="960" height="680" loading="lazy"
+          alt="The dashboard: the next thing to fix, a win rate of 61%, time played today, goals, shots, saves and shot accuracy per match."></a>
+        <figcaption><b>Your numbers</b>One click away at the top right, for 7 days, 30 days or all time. The same spot takes you back to John. They work without an AI.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="goals wrap" aria-labelledby="goals-h">
+    <h2 id="goals-h">See where you were on every goal against.</h2>
+    <p class="lede">Open a game and each goal has its time, where you and your teammate were, and how much boost you had. It comes straight from the replay, so it needs no AI.</p>
+    <a class="shot" href="assets/screens/goals-against@2x.png"><img src="assets/screens/goals-against.png" srcset="assets/screens/goals-against.png 878w, assets/screens/goals-against@2x.png 1756w" sizes="(max-width: 640px) 180vw, (max-width: 1290px) 94vw, 1240px" width="878" height="200" loading="lazy"
+      alt="A list of four goals against. 0:41: you were last back, in midfield with 8 boost, your teammate was in their third. 2:13: you were in their third with 62 boost, your teammate was in your own third. 3:34: you were last back, in your goalmouth with 12 boost. 4:57: you were in your own third, your teammate behind you. Each has a Show me link."></a>
+    <div class="follow">
+      <div>
+        <h3>Watch it with Show me</h3>
+        <p>It opens the replay in Rocket League about 5 seconds before that goal. The game has to be running, and it waits while you're in a match. The first time, the app asks before it changes one value in a game file.</p>
       </div>
-      <div class="cable"></div>
-      <div class="strip"><div><small>Next game</small><strong>Pick a corner before you shoot</strong></div><div class="num"><b>34%</b>on target in losses, example</div></div>
-      <div class="cards">
-        <div><small>On target in wins</small><b>58%</b><i>24 points over losses</i></div>
-        <div><small>Wins tonight</small><b>4 of 6</b><i>2v2</i></div>
-        <div><small>Played tonight</small><b>1 h 40</b><i>6 games saved</i></div>
+      <div>
+        <h3>Or ask John about them</h3>
+        <div class="chat">
+          <p class="you">So how many of those were on me?</p>
+          <div class="bubble"><p class="words">I can't pin a goal on anyone from this. You were last back for two of the four, with 12 boost or less both times. That's the part you can change.</p></div>
+        </div>
+        <p class="fine">Example answer, about the four goals above.</p>
       </div>
     </div>
   </section>
 
-  <section class="week" aria-labelledby="week-h">
+  <section class="fifteen" aria-labelledby="fifteen-h">
     <div class="wrap">
-      <h2 id="week-h">See if it's working.</h2>
-      <p class="lede">The fix stays the same until it stops being your biggest gap. Every saved game adds to the chart, so a week later you can see if it stuck.</p>
-      <div class="chart">
-        <ol class="bars" aria-label="Shots on target in losses, night by night, example data">
-          <li style="--p:34;--i:0"><span class="v">34%</span><span class="b"></span><span class="d">Mon</span></li>
-          <li style="--p:37;--i:1"><span class="v">37%</span><span class="b"></span><span class="d">Tue</span></li>
-          <li style="--p:35;--i:2"><span class="v">35%</span><span class="b"></span><span class="d">Wed</span></li>
-          <li style="--p:44;--i:3"><span class="v">44%</span><span class="b"></span><span class="d">Thu</span></li>
-          <li style="--p:42;--i:4"><span class="v">42%</span><span class="b"></span><span class="d">Fri</span></li>
-          <li style="--p:48;--i:5"><span class="v">48%</span><span class="b"></span><span class="d">Sat</span></li>
-          <li style="--p:51;--i:6"><span class="v">51%</span><span class="b"></span><span class="d">Sun</span></li>
-        </ol>
+      <h2 id="fifteen-h">Pick one thing for the next 15 games.</h2>
+      <p class="lede">Better shot accuracy, say, or less time on zero boost. John suggests one once he has 10 of your games to compare with. After 15 saved games the app tells you: improved, worse or no change. If it could easily be luck, it says no change.</p>
+      <div class="run">
+        <div class="count">
+          <p><span>Goal: better shot accuracy</span><span>15 of 15 games</span></p>
+          <div class="bar" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i></div>
+          <p class="result"><b>Improved</b><span>46% before, 57% after</span></p>
+        </div>
         <div class="john-end">
-          <p class="note">Look at you, aiming. I'll find something else to complain about.<small>Example take.</small></p>
-          <img src="assets/art/couch-impressed.svg" alt="John, grudgingly impressed, on his couch." width="512" height="384">
+          <p class="note">57%, up from 46%. That doesn't look like luck, and I did check.</p>
+          <img src="assets/art/couch-impressed.svg" alt="John, grudgingly impressed, on his couch." width="512" height="384" loading="lazy">
         </div>
       </div>
     </div>
     <div class="floor" aria-hidden="true"></div>
-    <p class="wrap fine">Example data: shots on target in your 2v2 losses, one bar per night.</p>
+    <p class="wrap fine">Example numbers. Very short games and games a teammate left don't count towards the 15.</p>
   </section>
 
   <section class="who wrap" aria-labelledby="who-h">
@@ -620,16 +710,16 @@
       <h2 id="who-h">Pick your coach, and how hard they go on you.</h2>
       <p>Choose John (he/him), Jane (she/her) or Jules (they/them), and set them to Gentle, Honest or Savage. You can rename them, but the surname Debrief stays. Every joke still comes with a number you can check.</p>
     </div>
-    <a href="assets/screens/settings@2x.png"><figure class="shot"><img src="assets/screens/settings.png" srcset="assets/screens/settings.png 1x, assets/screens/settings@2x.png 2x" width="600" height="720" loading="lazy"
-      alt="Settings: the coach's name, and Gentle, Honest and Savage tones with Honest picked."></figure></a>
+    <a class="shot" href="assets/screens/settings@2x.png"><img src="assets/screens/settings.png" srcset="assets/screens/settings.png 1x, assets/screens/settings@2x.png 2x" width="600" height="536" loading="lazy"
+      alt="Your coach in Settings: John, Jane or Jules, a field for the name, and Gentle, Honest and Savage with Honest picked."></a>
   </section>
 
   <section class="not wrap" aria-labelledby="not-h">
     <h2 id="not-h">What it doesn't do</h2>
     <dl class="facts">
-      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Get in your way</dt><dd>Starts with Windows, sleeps in the tray until the game runs.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Get in your way</dt><dd>It sleeps in the tray until the game runs, and never opens a window over it. It asks once if it should start with Windows.</dd></div>
       <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Upload your replays</dt><dd>They are read on your PC, in the folder the game saves them to.</dd></div>
-      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Need a key for the numbers</dt><dd>Stats and the fix work without one. For the takes, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Need a key for the numbers</dt><dd>Stats, goals against and the 15-game goal work without one. To hear from John and ask him things, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
       <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Cost anything</dt><dd>MIT licensed. Install it, or unzip and run Couch Debrief.exe. No .NET install needed.</dd></div>
     </dl>
   </section>
@@ -638,8 +728,9 @@
     <h2 id="privacy-h">What leaves your PC</h2>
     <ul class="leaves">
       <li><b>Your replays: never.</b> They are read where the game saves them and stay there.</li>
-      <li><b>The coach gets your stats, without player names.</b> With the coach on, that game's stats go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. With the coach off, no game data is sent.</li>
-      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. The app only checks GitHub for updates, and downloads Copilot from there if you pick it.</li>
+      <li><b>John's takes: your stats, without player names.</b> With an AI set up, the stats of a game or a session and your averages go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. Without one, no game data is sent.</li>
+      <li><b>Your questions: only when you send them.</b> The question goes to the same AI, with your last four questions and answers from this session and stats from your games. The app adds no player names. Your last 200 questions and answers are saved on your PC, so the conversation is still there after a restart.</li>
+      <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. Besides the AI, the app only goes to GitHub: to check for updates, to sign in if you use Copilot, and to download Copilot if you pick it.</li>
     </ul>
   </section>
 
@@ -648,11 +739,12 @@
     <div class="qs">
       <details><summary>Will it run on my PC?</summary><p>On Windows 10 or 11, 64-bit, with Rocket League on the same PC. Nothing else to install, not even .NET. There is no Mac, Linux or console version.</p></details>
       <details><summary>Steam or Epic?</summary><p>Both. Couch Debrief finds the replay folder either way. You don't need launch options, BakkesMod or any other mod.</p></details>
-      <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there.</p></details>
-      <details><summary>Will it cost me FPS?</summary><p>It sleeps in the tray and only watches the replay folder while you play. A replay is read after you save it, in a few seconds, not during the match.</p></details>
-      <details><summary>Is it safe for my account?</summary><p>It never touches the running game: no injection, no reading its memory, no changes to its files. It checks whether Rocket League is running and reads the replays the game already saved, like any replay viewer.</p></details>
+      <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there. If you forget, the save reminder can play a short sound and show a band in the coach's window. It is off until you turn it on.</p></details>
+      <details><summary>What can I ask John?</summary><p>Anything about the games you saved: this session, your last week, one match, the goals against. He answers in the language you ask in. He gets stats and no video, so he can't say who scored, what rank anyone is or how a shot looked, and he tells you when he doesn't know.</p></details>
+      <details><summary>Will it cost me FPS?</summary><p>While you play it sits in the tray and watches the replay folder. A replay is read after you save it, in a few seconds. John holds still while the game runs, to leave the CPU to the game.</p></details>
+      <details><summary>Is it safe for my account?</summary><p>The app injects nothing and does not read the game's memory. It checks whether Rocket League is running and reads the replays the game already saved. Two extras are off until you say yes: the save reminder and Show me. They use Rocket League's own Stats API, on this PC only. For that the app asks you first, then changes one value, <code>PacketSendRate</code>, in the game's <code>TAStatsAPI.ini</code> and keeps the rest of the file. Turn both off and the old value goes back.</p></details>
       <details><summary>How big is the download?</summary><p>The installer is 56 MB and carries everything the app needs, so you install nothing else. Only if you pick GitHub Copilot as your coach's AI does the app fetch one more thing: GitHub's own Copilot runtime, 112 MB, once, straight from GitHub. It takes 287 MB on your disk, and Settings can remove it.</p></details>
-      <details><summary>What does the coach cost?</summary><p>The app, the stats and the Next game fix are free. The takes come from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. One take is one short request.</p></details>
+      <details><summary>What does the coach cost?</summary><p>The app, the stats, the goals against and the 15-game goal are free. What John says comes from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. Each take and each question you send is one request.</p></details>
       <details><summary>Why does Windows warn me?</summary><p>Couch Debrief is not code-signed yet, so SmartScreen does not know it. Click <b>More info</b>, then <b>Run anyway</b>. It asks once. <a href="#smartscreen">See the two clicks</a>.</p></details>
     </div>
   </section>
@@ -660,7 +752,7 @@
   <section id="get" class="end wrap" aria-labelledby="end-h">
     <div class="go">
       <h2 id="end-h">Try it on your next game.</h2>
-      <p>An installer that keeps itself up to date, or a portable zip you run from anywhere. No admin rights needed.</p>
+      <p>Save one replay and John has something to say about it. Use the installer, or a portable zip you run from anywhere. No admin rights needed.</p>
       <div class="get">
         <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
@@ -693,42 +785,64 @@
 </footer>
 <script>
 {
-  document.documentElement.classList.add('js');
-  // Same number, three deliveries: the tone changes the words and John's face, never the stat.
-  // All three takes share one grid cell, so the bubble keeps the height of the longest and nothing jumps.
-  const takes = document.querySelectorAll('.take > span');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Wrap each word of the shown take in a span with a growing delay, and let John talk for as long.
-  const say = span => {
-    if (still) return;
-    let i = 0;
-    const walk = node => {
-      for (const n of [...node.childNodes]) {
-        if (n.nodeType === 3) {
-          const frag = document.createDocumentFragment();
-          for (const part of n.textContent.split(/(\s+)/)) {
-            if (!part) continue;
-            if (/^\s+$/.test(part)) { frag.append(part); continue; }
-            const w = document.createElement('span'); w.className = 'w'; w.style.setProperty('--d', `${i++ * 95}ms`); w.textContent = part; frag.append(w);
-          }
-          n.replaceWith(frag);
-        } else if (!n.classList || !n.classList.contains('w')) walk(n);
-        else { n.style.setProperty('--d', `${i++ * 95}ms`); n.style.animation = 'none'; void n.offsetWidth; n.style.animation = ''; }
-      }
-    };
-    walk(span);
-    if (window.johnTalk) window.johnTalk(i * 95 + 260); else pending = i * 95 + 260;
+  // Same numbers, three deliveries: the tone changes John's words and face, never a stat.
+  // The three versions of a line share one grid cell, so a bubble keeps the height of the longest and nothing jumps.
+  const thread = document.querySelector('.thread'), heard = document.querySelector('.heard'), asks = document.querySelector('.ask');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let pending = 0;
+  // John says the newest bubble: each word gets a growing delay and his mouth moves for as long. A screen reader hears it once, whole.
+  const say = (bubble, aloud = true) => {
+    const line = bubble.querySelector('.words > .on');
+    if (aloud) heard.textContent = `John: ${line.textContent}`;
+    if (still.matches) return;
+    if (!line.querySelector('.w')) {
+      const walk = node => {
+        for (const n of [...node.childNodes]) {
+          if (n.nodeType !== 3) { walk(n); continue; }
+          n.replaceWith(...n.textContent.split(/(\s+)/).filter(Boolean).map(part => {
+            if (!part.trim()) return part;
+            const w = document.createElement('span'); w.className = 'w'; w.textContent = part; return w;
+          }));
+        }
+      };
+      walk(line);
+    }
+    const words = line.querySelectorAll('.w'), gap = Math.min(95, 2400 / words.length);
+    words.forEach((w, i) => { w.style.setProperty('--d', `${Math.round(i * gap)}ms`); w.style.animation = 'none'; });
+    void line.offsetWidth;
+    words.forEach(w => { w.style.animation = ''; });
+    pending = words.length * gap + 260;
+    if (window.johnTalk) window.johnTalk(pending);
   };
+  const newest = () => thread.querySelector('.new');
   for (const r of document.querySelectorAll('.tones input')) {
     r.addEventListener('change', () => {
-      for (const s of takes) s.classList.toggle('on', s.dataset.tone === r.value);
+      for (const l of thread.querySelectorAll('[data-tone]')) l.classList.toggle('on', l.dataset.tone === r.value);
       if (window.johnMood) window.johnMood(r.value);
-      say(document.querySelector('.take > span.on'));
+      say(newest());
     });
   }
+  const past = () => thread.classList.toggle('past', thread.scrollTop > 4);
+  thread.addEventListener('scroll', past, { passive: true });
+  asks.addEventListener('click', e => {
+    const b = e.target.closest('[data-ask]');
+    if (!b || b.getAttribute('aria-disabled')) return;
+    b.setAttribute('aria-disabled', 'true');
+    const ex = thread.querySelector(`[data-q="${b.dataset.ask}"]`), bubble = ex.querySelector('.bubble'), was = asks.getBoundingClientRect().top;
+    const answer = () => { ex.classList.remove('waiting'); newest().classList.remove('new'); bubble.classList.add('new'); say(bubble); };
+    thread.append(ex);
+    ex.classList.add('on');
+    if (still.matches) answer(); else { ex.classList.add('waiting'); setTimeout(answer, 550); }
+    if (getComputedStyle(thread).overflowY === 'auto') thread.scrollTo({ top: thread.scrollHeight, behavior: still.matches ? 'auto' : 'smooth' });
+    else {   // one column: the thread grew above the questions, so hold them where they were, and keep the new exchange in view
+      scrollBy({ top: asks.getBoundingClientRect().top - was, behavior: 'instant' });
+      const top = ex.getBoundingClientRect().top - 12;
+      if (top < 0) scrollBy({ top, behavior: 'instant' });
+    }
+  });
+  thread.scrollTop = thread.scrollHeight; past();
   // first take: words start now; John (a deferred script) joins in as soon as he is loaded
-  let pending = 0;
-  say(document.querySelector('.take > span.on'));
+  say(newest(), false);
   addEventListener('DOMContentLoaded', () => { if (pending && window.johnTalk) window.johnTalk(pending); });
   // Where the replay lands: from its spot to the coach's hands (at 46.7% and 67.7% of his picture).
   const tok = document.querySelector('.token'), rd = document.querySelector('.reader'), track = document.querySelector('.track');
@@ -742,7 +856,7 @@
   measure(); addEventListener('resize', measure);
 
   // Watch the moving part, not the whole section, so a tall section on a short screen still plays.
-  const parts = document.querySelectorAll('.track, .bars, .facts');
+  const parts = document.querySelectorAll('.track, .bar, .facts');
   if ('IntersectionObserver' in window) {
     const seen = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.closest('section').classList.add('in'); seen.unobserve(e.target); } }), { threshold: 0, rootMargin: '0px 0px -15% 0px' });
     parts.forEach(s => seen.observe(s));

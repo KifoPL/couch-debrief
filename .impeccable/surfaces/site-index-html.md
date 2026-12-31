@@ -5,20 +5,24 @@ primary_target: "site/index.html"
 related_targets: []
 ---
 
-# couchdebrief.com landing page (redesign, variant A)
+# couchdebrief.com landing page (the conversation)
 
-Scope: site/index.html (landing). Mode: persuade. Audience: Rocket League players, beginners to low GC, glancing between matches. Job: understand in seconds that the app reads your saved replays and gives one stat-backed fix, then download. Proof: the mechanism shown with labelled example data (shots on target, wins 58% vs losses 34%); real screenshots of the app; no testimonials, counts or press. Constraints: existing world (DESIGN.md tokens, Fredoka, John), no Rocket League marks, every coach line labelled as an example, no double-commit numbers. Open: real captured take from Michał's replays could replace the example later.
+Scope: site/index.html (landing). Mode: persuade. Audience: Rocket League players, beginners to low GC, glancing between matches. Job: understand in seconds that the app reads your saved replays and that you talk to a coach about them, then download. Proof: a conversation you can try, with labelled example data (34% of shots on target in losses vs 58% in wins); real screenshots of the app; no testimonials, counts or press. Constraints: existing world (DESIGN.md tokens, Fredoka, John), no Rocket League marks, every coach line labelled as an example, no double-commit numbers in the page's own copy (a real screenshot may show them). Open: a real captured take from Michał's replays could replace the example later.
 
 ## Direction contract
 
-THESIS: The page opens with John's verdict, not a product headline. The headline is a coach take on one number; the category default (logo, tagline, feature grid, screenshot carousel) is refused.
+THESIS: The page opens on the app's own first screen: John on his couch and the bubble he just said, with questions you can ask him. The category default (logo, tagline, feature grid, screenshot carousel) is refused.
 
-OWN-WORLD: Navy room ground, coral shell for the one action and the cable, marigold cushion for the week, teal couch; paper speech bubbles with a tail are the content container; Fredoka for anything John says or counts.
+OWN-WORLD: Navy room ground, coral shell for the one action and the cable, marigold for the 15-game goal, teal couch; paper speech bubbles with a tail are what John says, Seam bubbles on the right are what you say; the match label is the only place for team blue and team orange; Fredoka for anything John says or counts.
 
-STORY: The visitor reads a take, flips Gentle/Honest/Savage and sees the number stay fixed while tone and John's face change; scrolls to see a replay saved, carried along the cable to John, read, turned into the app's Next game strip; sees a week of that number climbing; reads what it is not (no upload, no key needed for stats); downloads.
+STORY: The visitor reads a take, picks a question and gets an answer in the next bubble, flips Gentle/Honest/Savage and sees the numbers stay while the words and John's face change; sees a saved replay carried along the cable to John, read, and turned into a labelled bubble; sees the two real views of the app; sees where they were on each goal against, with Show me, and asks John about it; sees a 15-game goal get its verdict; reads what the app doesn't do and what leaves the PC; downloads.
 
-FIRST VIEWPORT: Left 60%: a paper speech bubble with tone switch on top, the take as h1 (about 64px), the two numbers and the Next game fix under a dashed seam, example label. Under it: Download for Windows (coral) and one line of facts. Right: animated John on the couch, tail cable running the full width as the floor.
+FIRST VIEWPORT: Two columns standing on the cable, which runs the full width as the floor. Left: the h1 (name large, one plain line) and animated John, big. Right: the tone switch and the thread, a fixed-height window like the app's, newest bubble at the bottom with its tail toward John. Under the cable, left: Download for Windows (coral) and its facts; right: four prepared questions as real buttons, and the line that says it is an example. An answer scrolls the thread and moves nothing else. One column on small screens: h1, download, thread, John under his newest bubble, questions; the script holds the questions still while the thread grows above them.
 
-FORM: Speech-bubble-led single scroll; dealt position 7 of 7 (lead); seed:19614ff31f5b8057.
+STATES: Without JS: the takes and one question with its answer, no switch and no buttons. Reduced motion: still John, whole answers at once. A picked question stays in place, muted and off.
+
+FORM: Conversation-led single scroll, a refinement of the bubble-led page (dealt position 7 of 7 (lead); seed:19614ff31f5b8057).
 
 FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
+
+Rasters: site/assets/screens/* are rendered by the test suite (SCREENSHOT_DIR, and SCREENSHOT_SCALE=2 for @2x), then compressed with pngquant. conversation: ask-04-answer-960x680. dashboard: dashboard. goals-against: ask-15-goals-show-me-960x1500 cropped to the open list. settings: settings-tone-honest-600-full cropped to "Your coach".
