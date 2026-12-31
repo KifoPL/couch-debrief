@@ -33,25 +33,24 @@ public partial class ScreenshotTests
     }
 
     [Fact]
-    public Task Reminder_band_renders_in_every_tone_and_coach() => Still(() =>
+    public Task Reminder_band_renders_for_every_coach() => Still(() =>
     {
         var pictures = new HashSet<string>();
-        foreach (var coach in Enum.GetValues<CoachVariant>())
-            foreach (var tone in Enum.GetValues<CoachTone>())
+        foreach (var coach in Enum.GetValues<CoachId>())
                 foreach (var (width, height) in new[] { (960, 680), (720, 680), (720, 520) })
                     foreach (var what in new[] { ReminderShows.SaveIt, ReminderShows.GotIt })
                     {
                         var vm = ReminderDash();
-                        vm.Settings = vm.Settings with { CoachVariant = coach, CoachTone = tone };
+                        vm.Settings = vm.Settings with { Coach = coach };
                         vm.Reminder = what;
-                        var name = $"reminder-{what}-{coach}-{tone}-{width}x{height}".ToLowerInvariant();
+                        var name = $"reminder-{what}-{coach}-{width}x{height}".ToLowerInvariant();
                         var w = Open(() => new MainWindow { DataContext = vm }, width, height, false, name); // checks that no text is cut off
                         Settled(w);
                         var band = w.GetVisualDescendants().OfType<SaveBand>().Single();
                         Assert.Equal((new Avalonia.Point(), (double)width), (band.TranslatePoint(new(), w)!.Value, band.Bounds.Width));
                         Assert.InRange(band.Bounds.Height, 144, 200);
                         var line = Assert.Single(band.GetVisualDescendants().OfType<TextBlock>());
-                        Assert.Equal(SaveReminder.Line(what, tone), line.Text);
+                        Assert.Equal(SaveReminder.Line(what, coach, PlayerPronouns.NotSet), line.Text);
                         Assert.Equal(Avalonia.Automation.AutomationLiveSetting.Assertive, Avalonia.Automation.AutomationProperties.GetLiveSetting(line));
                         var picture = Assert.Single(band.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>());
                         Assert.Equal(108, picture.Bounds.Width);
@@ -59,7 +58,7 @@ public partial class ScreenshotTests
                         Keep(w, name);
                         w.Close();
                     }
-        Assert.Equal(9, pictures.Count); // each coach's own portrait for each tone
+        Assert.Equal(6, pictures.Count); // each coach's own face
     });
 
     /// <summary>The band comes and goes above a dashboard that is scrolled down, with a question being typed under an open answer.</summary>

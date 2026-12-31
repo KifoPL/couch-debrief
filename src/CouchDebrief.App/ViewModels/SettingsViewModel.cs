@@ -16,14 +16,14 @@ public partial class SettingsViewModel : ViewModelBase
         _original = settings;
         _current = current;
         InitPlayer(settings);
-        Variant = settings.CoachVariant;
+        Coach = settings.Coach;
+        PlayerPronouns = settings.PlayerPronouns;
         CoachFirstName = settings.CoachFirstName ?? "";
         StartWithWindows = settings.StartWithWindows;
         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
         AiBaseUrl = settings.AiBaseUrl;
         AiModel = settings.AiModel;
         HasStoredKey = !string.IsNullOrEmpty(settings.AiKeyProtected);
-        Tone = settings.CoachTone;
         InitProvider(settings);
         InitCopilot(settings);
         InitChatGpt(settings);
@@ -32,26 +32,6 @@ public partial class SettingsViewModel : ViewModelBase
         ReminderVolume = settings.ReminderVolume;
         ShowMe = ShowMeWas = settings.ShowMe;
     }
-
-    /// <summary>How hard the coach goes on you. Save keeps it; the next game's take uses it.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsGentle), nameof(IsHonest), nameof(IsSavage))]
-    public partial CoachTone Tone { get; set; }
-
-    public bool IsGentle { get => Tone == CoachTone.Gentle; set { if (value) Tone = CoachTone.Gentle; } }
-    public bool IsHonest { get => Tone == CoachTone.Honest; set { if (value) Tone = CoachTone.Honest; } }
-    public bool IsSavage { get => Tone == CoachTone.Savage; set { if (value) Tone = CoachTone.Savage; } }
-
-    /// <summary>What each tone is like. An attitude, not a line he says: the AI words every take fresh from the game.</summary>
-    public static string Attitude(CoachTone tone) => tone switch
-    {
-        CoachTone.Gentle => "Cheers you on, finds what went right, makes the fix sound easy.",
-        CoachTone.Savage => "Roasts every mistake like a rival on the couch. Still never swears.",
-        _ => "Says what went wrong, plainly. Dry, a little teasing.",
-    };
-    public string GentleAttitude => Attitude(CoachTone.Gentle);
-    public string HonestAttitude => Attitude(CoachTone.Honest);
-    public string SavageAttitude => Attitude(CoachTone.Savage);
 
     public event Action<Settings>? Saved;
     public event Action? Cancelled;
@@ -65,7 +45,7 @@ public partial class SettingsViewModel : ViewModelBase
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(HeName), nameof(SheName), nameof(TheyName), nameof(ReminderStatus))]
+    [NotifyPropertyChangedFor(nameof(CoachPreview), nameof(ReminderStatus))]
     public partial string CoachFirstName { get; set; }
 
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
@@ -132,8 +112,8 @@ public partial class SettingsViewModel : ViewModelBase
             // Endpoint, model and key belong together. With a plan picked their fields are hidden and may hold another provider's: all three stay as saved.
             AiBaseUrl = url?.ToString().TrimEnd('/') ?? now.AiBaseUrl,
             AiModel = url is null ? now.AiModel : AiModel.Trim(),
-            CoachTone = Tone,
-            CoachVariant = Variant,
+            Coach = Coach,
+            PlayerPronouns = PlayerPronouns,
             AiKeyProtected = url is not null && NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
                 : HasStoredKey ? _original.AiKeyProtected : null,
             UseCopilot = copilot.Use,

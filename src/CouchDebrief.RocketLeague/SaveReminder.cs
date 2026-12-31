@@ -109,12 +109,18 @@ public sealed class SaveReminder(Action<Action, TimeSpan> after, MatchTracker ma
     }
 
     /// <summary>The coach's line. The first words are the thing to do, so a glance is enough.</summary>
-    public static string Line(ReminderShows what, CoachTone tone) => (what, tone) switch
+    public static string Line(ReminderShows what, CoachId coach, PlayerPronouns player) => what switch
     {
-        (ReminderShows.SaveIt, CoachTone.Gentle) => "Save the replay before you leave, please.",
-        (ReminderShows.SaveIt, CoachTone.Savage) => "Save the replay before you leave, goldfish.",
-        (ReminderShows.SaveIt, _) => "Save the replay before you leave, butterfingers.",
-        (ReminderShows.GotIt, _) => "Got it.",
+        ReminderShows.SaveIt => "Save the replay before you leave" + coach switch
+        {
+            CoachId.Marzipan => ", please.",
+            CoachId.Jason => CoachPrompt.SaysBro(player) ? ", bro." : ", okay?",
+            CoachId.Vanessa => player switch { PlayerPronouns.He => ", king.", PlayerPronouns.They => ", superstar.", _ => ", queen." },
+            CoachId.Yuki => ". Not that I care.",
+            CoachId.Tm8 => ", goldfish.",
+            _ => ", butterfingers.",
+        },
+        ReminderShows.GotIt => "Got it.",
         _ => "",
     };
 }

@@ -9,6 +9,20 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [Unreleased]
+
+Pick one of six coaches, each with a character of its own.
+
+### Added
+- Six coaches in Settings: John, Marzipan, Jason, Vanessa, Yuki and Tm8. Each looks, moves and talks in their own way.
+- "Your pronouns" in Settings, if you want the coach to use them.
+
+### Changed
+- The coaches replace the tones: Gentle is now Marzipan, Honest is John and Savage is Tm8. Your choice moves over by
+  itself, and a name you gave your coach stays.
+- Jane and Jules are gone; the new coaches take their place.
+- John looks disappointed after a loss with something to fix. He no longer laughs at one.
+
 ## [0.5.1] - 2026-12-28
 
 John only praises you for something that really stood out.

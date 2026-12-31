@@ -95,7 +95,7 @@
                     <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding DashboardOpen}">
                         <svg:Svg Width="18" Height="18">
                             <svg:Svg.Source>
-                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}"><Binding Source="john-icon-256.svg" /><Binding Path="Settings.CoachVariant" /><Binding Path="Settings.CoachTone" /></MultiBinding>
+                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}"><Binding Source="john-icon-256.svg" /><Binding Path="Settings.Coach" /></MultiBinding>
                             </svg:Svg.Source>
                         </svg:Svg>
                         <TextBlock Text="{Binding CoachFirst}" VerticalAlignment="Center" />

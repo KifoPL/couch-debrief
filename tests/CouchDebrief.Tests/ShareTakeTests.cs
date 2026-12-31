@@ -57,7 +57,7 @@ public sealed class ShareTakeTests
     public Task The_card_is_1200_by_630() => ScreenshotTests.Session.Dispatch(() =>
     {
         var (vm, _, _) = Taken();
-        using var card = ShareCard.Render(vm.HeroShare!, CoachVariant.He, CoachTone.Honest, "John Debrief");
+        using var card = ShareCard.Render(vm.HeroShare!, CoachId.John, "John Debrief");
         Assert.Equal(ShareCard.Width, card.PixelSize.Width);
         Assert.Equal(ShareCard.Height, card.PixelSize.Height);
         if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { Length: > 0 } dir) return;

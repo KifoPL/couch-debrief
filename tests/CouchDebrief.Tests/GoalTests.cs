@@ -320,19 +320,19 @@ public class GoalTests
     {
         var vm = Running(played: 15, story: (Story)story);
         var goal = vm.SavedGoal.Goal!;
-        foreach (var tone in Enum.GetValues<CoachTone>())
+        foreach (var coach in Enum.GetValues<CoachId>())
         {
-            var (system, user) = CoachPrompt.BuildGoal(goal, "Agnes", tone, CoachVariant.She);
+            var (system, user) = CoachPrompt.BuildGoal(goal, "Agnes", coach, PlayerPronouns.NotSet);
             using var json = JsonDocument.Parse(user);
             string? S(string k) => json.RootElement.GetProperty(k).GetString();
             Assert.Equal((Dc, "4.9", verdict), (S("stat"), S("before"), S("verdict")));
             Assert.Equal(15, json.RootElement.GetProperty("games").GetInt32());
             Assert.Contains($"{S("after")} now.", vm.GoalNumbers);
-            Assert.StartsWith("You are Agnes Debrief (she/her)", system);
+            Assert.StartsWith($"You are Agnes Debrief ({Coaches.Of(coach).Pronouns.Label})", system);
             Assert.Contains("verdict is already decided", system);
             Assert.Contains("no other number", system);
             Assert.Contains($"The verdict is {verdict}:", system);
-            Assert.EndsWith(verdict == "improved" ? CoachPrompt.PlainToneBlock(tone) : CoachPrompt.ToneBlock(tone), system);
+            Assert.EndsWith(CoachPrompt.Manner(coach, verdict == "improved" ? CoachPrompt.Moment.Plain : CoachPrompt.Moment.Fix), system);
         }
     }
 
@@ -350,18 +350,18 @@ public class GoalTests
     public async Task The_words_come_through_the_coach_path_cleaned_and_an_empty_reply_fails()
     {
         var goal = Running(played: 15).SavedGoal.Goal!;
-        var settings = new Settings { AiBaseUrl = "https://ai.test/v1", AiModel = "some/model", AiKeyProtected = "x", CoachTone = CoachTone.Savage };
+        var settings = new Settings { AiBaseUrl = "https://ai.test/v1", AiModel = "some/model", AiKeyProtected = "x", Coach = CoachId.Tm8 };
         var endpoint = new Endpoint("  \"2.8 a game.\n Keep calling it.\" ");
         using var http = new HttpClient(endpoint);
         Assert.Equal("2.8 a game. Keep calling it.", await CoachClient.AskGoalAsync(http, settings, "sk-test", goal, default));
-        Assert.Contains("Tone: savage", endpoint.Body);
+        Assert.Contains("everyone gets in solo queue", endpoint.Body);
         Assert.DoesNotContain("\"stream\"", endpoint.Body); // it comes whole
 
         using var silent = new HttpClient(new Endpoint(" \"\" "));
         Assert.Equal(TakeState.Failed, (await Assert.ThrowsAsync<CoachTakeException>(() => CoachClient.AskGoalAsync(silent, settings, "sk-test", goal, default))).Kind);
 
         // A plan is asked with the same prompt.
-        var prompt = CoachPrompt.BuildGoal(goal, "John", CoachTone.Savage);
+        var prompt = CoachPrompt.BuildGoal(goal, "Tm8", CoachId.Tm8);
         Assert.Equal("From the plan.", await CoachClient.AskGoalAsync(http, settings with { UseCopilot = true }, null, goal, default,
             copilot: (system, user, _, _) => { Assert.Equal(prompt, (system, user)); return Task.FromResult("From the plan."); }));
     }

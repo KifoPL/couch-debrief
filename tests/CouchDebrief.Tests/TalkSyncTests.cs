@@ -137,7 +137,7 @@ public class TalkSyncTests
             try { Belongs(); }
             catch (Xunit.Sdk.XunitException e) { Assert.Fail($"after {after}\n{e.Message}"); }
             // Every line of the app's own has the coach's present name; the words of a take, summary or answer are his.
-            var others = new[] { "John", "Jane", "Jan", "Ola", Coaches.DefaultFirst(CoachVariant.They) }.Where(o => o != Vm.Settings.CoachFirst).ToHashSet();
+            var others = new[] { "Jan", "Ola" }.Concat(Enum.GetValues<CoachId>().Select(c => Coaches.Of(c).Name)).Where(o => o != Vm.Settings.CoachFirst).ToHashSet();
             string[] lines = [.. Vm.Talk.Select(t => t.Note), .. Vm.Talk.Select(t => t.Spoken ?? ""), .. Vm.Replays.Select(r => r.TakeNote), Vm.SummaryNote, Vm.HeroNote, .. Vm.Turns.Select(t => t.Note)];
             Assert.All(lines, l => Assert.False(l.Split(' ', ',', '.', '\'').Any(others.Contains), $"after {after}\nan old name, now {Vm.Settings.CoachFirst}: {l}"));
             var found = typeof(MainViewModel).GetField("_found", Hidden)!;
@@ -254,10 +254,10 @@ public class TalkSyncTests
                 vm.Settings = r.Next(5) switch
                 {
                     0 => vm.Settings with { CoachFirstName = Any("Jan", "Ola", "John") },
-                    1 => vm.Settings with { CoachVariant = Any(CoachVariant.She, CoachVariant.He, CoachVariant.They) },
+                    1 => vm.Settings with { Coach = Any(Enum.GetValues<CoachId>()) },
                     2 => vm.Settings with { AiKeyProtected = Any(null, "x") },
                     3 => vm.Settings with { UseCopilot = !vm.Settings.UseCopilot, CopilotTokenProtected = "x" },
-                    _ => vm.Settings with { CoachTone = Any(Enum.GetValues<CoachTone>()) },
+                    _ => vm.Settings with { PlayerPronouns = Any(Enum.GetValues<PlayerPronouns>()) },
                 };
                 return "settings";
             case 11: vm.Update = Any(UpdateStage.None, UpdateStage.Available, UpdateStage.Downloading, UpdateStage.Ready, UpdateStage.Failed); vm.UpdateProgress = r.Next(100); return $"update {vm.Update}";

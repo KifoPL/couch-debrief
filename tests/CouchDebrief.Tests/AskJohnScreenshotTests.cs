@@ -269,9 +269,9 @@ public class AskJohnScreenshotTests
         Settle(s);
         One(s, "Żądło");
         s.Close();
-        foreach (var other in new[] { CoachVariant.She, CoachVariant.They })
+        foreach (var other in new[] { CoachId.Marzipan, CoachId.Tm8 })
         {
-            s = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachVariant = other, CoachFirstName = "Łucję" }) { Section = SettingsSection.Coach } };
+            s = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { Coach = other, CoachFirstName = "Łucję" }) { Section = SettingsSection.Coach } };
             s.Show(); Settle(s);
             One(s, "Łucję");
             s.Close();
@@ -289,13 +289,13 @@ public class AskJohnScreenshotTests
     [Fact]
     public Task The_share_image_uses_only_fredoka_and_inter() => Still(() =>
     {
-        var card = ShareCard.Build(new(PolishTake, "Loss 1–4 · ↓ Worse"), CoachVariant.He, CoachTone.Honest, "Paweł Śledź Debrief");
+        var card = ShareCard.Build(new(PolishTake, "Loss 1–4 · ↓ Worse"), CoachId.John, "Paweł Śledź Debrief");
         var texts = card.GetVisualDescendants().OfType<TextBlock>().ToList();
         Assert.Equal(4, texts.Count);
         Assert.All(texts, t => Assert.Matches("^(Fredoka|Inter[ A-Za-z]*)$", Drawn(t).Fonts));
         Assert.All(texts, t => Assert.False(Drawn(t).Missing));
         if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { Length: > 0 } dir) return;
-        using var image = ShareCard.Render(new(PolishTake, "Loss 1–4 · ↓ Worse"), CoachVariant.He, CoachTone.Honest, "Paweł Śledź Debrief");
+        using var image = ShareCard.Render(new(PolishTake, "Loss 1–4 · ↓ Worse"), CoachId.John, "Paweł Śledź Debrief");
         image.Save(Path.Combine(dir, "ask-share-image-polish.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     });
 }

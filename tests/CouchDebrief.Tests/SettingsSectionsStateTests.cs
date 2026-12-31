@@ -60,9 +60,9 @@ public class SettingsSectionsStateTests
         vm.Saved += _ => saved = true;
         vm.Cancelled += () => cancelled = true;
         var w = Open(vm);
-        vm.ChooseCommand.Execute(vm.Players[1]); vm.ReplayFolder = @"E:\Demos";
+        vm.ChooseCommand.Execute(vm.Players[1]); vm.ReplayFolder = @"E:\Demos"; vm.PlayerPronouns = PlayerPronouns.They;
         Go(w, SettingsSection.RocketLeague); vm.SaveReminder = false; vm.ShowMe = false; vm.ReminderVolume = 20;
-        Go(w, SettingsSection.Coach); vm.IsSavage = true; vm.CoachFirstName = "Agnes";
+        Go(w, SettingsSection.Coach); vm.Coach = CoachId.Tm8; vm.CoachFirstName = "Agnes";
         Go(w, SettingsSection.Ai); vm.IsGemini = true; vm.NewApiKey = "typed"; vm.ForgetKeyCommand.Execute(null);
         Go(w, SettingsSection.App); vm.StartWithWindows = false;
         vm.CancelCommand.Execute(null);
@@ -85,7 +85,7 @@ public class SettingsSectionsStateTests
         vm.Saved += s => saved = s;
         var w = Open(vm);
         vm.ReplayFolder = @"E:\Demos";
-        Go(w, SettingsSection.Coach); vm.CoachFirstName = "Agnes"; vm.IsGentle = true;
+        Go(w, SettingsSection.Coach); vm.CoachFirstName = "Agnes"; vm.Coach = CoachId.Tm8;
         Go(w, SettingsSection.App); vm.StartWithWindows = false;
         Go(w, SettingsSection.RocketLeague); vm.SaveReminder = true; vm.ReminderVolume = 35;
         Go(w, SettingsSection.App);
@@ -95,7 +95,7 @@ public class SettingsSectionsStateTests
         locked = false;
         vm.SaveCommand.Execute(null);
         w.Close();
-        Assert.Equal(was with { ReplayFolderOverride = @"E:\Demos", CoachFirstName = "Agnes", CoachTone = CoachTone.Gentle, StartWithWindows = false, SaveReminder = true, ReminderVolume = 35 }, saved);
+        Assert.Equal(was with { ReplayFolderOverride = @"E:\Demos", CoachFirstName = "Agnes", Coach = CoachId.Tm8, StartWithWindows = false, SaveReminder = true, ReminderVolume = 35 }, saved);
     });
 
     /// <summary>A sign-in goes on while the player looks at another section, and its answer is there on the way back.</summary>
@@ -174,7 +174,7 @@ public class SettingsSectionsStateTests
         Fits(w, "downloading");
         Go(w, SettingsSection.You);
         Assert.Contains("Which one is you?", Words(w));
-        Assert.Equal(2, Shown<RadioButton>(w).Count);
+        Assert.Equal(2, Shown<RadioButton>(w).Count(r => r.Classes.Contains("player")));
         Fits(w, "question");
         vm.ChooseCommand.Execute(vm.Players[1]); Pump(); w.UpdateLayout();
         Assert.Contains("nightowl_rl", Words(w));

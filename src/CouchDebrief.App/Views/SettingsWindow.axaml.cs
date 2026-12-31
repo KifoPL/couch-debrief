@@ -15,7 +15,26 @@ public partial class SettingsWindow : Window
     {
         InitializeComponent();
         // The width the content really gets: big text (Accessibility.ScaleText) leaves less of it than the window has.
-        Sections.SizeChanged += (_, e) => Sections.Classes.Set("narrow", e.NewSize.Width < 640);
+        Sections.SizeChanged += (_, e) =>
+        {
+            Sections.Classes.Set("narrow", e.NewSize.Width < 640);
+            Mechanic.IsVisible = e.NewSize.Width >= 640; // the narrow layout hides only its place, and a coach nobody sees must not move
+            Sections.Classes.Set("small", e.NewSize.Width < 760);
+        };
+        CoachGrid.KeyDown += (_, e) => MovePick(CoachGrid, e, 3);
+        PronounPills.KeyDown += (_, e) => MovePick(PronounPills, e, 1);
+    }
+
+    /// <summary>The arrow keys move the pick within a radio group laid out in rows; a tile's button is alone in its container, so the theme can't.</summary>
+    static void MovePick(Control group, KeyEventArgs e, int columns)
+    {
+        var step = e.Key switch { Key.Left => -1, Key.Right => 1, Key.Up => -columns, Key.Down => columns, _ => 0 };
+        if (step == 0 || e.Source is not RadioButton from) return;
+        e.Handled = true; // never scrolls the page away under the pick
+        var all = group.GetVisualDescendants().OfType<RadioButton>().ToList();
+        if (all.ElementAtOrDefault(all.IndexOf(from) + step) is not { } to) return;
+        to.IsChecked = true;
+        to.Focus(NavigationMethod.Directional);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -24,6 +43,7 @@ public partial class SettingsWindow : Window
         // The device code goes to the real clipboard.
         if (DataContext is not SettingsViewModel vm) return;
         vm.SaveBlocked += FocusProblem;
+        Icon = CoachArt.Icon(vm.Coach);
         vm.CopyText = text => _ = Clipboard?.SetTextAsync(text);
         vm.PickFolder = async () =>
         {

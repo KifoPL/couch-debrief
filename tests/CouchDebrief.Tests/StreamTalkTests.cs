@@ -184,7 +184,7 @@ public class StreamTalkTests
     {
         var n = new Night(running: false);
         n.Ask().Says("You were last");
-        n.Vm.Settings = n.Vm.Settings with { CoachVariant = CoachVariant.She };
+        n.Vm.Settings = n.Vm.Settings with { Coach = CoachId.Vanessa };
         Pump();
         Assert.Equal(("You were", "", false, true), Look(n.Answer));
         Assert.Equal($"{n.Vm.Settings.CoachFirst} is going over your games…", n.Answer.Spoken);

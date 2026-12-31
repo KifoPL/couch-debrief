@@ -28,16 +28,14 @@ public class JohnTests
     }
 
     [Fact]
-    public void All_ten_clips_load_with_their_segments()
+    public void All_his_clips_load_with_their_segments()
     {
-        Assert.Equal(["idle-sit", "idle-sleep", "idle-doze-to-sleep", "idle-cursor-follow", "watching", "notes", "roast-gentle", "roast-honest", "roast-savage", "proud"],
-            JohnClips.All.Keys);
-        Assert.Equal(4000, JohnClips.Get("idle-sleep").Duration);
-        Assert.Equal(new Segments(1250, 1250, 6300, 6300), JohnClips.Get("watching").Segments);
-        Assert.Equal(new Segments(1400, 1400, 5860, 5860), JohnClips.Get("roast-savage").Segments);
-        Assert.Equal("savage", JohnClips.Get("roast-savage").Tone);
-        Assert.Equal("pen", JohnClips.Get("notes").Attach!["handR"]);
-        Assert.Null(JohnClips.Get("idle-sit").Segments);
+        Assert.Equal(["idle-sit", "idle-sleep", "idle-doze-to-sleep", "idle-cursor-follow", "watching", "notes", "roast-gentle", "proud", "loss"],
+            JohnClips.Of(CoachId.John).All.Keys);
+        Assert.Equal(4000, JohnClips.Of(CoachId.John).Get("idle-sleep").Duration);
+        Assert.Equal(new Segments(1250, 1250, 6300, 6300), JohnClips.Of(CoachId.John).Get("watching").Segments);
+        Assert.Equal("pen", JohnClips.Of(CoachId.John).Get("notes").Attach!["handR"]);
+        Assert.Null(JohnClips.Of(CoachId.John).Get("idle-sit").Segments);
     }
 
     /// <summary>At every key time of every unlayered track the pose is exactly the key's value, as clips.json says.</summary>
@@ -45,7 +43,7 @@ public class JohnTests
     public void A_frame_at_a_key_time_is_that_key()
     {
         var checkedKeys = 0;
-        foreach (var clip in JohnClips.All.Values)
+        foreach (var clip in JohnClips.Of(CoachId.John).All.Values)
             foreach (var (channel, (keys, adds)) in clip.Tracks)
             {
                 if (keys is null || adds.Length > 0) continue;
@@ -61,7 +59,7 @@ public class JohnTests
     [Fact]
     public void Between_keys_the_value_follows_the_ease_and_layers_add_up()
     {
-        var watching = JohnClips.Get("watching");
+        var watching = JohnClips.Of(CoachId.John).Get("watching");
         // body.rot: [780, -2.5, out] → [1250, 6, io3]
         var u = (1000 - 780) / 470.0;
         Assert.Equal(-2.5 + 8.5 * Ease.ByName["io3"](u), watching.Eval(1000).S("body.rot"), 9);
@@ -70,7 +68,7 @@ public class JohnTests
         Assert.Equal(0, watching.Eval(7900).S("body.rot"), 9);
 
         // body.sq in idle-sit is its own track plus the breath layer
-        var sit = JohnClips.Get("idle-sit");
+        var sit = JohnClips.Of(CoachId.John).Get("idle-sit");
         var (keys, adds) = sit.Tracks["body.sq"];
         var t = 2500.0;
         Assert.Equal(Clip.Sample(keys!, t)[0] + adds.Sum(a => Clip.Sample(a, t)[0]), sit.Eval(t).S("body.sq"), 12);
@@ -84,14 +82,14 @@ public class JohnTests
     [Fact]
     public void The_springs_are_deterministic_and_the_loops_close()
     {
-        var a = ClipPlayback.At("proud", 1400);
-        var b = ClipPlayback.At("proud", 1400);
+        var a = ClipPlayback.At(CoachId.John, "proud", 1400);
+        var b = ClipPlayback.At(CoachId.John, "proud", 1400);
         Assert.Equal(a.Springs.SelectMany(p => p), b.Springs.SelectMany(p => p));
         // the cable tip trails the jump: off its rigid spot mid-air
         var rest = JohnRig.Targets(a.Pose, 0, default)[0];
         Assert.True(Math.Abs(a.Springs[0][1] - rest[1]) > 5);
 
-        var sleep = new ClipPlayback(JohnClips.Get("idle-sleep"));
+        var sleep = new ClipPlayback(JohnClips.Of(CoachId.John).Get("idle-sleep"));
         var start = sleep.Frame(4000 * 3);
         var lap = sleep.Frame(4000 * 4);
         Assert.Equal(start.Springs[0][1], lap.Springs[0][1], 1);
@@ -109,14 +107,14 @@ public class JohnTests
     [Fact]
     public void Idle_john_sits_and_the_days_off_mood_starts_him_asleep()
     {
-        var d = new JohnDirector(null, asleep: false);
+        var d = new JohnDirector(CoachId.John, null, asleep: false);
         Assert.Equal((JohnDirector.Act.Sit, "idle-sit"), (d.Now, d.Clip.Name));
         Assert.True(d.FollowsCursor);
         Run(d, 9000);
         Assert.Equal(JohnDirector.Act.Sit, d.Now); // idle-sit loops
         Assert.InRange(d.T, 900, 1100);
 
-        var asleep = new JohnDirector(null, asleep: true);
+        var asleep = new JohnDirector(CoachId.John, null, asleep: true);
         Assert.Equal((JohnDirector.Act.Sleep, "idle-sleep"), (asleep.Now, asleep.Clip.Name));
         Assert.False(asleep.FollowsCursor); // his eyes do not follow while asleep
     }
@@ -124,7 +122,7 @@ public class JohnTests
     [Fact]
     public void A_reaction_plays_in_then_loops_while_it_lasts_then_plays_out_to_idle()
     {
-        var d = new JohnDirector(null, false) { Target = "watching" };
+        var d = new JohnDirector(CoachId.John, null, false) { Target = "watching" };
         d.Advance(Dt);
         Assert.Equal((JohnDirector.Act.In, "watching"), (d.Now, d.Clip.Name));
         Assert.True(d.T < 20); // from the start of the clip, after idle
@@ -149,22 +147,22 @@ public class JohnTests
     [Fact]
     public void A_new_reaction_cuts_straight_into_its_in_and_only_idle_gets_the_out()
     {
-        var d = new JohnDirector("watching", false);
+        var d = new JohnDirector(CoachId.John, "watching", false);
         Run(d, 3000);
         d.Target = "notes"; // a replay landed mid-game
         d.Advance(Dt);
         Assert.Equal((JohnDirector.Act.In, "notes"), (d.Now, d.Clip.Name)); // no watching out first: the pad comes up at once
         Assert.True(d.T < 20);
-        Assert.True(JohnClips.Get("notes").Eval(900)["pad"][3] > 1); // the pad is up 0.9 s in
+        Assert.True(JohnClips.Of(CoachId.John).Get("notes").Eval(900)["pad"][3] > 1); // the pad is up 0.9 s in
 
         Run(d, 3000);
-        d.Target = "roast-savage"; // the take is in
+        d.Target = "roast-gentle"; // the take is in
         d.Advance(Dt);
-        Assert.Equal((JohnDirector.Act.In, "roast-savage"), (d.Now, d.Clip.Name));
+        Assert.Equal((JohnDirector.Act.In, "roast-gentle"), (d.Now, d.Clip.Name));
 
         d.Target = null; // back to idle: now the out plays
         Run(d, 500);
-        Assert.Equal((JohnDirector.Act.Out, "roast-savage"), (d.Now, d.Clip.Name));
+        Assert.Equal((JohnDirector.Act.Out, "roast-gentle"), (d.Now, d.Clip.Name));
         d.Target = "notes"; // a reaction during the out cuts in too
         d.Advance(Dt);
         Assert.Equal((JohnDirector.Act.In, "notes"), (d.Now, d.Clip.Name));
@@ -173,22 +171,22 @@ public class JohnTests
     [Fact]
     public void Where_a_clip_jumps_the_pose_blends_instead_of_popping()
     {
-        var d = new JohnDirector("watching", false);
+        var d = new JohnDirector(CoachId.John, "watching", false);
         Run(d, 6290); // just before the loop wraps from 6300 back to 1250
         var before = d.Current().S("body.x");
         Run(d, 3 * Dt);
         Assert.True(d.T < 1300);
-        var cut = JohnClips.Get("watching").Eval(d.T).S("body.x");
+        var cut = JohnClips.Of(CoachId.John).Get("watching").Eval(d.T).S("body.x");
         var after = d.Current().S("body.x");
         Assert.True(Math.Abs(after - before) < Math.Abs(cut - before) / 2, $"before {before}, after {after}, cut {cut}");
         Run(d, JohnDirector.BlendMs);
-        Assert.Equal(JohnClips.Get("watching").Eval(d.T).S("body.x"), d.Current().S("body.x"), 9);
+        Assert.Equal(JohnClips.Of(CoachId.John).Get("watching").Eval(d.T).S("body.x"), d.Current().S("body.x"), 9);
     }
 
     [Fact]
     public void After_a_long_stretch_he_dozes_off_sleeps_and_wakes_with_a_start()
     {
-        var d = new JohnDirector(null, false);
+        var d = new JohnDirector(CoachId.John, null, false);
         Run(d, JohnDirector.DozeAfter.TotalMilliseconds - 1000);
         d.Poke(); // someone moved the cursor: the stretch starts over
         Run(d, 2000);
@@ -207,7 +205,7 @@ public class JohnTests
         Run(d, 700);
         Assert.Equal(JohnDirector.Act.Sit, d.Now);
 
-        var game = new JohnDirector(null, asleep: true) { Target = "watching" }; // the game starts while he sleeps
+        var game = new JohnDirector(CoachId.John, null, asleep: true) { Target = "watching" }; // the game starts while he sleeps
         d = game;
         d.Advance(Dt);
         Assert.Equal(JohnDirector.Act.Wake, d.Now);
@@ -222,11 +220,11 @@ public class JohnTests
     [InlineData("proud", 1800)]
     public void With_motion_off_john_holds_the_reactions_loop_start(string clip, double loopStart)
     {
-        var held = JohnDirector.Held(clip, false);
-        var c = JohnClips.Get(clip);
+        var held = JohnDirector.Held(CoachId.John, clip, false);
+        var c = JohnClips.Of(CoachId.John).Get(clip);
         foreach (var ch in held.Channels) Assert.Equal(c.Eval(loopStart)[ch], held[ch]);
-        Assert.Equal(JohnClips.Get("idle-sit").Eval(0)["lids"], JohnDirector.Held(null, false)["lids"]);
-        Assert.Equal(JohnClips.Get("idle-sleep").Eval(0)["lids"], JohnDirector.Held(null, true)["lids"]);
+        Assert.Equal(JohnClips.Of(CoachId.John).Get("idle-sit").Eval(0)["lids"], JohnDirector.Held(CoachId.John, null, false)["lids"]);
+        Assert.Equal(JohnClips.Of(CoachId.John).Get("idle-sleep").Eval(0)["lids"], JohnDirector.Held(CoachId.John, null, true)["lids"]);
     }
 
     // ---- his state in the view model ----
@@ -257,14 +255,12 @@ public class JohnTests
     }
 
     [Theory]
-    [InlineData(false, CoachTone.Gentle, "roast-gentle", "roast")]
-    [InlineData(false, CoachTone.Honest, "roast-honest", "roast")]
-    [InlineData(false, CoachTone.Savage, "roast-savage", "roast")]
-    [InlineData(true, CoachTone.Savage, "proud", "proud")]
-    public async Task John_goes_idle_watching_notes_roasting_and_back(bool win, CoachTone tone, string roast, string trayPose)
+    [InlineData(false, "loss", "unimpressed")]
+    [InlineData(true, "win", "proud")]
+    public async Task John_goes_idle_watching_notes_roasting_and_back(bool win, string roast, string trayPose)
     {
         var now = Now;
-        var (vm, read, answer) = Vm(WithKey with { CoachTone = tone }, win, () => now);
+        var (vm, read, answer) = Vm(WithKey, win, () => now);
         Assert.Equal((JohnState.Idle, null), (vm.JohnState, vm.JohnReaction));
 
         vm.GameRunning = true;
@@ -428,8 +424,8 @@ public class JohnTests
         Assert.Equal(JohnDirector.Act.Wake, john.Director.Now); // he wakes up first
         john.Advance(800);
         Assert.Equal((JohnDirector.Act.In, "watching"), (john.Director.Now, john.Director.Clip.Name));
-        vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage };
-        Assert.Equal(CoachTone.Savage, john.Tone);
+        vm.Settings = vm.Settings with { Coach = CoachId.Yuki };
+        Assert.Equal(CoachId.Yuki, john.Coach);
         w.Close();
     }, CancellationToken.None);
 
@@ -495,7 +491,7 @@ public class JohnTests
             Assert.False(john.Animating);
             Away(w); // in the background it rests, motion or not
             Assert.True(john.Resting);
-            Assert.Same(JohnRest.Frame, john.Frame);
+            Assert.Same(JohnRest.Frame(CoachId.John), john.Frame);
             Front(w);
             Assert.False(john.Resting);
             Assert.Null(john.Director);
@@ -504,15 +500,15 @@ public class JohnTests
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
-    public static TheoryData<CoachVariant> Coaches => [CoachVariant.He, CoachVariant.She, CoachVariant.They];
+    public static TheoryData<CoachId> Coaches => [.. Enum.GetValues<CoachId>()];
 
     /// <summary>Issue #61: in the background (inactive, minimised, hidden) he holds one resting still, so the app reads as paused,
     /// not frozen; a state change while away keeps it and never starts the timer; back in front the current state plays.</summary>
     [Theory]
     [MemberData(nameof(Coaches))]
-    public Task In_the_background_the_coach_rests_and_in_front_plays_again(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    public Task In_the_background_the_coach_rests_and_in_front_plays_again(CoachId coach) => ScreenshotTests.Session.Dispatch(() =>
     {
-        var vm = new MainViewModel(WithKey with { CoachVariant = coach }) { Clock = () => Now, History = DashboardFixture.HistoryWithPast(Now) };
+        var vm = new MainViewModel(WithKey with { Coach = coach }) { Clock = () => Now, History = DashboardFixture.HistoryWithPast(Now) };
         vm.Refresh();
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         var john = ScreenshotTests.HeaderJohn(w);
@@ -522,10 +518,10 @@ public class JohnTests
             Assert.True(john.Resting);
             Assert.False(john.Animating);
             Assert.Null(john.Director);
-            Assert.Same(JohnRest.Frame, john.Frame); // built once, never rebuilt while away
+            Assert.Same(JohnRest.Frame(coach), john.Frame); // built once, never rebuilt while away
         }
         Rests();
-        Assert.Equal(coach, john.Variant);
+        Assert.Equal(coach, john.Coach);
 
         Front(w);
         Assert.False(john.Resting);
@@ -547,14 +543,18 @@ public class JohnTests
         john.Advance(2000); // nothing to step
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
         Assert.Equal(away, Sprite()); // the same still: the conversation moved on, he did not
-        vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // tone and coach still apply to the still
+        var other = coach == CoachId.Yuki ? CoachId.John : CoachId.Yuki;
+        vm.Settings = vm.Settings with { Coach = other }; // a new coach applies to the still
+        Assert.Same(JohnRest.Frame(other), john.Frame);
+        Assert.False(john.Animating);
+        Assert.NotEqual(away, Sprite());
+        vm.Settings = vm.Settings with { Coach = coach };
         Rests();
-        Assert.Equal(CoachTone.Savage, john.Tone);
 
         Front(w);
         Assert.False(john.Resting);
         Assert.False(john.Animating); // in front he shows what he does, but still, until the game closes
-        Assert.NotSame(JohnRest.Frame, john.Frame);
+        Assert.NotSame(JohnRest.Frame(coach), john.Frame);
         vm.GameRunning = false;
         Assert.True(john.Animating);
 
@@ -576,7 +576,7 @@ public class JohnTests
     static readonly string RestArt = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../Fixtures/john-resting"));
 
     /// <summary>The resting still, full 512 frame at 256 px on the light background, as the artist's PNGs.</summary>
-    static SkiaSharp.SKBitmap RenderRest(CoachVariant coach, CoachTone tone)
+    static SkiaSharp.SKBitmap RenderRest(CoachId coach)
     {
         using var rtb = new Avalonia.Media.Imaging.RenderTargetBitmap(new PixelSize(256, 256));
         using (var ctx = rtb.CreateDrawingContext())
@@ -584,7 +584,7 @@ public class JohnTests
             ctx.FillRectangle(new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.Parse("#FFF9F2")), new Rect(0, 0, 256, 256));
             using (ctx.PushTransform(Matrix.CreateScale(.5, .5)))
             {
-                JohnRig.Draw(ctx, JohnRest.Frame, tone, coach);
+                JohnRig.Draw(ctx, JohnRest.Frame(coach), CoachLook.Of(coach));
                 JohnRest.DrawPause(ctx);
             }
         }
@@ -594,28 +594,23 @@ public class JohnTests
         return SkiaSharp.SKBitmap.Decode(ms);
     }
 
-    /// <summary>The resting still is the approved art (variant B) for John, Jane (lashes) and Jules (freckles), pause mark included.</summary>
-    [Theory]
-    [MemberData(nameof(Coaches))]
-    public Task The_resting_still_matches_the_approved_art(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    /// <summary>John's resting still is the approved art (variant B), pause mark included.</summary>
+    [Fact]
+    public Task The_resting_still_matches_the_approved_art() => ScreenshotTests.Session.Dispatch(() =>
     {
-        var suffix = coach switch { CoachVariant.She => "-jane", CoachVariant.They => "-jules", _ => "" };
-        using var art = SkiaSharp.SKBitmap.Decode(Path.Combine(RestArt, $"john-resting-b{suffix}-256-light.png"));
-        using var port = RenderRest(coach, CoachTone.Honest);
+        using var art = SkiaSharp.SKBitmap.Decode(Path.Combine(RestArt, "john-resting-b-256-light.png"));
+        using var port = RenderRest(CoachId.John);
         var (_, off) = JohnGifTests.Diff(art, port);
-        Assert.True(off < 0.001, $"{coach}: {off:P2} of pixels differ from the art"); // the mark alone is about 0.3%
+        Assert.True(off < 0.001, $"{off:P2} of pixels differ from the art"); // the mark alone is about 0.3%
     }, CancellationToken.None);
 
-    /// <summary>Every tone tints his shell; the pause mark stays couch teal.</summary>
+    /// <summary>The pause mark stays couch teal and in sight for every coach, hair or not.</summary>
     [Theory]
     [MemberData(nameof(Coaches))]
-    public Task The_pause_mark_stays_teal_in_every_tone(CoachVariant coach) => ScreenshotTests.Session.Dispatch(() =>
+    public Task The_pause_mark_stays_teal_for_every_coach(CoachId coach) => ScreenshotTests.Session.Dispatch(() =>
     {
-        foreach (var tone in Enum.GetValues<CoachTone>())
-        {
-            using var port = RenderRest(coach, tone);
-            Assert.Equal(new SkiaSharp.SKColor(0x2E, 0x9C, 0xA3), port.GetPixel(159, 57)); // the left bar, at (330, 116) turned 8°
-        }
+        using var port = RenderRest(coach);
+        Assert.Equal(new SkiaSharp.SKColor(0x2E, 0x9C, 0xA3), port.GetPixel(159, 57)); // the left bar, at (330, 116) turned 8°
     }, CancellationToken.None);
 
     static byte[] Pixels(Avalonia.Media.Imaging.Bitmap b)

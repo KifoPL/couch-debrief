@@ -79,9 +79,9 @@ public class SettingsSectionsTests
             ];
         }
         w.Close();
-        Assert.Equal(["That's not me", "Replay folder", "Browse…", "Use default"], seen[SettingsSection.You]);
+        Assert.Equal(["That's not me", "Not set", "he/him", "she/her", "they/them", "Replay folder", "Browse…", "Use default"], seen[SettingsSection.You]);
         Assert.Equal(["Remind me to save the replay", "Play a sound with the reminder", "Reminder volume", "Hear the reminder sound", "Let Show me open goals in Rocket League"], seen[SettingsSection.RocketLeague]);
-        Assert.Equal(["John, he/him", "Jane, she/her", "Jules, they/them", "Your coach's first name", "Gentle", "Honest", "Savage"], seen[SettingsSection.Coach]);
+        Assert.Equal(["John", "Marzipan", "Jason", "Vanessa", "Yuki", "Tm8", "Coach's name"], seen[SettingsSection.Coach]);
         Assert.Equal(["ChatGPT", "GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom", "Get an OpenAI key", "API key", "Forget key", "Model"], seen[SettingsSection.Ai]);
         Assert.Equal(["Start with Windows, in the tray", "Check for updates", "What's new", "Report a problem"], seen[SettingsSection.App]);
     });
@@ -97,7 +97,7 @@ public class SettingsSectionsTests
                 var w = Open(vm, width, height);
                 Assert.Equal(width < 640, w.FindControl<TabControl>("Sections")!.Classes.Contains("narrow"));
                 Assert.All(Rows(w), r => Assert.True(r.TranslatePoint(new(r.Bounds.Width, 0), w)!.Value.X <= width, $"{r.Header} at {width}"));
-                Assert.Equal(width >= 640, Shown<Avalonia.Svg.Skia.Svg>(w).Any(x => x.Name == "EngineerJohn"));
+                Assert.Equal(width >= 640, Shown<CouchDebrief.App.John.JohnView>(w).Any(x => x.Name == "Mechanic"));
                 Shot(w, $"{(int)s + 1:00}-{s.ToString().ToLowerInvariant()}-{width}x{height}");
                 w.Close();
             }
@@ -152,7 +152,7 @@ public class SettingsSectionsTests
             Assert.Equal("Rocket League", Focused(w));
             Press(w, width == 860 ? PhysicalKey.ArrowDown : PhysicalKey.ArrowRight);
             Press(w, PhysicalKey.Enter);
-            Assert.Equal("John, he/him", Focused(w));
+            Assert.Equal("John", Focused(w));
             Assert.False(saved); // Enter on the list goes in, it never saves
             Press(w, PhysicalKey.Tab, RawInputModifiers.Control);
             Assert.Equal((SettingsSection.Ai, "AI connection"), (vm.Section, Focused(w)));
@@ -182,7 +182,7 @@ public class SettingsSectionsTests
         Shown<Slider>(w).Single().Value = 35;
         Go(SettingsSection.Coach);
         Shown<TextBox>(w).Single().Text = "Agnes";
-        Shown<RadioButton>(w).Single(r => AutomationProperties.GetName(r) == "Savage").IsChecked = true;
+        Shown<RadioButton>(w).Single(r => AutomationProperties.GetName(r) == "Tm8").IsChecked = true;
         Go(SettingsSection.Ai);
         Shown<TextBox>(w).Single(t => AutomationProperties.GetName(t) == "Model").Text = "gpt-6.1-terra";
         Go(SettingsSection.App);
@@ -192,7 +192,7 @@ public class SettingsSectionsTests
         w.Close();
         Assert.Equal(Saved with
         {
-            ReplayFolderOverride = @"E:\Demos", ReminderVolume = 35, CoachFirstName = "Agnes", CoachTone = CoachTone.Savage, AiModel = "gpt-6.1-terra", StartWithWindows = false,
+            ReplayFolderOverride = @"E:\Demos", ReminderVolume = 35, CoachFirstName = "Agnes", Coach = CoachId.Tm8, AiModel = "gpt-6.1-terra", StartWithWindows = false,
             DetectedPlayerId = "epic:k",
         }, saved);
     });
@@ -208,7 +208,7 @@ public class SettingsSectionsTests
             AiBaseUrl = "http://localhost:11434/v1", AiModel = "qwen3", AiKeyProtected = "key",
             UseCopilot = ai == "copilot", CopilotTokenProtected = "copilot", CopilotLogin = "example-player", CopilotDownloadDeclined = true,
             UseChatGpt = ai == "chatgpt", ChatGptTokenProtected = "chatgpt", ChatGptEmail = "mika@example.com", ChatGptPlanUsage = true,
-            CoachTone = CoachTone.Savage, CoachVariant = CoachVariant.They,
+            Coach = CoachId.Tm8, PlayerPronouns = PlayerPronouns.They,
             SaveReminder = true, ReminderSound = false, ReminderVolume = 37, SaveReminderAsked = true, ShowMe = true, StatsApiPreviousRate = "0",
         };
         var untouched = new Settings();
@@ -246,7 +246,7 @@ public class SettingsSectionsTests
         var w = Open(vm);
         vm.AiBaseUrl = "openrouter.ai/api";
         vm.Section = SettingsSection.Coach; Pump();
-        vm.IsSavage = true;
+        vm.Coach = CoachId.Tm8;
         vm.SaveCommand.Execute(null); Pump();
         Assert.Null(saved);
         Assert.Equal((SettingsSection.Ai, "Endpoint", true), (vm.Section, Focused(w), vm.AiTab.Waits));
@@ -262,7 +262,7 @@ public class SettingsSectionsTests
         vm.AiBaseUrl = "https://openrouter.ai/api/v1"; // the cause is gone
         Assert.Equal((null, false), (vm.Error, vm.AiTab.Waits));
         vm.SaveCommand.Execute(null);
-        Assert.Equal((CoachTone.Savage, "https://openrouter.ai/api/v1"), (saved!.CoachTone, saved.AiBaseUrl));
+        Assert.Equal((CoachId.Tm8, "https://openrouter.ai/api/v1"), (saved!.Coach, saved.AiBaseUrl));
         w.Close();
     });
 
@@ -421,6 +421,22 @@ public class SettingsSectionsTests
         app._settingsWindow!.Close();
     });
 
+    /// <summary>Another coach, name and pronouns picked, then Cancel: nothing is saved and the coach on the couch stays.</summary>
+    [Fact]
+    public Task Cancel_in_the_app_saves_nothing_and_keeps_the_coach() => Ui(() =>
+    {
+        var before = new Settings { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder, PlayerId = "k", PlayerName = "Kestrel", Coach = CoachId.Yuki, CoachFirstName = "Agnes" };
+        var saves = 0;
+        var app = AppWith(new MainViewModel(before) { ApplySettings = s => { saves++; return (StatsApiSetupResult.Ok, s); } });
+        app.OnSettingsClicked(null, EventArgs.Empty); Pump();
+        var settings = (SettingsViewModel)app._settingsWindow!.DataContext!;
+        (settings.Coach, settings.CoachFirstName, settings.PlayerPronouns) = (CoachId.Tm8, "Bob", PlayerPronouns.They);
+        settings.CancelCommand.Execute(null); Pump();
+        Assert.Null(app._settingsWindow);
+        Assert.Equal(0, saves);
+        Assert.Same(before, app._vm!.Settings);
+    });
+
     /// <summary>Regression: the smallest size grew with the text without a limit, so at 225% Save was under the taskbar of a 1080p screen.</summary>
     [Fact]
     public Task Big_text_keeps_the_smallest_window_on_the_screen() => Ui(() =>
@@ -516,7 +532,7 @@ public class SettingsSectionsTests
         Shown<RadioButton>(w)[0].Focus(NavigationMethod.Tab);
         Shot(w, "focus-pill");
         w.Close();
-        Assert.Equal(["Button.quiet", "RadioButton.coach", "RadioButton.persona", "RadioButton.persona.player", "RadioButton.segment"], seen.Where(n => !n.StartsWith("TabItem")).Distinct().Order());
+        Assert.Equal(["Button.quiet", "RadioButton.coach", "RadioButton.persona.player", "RadioButton.segment", "RadioButton.segment.pronoun"], seen.Where(n => !n.StartsWith("TabItem")).Distinct().Order());
         Assert.Empty(doubled.Distinct());
     });
 

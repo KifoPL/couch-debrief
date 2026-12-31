@@ -705,8 +705,8 @@ public sealed class TwoViewsTests : IDisposable
     [Fact]
     public Task The_coachs_own_name_and_pronouns_are_in_both_views() => Still(() =>
     {
-        var agnes = WithKey with { CoachVariant = CoachVariant.She, CoachFirstName = "Agnes" };
-        foreach (var make in new Func<MainViewModel>[] { () => Shown(settings: agnes), () => Shown(true, settings: agnes), () => Vm(games: false, settings: agnes), () => Vm(games: false, settings: new() { CoachVariant = CoachVariant.She, CoachFirstName = "Agnes" }) })
+        var agnes = WithKey with { Coach = CoachId.Vanessa, CoachFirstName = "Agnes" };
+        foreach (var make in new Func<MainViewModel>[] { () => Shown(settings: agnes), () => Shown(true, settings: agnes), () => Vm(games: false, settings: agnes), () => Vm(games: false, settings: new() { Coach = CoachId.Vanessa, CoachFirstName = "Agnes" }) })
         {
             var vm = make();
             var w = Open(vm, height: 1400);

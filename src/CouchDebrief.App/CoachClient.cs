@@ -26,7 +26,7 @@ public static class CoachClient
         GameVsUsual? usual = null, PlanAsk? copilot = null, WinLossStat? focus = null, PlanAsk? chatGpt = null, GameCall? call = null, string? goal = null,
         Action<string>? soFar = null)
     {
-        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.CoachTone, usual, focus, settings.CoachVariant, call, goal);
+        var (system, user) = CoachPrompt.Build(game, settings.CoachFirst, settings.Coach, usual, focus, call, goal, settings.PlayerPronouns);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, soFar, ct);
     }
 
@@ -43,7 +43,7 @@ public static class CoachClient
     public static Task<string> AskSessionAsync(HttpClient http, Settings settings, string? key, SessionVsUsual session, CancellationToken ct,
         PlanAsk? copilot = null, PlanAsk? chatGpt = null, string? goal = null, Action<string>? soFar = null)
     {
-        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.CoachTone, settings.CoachVariant, goal);
+        var (system, user) = CoachPrompt.BuildSession(session, settings.CoachFirst, settings.Coach, goal, settings.PlayerPronouns);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, soFar, ct);
     }
 
@@ -51,7 +51,7 @@ public static class CoachClient
     public static Task<string> AskGoalAsync(HttpClient http, Settings settings, string? key, Goal goal, CancellationToken ct,
         PlanAsk? copilot = null, PlanAsk? chatGpt = null)
     {
-        var (system, user) = CoachPrompt.BuildGoal(goal, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
+        var (system, user) = CoachPrompt.BuildGoal(goal, settings.CoachFirst, settings.Coach, settings.PlayerPronouns);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, null, ct);
     }
 
@@ -62,7 +62,7 @@ public static class CoachClient
     public static Task<string> AskQuestionAsync(HttpClient http, Settings settings, string? key, AskFacts facts, IReadOnlyList<(string Question, string Answer)> earlier,
         string question, CancellationToken ct, PlanAsk? copilot = null, PlanAsk? chatGpt = null, Action<string>? soFar = null)
     {
-        var (system, user) = CoachPrompt.BuildAsk(facts, earlier, question, settings.CoachFirst, settings.CoachTone, settings.CoachVariant);
+        var (system, user) = CoachPrompt.BuildAsk(facts, earlier, question, settings.CoachFirst, settings.Coach, settings.PlayerPronouns);
         return SendAsync(http, settings, key, system, user, copilot, chatGpt, soFar, ct, CoachPrompt.MaxAnswer, AnswerTokens);
     }
 

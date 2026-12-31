@@ -12,13 +12,13 @@
     <!-- The save reminder. Above the scroll, so it shows wherever the dashboard is scrolled to; one height for both lines. A still: no transition, no animated John. -->
     <Border Classes="band" Classes.done="{Binding ReminderDone}" Padding="32,14" MinHeight="144">
         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24" MaxWidth="880">
-            <!-- The ink rim keeps his coral shell apart from the coral band. -->
+            <!-- The ink rim keeps the coach's shell apart from the coral band. -->
             <Border Background="{StaticResource InkBrush}" CornerRadius="28" Padding="4" VerticalAlignment="Center">
                 <svg:Svg Width="108" Height="108">
                     <svg:Svg.Source>
                         <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                            <Binding Path="ReminderFace" />
-                            <Binding Path="Settings.CoachVariant" />
+                            <Binding Source="john-face.svg" />
+                            <Binding Path="Settings.Coach" />
                         </MultiBinding>
                     </svg:Svg.Source>
                 </svg:Svg>
