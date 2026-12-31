@@ -1,6 +1,6 @@
 /* The five coaches beside John, on the rig in john.js: how each one looks and their idle clip. Ported from the approved
-   character art and animation of the app. john.js loads this when the visitor first reaches for the picker. */
-export default ({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, compile, curves, f }) => {
+   character art and animation of the app. */
+export default ({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, compile, curves, f, stage }) => {
   // ---------- shapes the clips use beside John's ----------
   const CLOSED = [6, 6, 14, 6, 6, 14, 6, 6, 14, 6, 6, 14], HAPPY = [10, 10, -34, 10, 10, -34, 10, 10, -34, 10, 10, -34];
   const ROAST = [-34, -4, 0, 48, 48, -4, -4, -34, 0, 48, 48, -4], ANGRY = [0, 5, 13, 0, 5, -13], O = MOUTH.o.slice(0, 26);
@@ -31,13 +31,14 @@ export default ({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, co
     flame: '<path d="M0,-26 C4,-12 18,-6 16,10 C14,24 -14,24 -16,10 C-17,2 -8,-2 -8,-10 C-4,-8 -2,-14 0,-26 Z" fill="#FF7A2F"/><path d="M0,-4 C3,2 9,4 8,12 C6,20 -6,20 -8,12 C-8,6 -2,4 0,-4 Z" fill="#FFD84A"/>',
     puff: '<circle cx="-8" cy="3" r="9" fill="#D9E6F5"/><circle cx="5" cy="-3" r="11" fill="#D9E6F5"/><circle cx="14" cy="6" r="7" fill="#D9E6F5"/>',
   };
-  function drawFx(o, t, $) {
+  function drawFx(o, v, $) {
+    const t = v.t;
     const at = back => o.fx.filter(e => (e[0] === 'flame') === back).map(([kind, start, length, x, y, dx, dy, s]) => {
       const u = (t - start) / length;
       if (u <= 0 || u >= 1) return '';
       if (x === 'tip') {   // at the tip of the raised finger
-        const p = new DOMPoint(0, -66).matrixTransform($('fx').getCTM().inverse().multiply($('hand').getCTM()));
-        x = p.x; y += p.y;
+        const [hx, hy, deg, k] = v.handR, r = deg * Math.PI / 180, p = stage(v, hx + 66 * k * Math.sin(r), hy - 66 * k * Math.cos(r));
+        x = p[0]; y += p[1];
       }
       const e = 1 - (1 - u) * (1 - u), spark = kind === 'spark', sway = kind === 'heart' || kind === 'note' ? 7 * Math.sin(u * 7 + x) : 0;
       const k = s * (spark ? Math.sin(Math.PI * u) : .4 + .6 * Math.min(1, u * 4)), flicker = kind === 'flame' ? 1 + .15 * Math.sin(t / 45 + x) : 1;
@@ -62,7 +63,7 @@ export default ({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, co
         set('hand', 'transform', `translate(${f(x)},${f(y)}) rotate(${f(r)}) scale(${f(-s)},${f(s)})`);
       }
       if (own) own(set, v, X, Y, $);
-      if (o.fx.length) drawFx(o, v.t, $);
+      if (o.fx.length) drawFx(o, v, $);
     };
     if (o.hand) o.front = (o.front || '') + o.hand;
     return o;

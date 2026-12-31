@@ -1,14 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="384" viewBox="0 108 512 384">
-  <g id="couch" transform="translate(256,478)">
-    <rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
-    <rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/>
-    <rect id="couch-back" x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/>
-    <rect id="couch-seat" x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/>
-    <rect id="couch-arm-left" x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
-    <rect id="couch-arm-right" x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/>
-  </g>
-  <rect id="cushion" x="-46" y="-46" width="92" height="92" rx="22" transform="translate(378,330) rotate(14)" fill="#FFC531"/>
-  <ellipse id="seat-shadow" cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="424" viewBox="0 68 512 424">
+  
+  
+  
   <g id="john" transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)">
     <path id="cable" d="M256,126 C256,96 262,78 286,70 C314,61 330,74 352,60" fill="none" stroke="#D43D22" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
     <path id="brow-left" transform="translate(186.4,120.4) rotate(2)" d="M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z" fill="#D43D22"/>
