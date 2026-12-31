@@ -54,8 +54,8 @@ public class HistoryRestartsTests
             History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
             Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
             Analyze = (p, _) => analyze?.Invoke(p) ?? Task.FromResult<RocketLeagueMetrics?>((games ?? Tonights)(p)),
-            AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
-            AskSession = (_, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
+            AskCoach = (g, _, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
+            AskSession = (_, _, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
         };
         vm.Refresh();
         vm.Restore();

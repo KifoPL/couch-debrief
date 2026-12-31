@@ -352,7 +352,7 @@ public class ChatGptSigninTests
         {
             Clock = () => now,
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(now.AddMinutes(-6), false, dc: 4)),
-            AskCoach = (_, ct) => answer(ct),
+            AskCoach = (_, _, ct) => answer(ct),
             OpenSettings = openSettings,
             OpenSettingsOnKey = onKey,
             TakeTimeout = TimeSpan.FromSeconds(5),

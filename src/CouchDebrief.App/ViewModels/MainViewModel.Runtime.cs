@@ -63,6 +63,7 @@ public partial class MainViewModel
     {
         if (Latest is { TakeState: TakeState.NoRuntime } l) _ = AskTake(l);
         if (SummaryState == TakeState.NoRuntime && !_summaryWaits) _ = AskSummary();
+        if (_late is { State: TakeState.NoRuntime } late) _ = AskSummary(late);
     }
 
     string RuntimeNote

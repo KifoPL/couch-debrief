@@ -20,7 +20,7 @@ public class TalkCostTests
     }
 
     /// <summary>A running game after 60 older ones, 30 of them with a take on file.</summary>
-    static Counted Running(Func<RocketLeagueMetrics, CancellationToken, Task<string>> ask, Func<TimeSpan, CancellationToken, Task>? wait = null)
+    static Counted Running(Func<RocketLeagueMetrics, Action<string>, CancellationToken, Task<string>> ask, Func<TimeSpan, CancellationToken, Task>? wait = null)
     {
         var (history, words) = (GameHistory.InMemory(), new InMemoryDebriefStore());
         for (var i = 60; i > 0; i--)
@@ -45,7 +45,7 @@ public class TalkCostTests
     {
         Counted c = null!;
         List<(int Updates, int Reads, string Note)> ticks = [];
-        c = Running((_, _) => throw new CoachTakeException(TakeState.RateLimited, TimeSpan.FromSeconds(5)), async (_, _) =>
+        c = Running((_, _, _) => throw new CoachTakeException(TakeState.RateLimited, TimeSpan.FromSeconds(5)), async (_, _) =>
         {
             await Task.Yield();
             c.Stop();
@@ -61,7 +61,7 @@ public class TalkCostTests
     [Fact]
     public async Task A_saved_game_updates_the_conversation_once_for_each_thing_that_happens()
     {
-        var c = Running((_, _) => Task.FromResult("Call it."));
+        var c = Running((_, _, _) => Task.FromResult("Call it."));
         c.Start();
         await c.Vm.OnReplaySaved("6");
         c.Stop();
@@ -74,7 +74,7 @@ public class TalkCostTests
     [Fact]
     public void A_change_that_touches_no_game_reads_no_history()
     {
-        var c = Running((_, _) => Task.FromResult("Call it."));
+        var c = Running((_, _, _) => Task.FromResult("Call it."));
         c.Start();
         c.Vm.DashboardOpen = true;
         c.Vm.DashboardOpen = false;

@@ -153,7 +153,7 @@ public partial class ScreenshotTests
                 History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
                 PlaySessions = [new(now.AddMinutes(-41), now)],
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
-                AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+                AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
             };
             for (var i = 0; i < Tonight.Length; i++)
             {

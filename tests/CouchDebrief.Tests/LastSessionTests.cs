@@ -34,8 +34,8 @@ public class LastSessionTests
                 Runtime = new() { Stage = RuntimeStage.Missing, Fetch = (_, _) => new TaskCompletionSource().Task, IsOnDisk = () => false },
                 Clock = () => Clock, GameStartedAt = () => Started, History = History, Debriefs = Words, TakeTimeout = TimeSpan.FromMinutes(1),
                 Analyze = (path, _) => (Reads[path] = new()).Task,
-                AskCoach = (g, _) => (Takes[g.File] = new()).Task,
-                AskSession = (_, _) => { Summaries.Add(new()); return Summaries[^1].Task; },
+                AskCoach = (g, _, _) => (Takes[g.File] = new()).Task,
+                AskSession = (_, _, _) => { Summaries.Add(new()); return Summaries[^1].Task; },
             };
             Vm.Refresh();
             Vm.Restore();

@@ -274,12 +274,28 @@ public static partial class CoachPrompt
     /// <summary>The model's reply as one clean line: trimmed, no wrapping quotes, cut at a word near <paramref name="max"/>. Whole letters (NFC), whatever the model sent.</summary>
     public static string Clean(string reply, int max = MaxTake)
     {
-        var text = string.Join(' ', reply.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim('"', '“', '”', '\'', ' ');
+        var text = string.Join(' ', reply.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).Trim(Wrapping);
         text = Whole(text);
         if (text.Length <= max) return text;
         var cut = text.LastIndexOf(' ', max - 1);
         if (cut <= 0) cut = char.IsHighSurrogate(text[max - 2]) ? max - 2 : max - 1; // never half an emoji
-        return text[..cut].TrimEnd(',', ';', ':', ' ') + "…";
+        return text[..cut].TrimEnd(Dangling) + "…";
+    }
+
+    static readonly char[] Wrapping = ['"', '“', '”', '\'', ' '];
+    static readonly char[] Dangling = [',', ';', ':', ' '];
+
+    /// <summary>
+    /// What to show of a reply that is still coming: its whole words, so the last one waits for the space after it. Each text starts with the one before
+    /// it, and so does the <see cref="Clean"/> text at the end, whatever comes next: marks that Clean takes off an end wait too.
+    /// </summary>
+    public static string SoFar(string reply, int max = MaxTake)
+    {
+        var end = reply.Length;
+        while (end > 0 && !char.IsWhiteSpace(reply[end - 1])) end--;
+        var text = Whole(string.Join(' ', reply[..end].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).TrimStart(Wrapping));
+        if (text.Length >= max) text = text[..Math.Max(0, text.LastIndexOf(' ', max - 1))]; // where Clean cuts, should more come
+        return text.TrimEnd([.. Wrapping, .. Dangling]);
     }
 }
 

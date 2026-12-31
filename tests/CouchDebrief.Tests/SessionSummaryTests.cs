@@ -22,7 +22,7 @@ public class SessionSummaryTests
     {
         public readonly List<SessionVsUsual> Asked = [];
         public Func<SessionVsUsual, CancellationToken, Task<string>> Answer = (_, _) => Task.FromResult("One win, two losses. Set it up first.");
-        public Task<string> Ask(SessionVsUsual s, CancellationToken ct) { Asked.Add(s); return Answer(s, ct); }
+        public Task<string> Ask(SessionVsUsual s, Action<string> soFar, CancellationToken ct) { Asked.Add(s); return Answer(s, ct); }
     }
 
     static MainViewModel Vm(Coach coach, Settings? settings = null, GameHistory? history = null, IDebriefStore? store = null,
@@ -31,7 +31,7 @@ public class SessionSummaryTests
         Clock = () => Now,
         History = history ?? DashboardFixture.History(Now.AddDays(-1)),
         Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
-        AskCoach = (_, _) => Task.FromResult("Sit back."),
+        AskCoach = (_, _, _) => Task.FromResult("Sit back."),
         AskSession = coach.Ask,
         Debriefs = store ?? new InMemoryDebriefStore(),
         OpenSettings = openSettings,
@@ -292,7 +292,7 @@ public class SessionSummaryTests
         {
             Clock = () => Now, History = DashboardFixture.History(Now.AddDays(-1)),
             Analyze = (path, _) => path == "2" ? late.Task : Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
-            AskCoach = (_, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
+            AskCoach = (_, _, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
             GameRunning = true,
         };
         return (vm, late);

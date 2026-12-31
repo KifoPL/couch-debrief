@@ -355,6 +355,7 @@ public class GoalTests
         using var http = new HttpClient(endpoint);
         Assert.Equal("2.8 a game. Keep calling it.", await CoachClient.AskGoalAsync(http, settings, "sk-test", goal, default));
         Assert.Contains("Tone: savage", endpoint.Body);
+        Assert.DoesNotContain("\"stream\"", endpoint.Body); // it comes whole
 
         using var silent = new HttpClient(new Endpoint(" \"\" "));
         Assert.Equal(TakeState.Failed, (await Assert.ThrowsAsync<CoachTakeException>(() => CoachClient.AskGoalAsync(silent, settings, "sk-test", goal, default))).Kind);
@@ -362,7 +363,7 @@ public class GoalTests
         // A plan is asked with the same prompt.
         var prompt = CoachPrompt.BuildGoal(goal, "John", CoachTone.Savage);
         Assert.Equal("From the plan.", await CoachClient.AskGoalAsync(http, settings with { UseCopilot = true }, null, goal, default,
-            copilot: (system, user, _) => { Assert.Equal(prompt, (system, user)); return Task.FromResult("From the plan."); }));
+            copilot: (system, user, _, _) => { Assert.Equal(prompt, (system, user)); return Task.FromResult("From the plan."); }));
     }
 
     // ---- Ending, the next one, and the rest of the dashboard ----
@@ -878,7 +879,7 @@ public class GoalTests
         (string, string) sent = default;
         using var http = new HttpClient();
         vm.Settings = new Settings { UseCopilot = true, CopilotTokenProtected = "t" };
-        await CoachClient.AskAsync(http, vm, game, default, copilot: (s, u, _) => { sent = (s, u); return Task.FromResult("ok"); });
+        await CoachClient.AskAsync(http, vm, game, default, copilot: (s, u, _, _) => { sent = (s, u); return Task.FromResult("ok"); });
         var (system, user) = Read(sent);
         Assert.False(user.TryGetProperty("fix", out _));
         Assert.Equal("missed_shots", user.GetProperty("noticed").GetString());
@@ -903,7 +904,7 @@ public class GoalTests
         (string, string) sent = default;
         using var http = new HttpClient();
         await CoachClient.AskSessionAsync(http, new Settings { UseCopilot = true }, null, session, default, goal: Running().GoalFix,
-            copilot: (s, u, _) => { sent = (s, u); return Task.FromResult("ok"); });
+            copilot: (s, u, _, _) => { sent = (s, u); return Task.FromResult("ok"); });
         var (system, user) = Read(sent);
         Assert.False(user.TryGetProperty("fix", out _));
         Assert.Equal("missed_shots", user.GetProperty("noticed").GetProperty("stat").GetString());

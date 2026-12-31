@@ -31,7 +31,7 @@ public class ScanWiringTests
             App._vm = Vm = new MainViewModel(new Settings { PlayerId = player, AiModel = "x", AiKeyProtected = "x", Unread = true })
             {
                 History = history, SavedGoal = store, Clock = () => Now, Analyze = (path, ct) => Task.Run(() => App.AnalyzeAsync(path, ct), ct),
-                AskCoach = (_, _) => { Takes++; return Task.FromResult("Call it."); },
+                AskCoach = (_, _, _) => { Takes++; return Task.FromResult("Call it."); },
                 AskGoal = (_, _) => { Verdicts++; return Task.FromResult("Good."); },
             };
             App.CanRead = () => { Scans++; return true; };

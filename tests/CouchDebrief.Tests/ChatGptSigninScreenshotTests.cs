@@ -139,7 +139,7 @@ public class ChatGptSigninScreenshotTests
                     History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
                     PlaySessions = [new(now.AddMinutes(-41), now)],
                     Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game),
-                    AskCoach = (_, _) => throw new CoachTakeException(state),
+                    AskCoach = (_, _, _) => throw new CoachTakeException(state),
                 };
                 clock = Dashboard.PlayedAt(game)!.Value;
                 var saving = vm.OnReplaySaved("0");

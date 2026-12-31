@@ -24,9 +24,13 @@ public abstract partial class TalkItem(object key, DateTime at) : ObservableObje
     public DateTime At => at;
     /// <summary>The newest one: the coach sits next to it, and its links show.</summary>
     [ObservableProperty] public partial bool Last { get; set; }
-    [ObservableProperty] public partial string Text { get; set; } = "";
-    /// <summary>The words are here; until then there is only the note.</summary>
+    /// <summary>His words, also while they are still coming or when they broke off.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasText))] public partial string Text { get; set; } = "";
+    public bool HasText => Text.Length > 0;
+    /// <summary>The words are complete; until then there is the note, or the words so far.</summary>
     [ObservableProperty] public partial bool Ready { get; set; }
+    /// <summary>What a screen reader finds instead of words that are still coming.</summary>
+    [ObservableProperty] public partial string? Spoken { get; set; }
     /// <summary>The pending or error line.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))] public partial string Note { get; set; } = "";
     public bool HasNote => Note.Length > 0;
@@ -133,6 +137,9 @@ public partial class MainViewModel
             return new TalkTake(e);
         });
 
+        // Closed again, the same session (one start) ends later: a new bubble, in its new place.
+        TalkSummary Sum(DateTime start, DateTime end) => old.GetValueOrDefault(start) is TalkSummary t && t.At == end ? t : new(start, end);
+
         // The session list, then the takes of games that are no longer on it.
         foreach (var e in Replays.Reverse()) // the newest is on top there
         {
@@ -153,32 +160,40 @@ public partial class MainViewModel
         }
 
         var live = HasSummary && (!Restored || SummaryState == TakeState.Ready) ? SessionStart : null;
-        foreach (var s in Debriefs.Sessions().Where(s => s.Summary is not null && s.Start != live).DistinctBy(s => s.Start).TakeLast(10))
+        foreach (var s in Debriefs.Sessions().Where(s => s.Summary is not null && s.Start != live && s.Start != _late?.Session.Start).DistinctBy(s => s.Start).TakeLast(10))
         {
-            var t = Keep(s.Start, () => new TalkSummary(s.Start, s.End));
+            var t = Sum(s.Start, s.End);
             (t.When, t.Record, t.CanShare) = (WhenWas(s.Start), $"{s.Wins} W · {s.Losses} L", false);
             all.Add(Say(t, TakeState.Ready, s.Summary!, ""));
         }
         if (live is { } start && SummaryState != TakeState.None)
         {
-            var t = Keep(start, () => new TalkSummary(start, _sessionEnd));
+            var t = Sum(start, _sessionEnd);
             (t.When, t.Record, t.CanShare) = (SummaryTitle, SummaryRecord, SummaryState == TakeState.Ready && HeroSession);
-            all.Add(Say(t, Needs(SummaryState), SummaryTake, SummaryNote));
+            all.Add(Say(t, Needs(SummaryState), SummaryTake, SummaryNote, _summing?.SoFar));
+        }
+        if (_late is { Session: var cut } late)
+        {
+            var t = Sum(cut.Start, cut.End);
+            (t.When, t.Record, t.CanShare) = (TitleOf(late.Numbers, WhenWas(cut.Start)), RecordOf(late.Numbers), false);
+            all.Add(Say(t, Needs(late.State), "", SummaryLineFor(late.State, late.SoFar), late.SoFar));
         }
 
         ReadQuestions();
         foreach (var turn in _asked)
         {
             all.Add(Say(Keep((turn, "question"), () => new TalkQuestion(turn)), TakeState.Ready, turn.Question, ""));
-            all.Add(Say(Keep((turn, "answer"), () => new TalkAnswer(turn)), turn.State, turn.Answer, turn.Note));
+            all.Add(Say(Keep((turn, "answer"), () => new TalkAnswer(turn)), turn.State, turn.Answer, turn.Note, turn.SoFar));
         }
 
         all = [.. all.OrderBy(t => t.At).TakeLast(TalkLength)];
         // His usual line shows when nothing was said for 45 minutes, or not yet in the session that just started.
         var last = all.LastOrDefault();
-        var fresh = last is not null && (now - last.At < TakeHold || last is TalkAnswer { Ready: false })
+        var fresh = last is not null && (last is TalkAnswer { Ready: false } || now - last.At < TakeHold)
                     && (last is TalkTake { Entry: var newest } ? !LastSession && Replays.Contains(newest) : !(GameRunning && last.At <= SessionStart));
-        if (!fresh || JohnUpdates && last is not TalkAnswer) all.Add(SayNow(Keep("now", () => new TalkNow())));
+        // An answer that was coming in when this game started stays the last thing, also once it is complete: the line stands above its question.
+        var carried = GameRunning && last?.At <= SessionStart && Turn is { } asked && last.Key.Equals((asked, "answer"));
+        if (!fresh || JohnUpdates && last is not TalkAnswer) all.Insert(carried ? all.Count - 2 : all.Count, SayNow(Keep("now", () => new TalkNow())));
 
         Show(WithDays(all, now, day => Keep(("day", day), () => new TalkDay(day))));
         foreach (var n in (string[])[nameof(NoGamesYet), nameof(TalkEmpty), nameof(GoalLineShows), nameof(GoalLine), nameof(CoachFirst), nameof(SwitchName)]) OnPropertyChanged(n);
@@ -207,7 +222,7 @@ public partial class MainViewModel
 
     /// <summary>A take that was refused, with Copilot's files gone since: asking again needs those first.</summary>
     TakeState Needs(TakeState state) =>
-        RuntimeBlocks && state is TakeState.BadKey or TakeState.UsedUp or TakeState.Timeout or TakeState.RateLimited or TakeState.Failed ? TakeState.NoRuntime : state;
+        RuntimeBlocks && state is TakeState.BadKey or TakeState.UsedUp or TakeState.Timeout or TakeState.TooLong or TakeState.RateLimited or TakeState.Failed ? TakeState.NoRuntime : state;
     TakeState Needs(ReplayEntry e) => e == Latest ? Needs(e.TakeState) : e.TakeState;
 
     /// <summary>A line above the first thing of each day, but none while everything is from today.</summary>
@@ -218,6 +233,7 @@ public partial class MainViewModel
         foreach (var t in all)
         {
             var of = t is TalkNow ? now.Date : t.At.Date;
+            if (of < day) of = day.Value; // his line above a question from before midnight, or a clock that was set back: a day has one line
             if (of != day && !(day is null && of == now.Date))
             {
                 var d = line(of);
@@ -268,10 +284,16 @@ public partial class MainViewModel
         return t;
     }
 
-    TalkItem Say(TalkItem t, TakeState state, string words, string note)
+    TalkItem Say(TalkItem t, TakeState state, string words, string note, string? soFar = "")
     {
-        (t.Text, t.Ready) = (words, state == TakeState.Ready);
-        t.Note = t.Ready ? "" : state == TakeState.NoRuntime ? RuntimeNote : note;
+        t.Ready = state == TakeState.Ready; // first: only complete words are read out
+        if (state == TakeState.Pending) Words(t, soFar ?? "", note);
+        else
+        {
+            t.Text = t.Ready ? words : soFar ?? "";
+            t.Spoken = null;
+            t.Note = t.Ready ? "" : state == TakeState.NoRuntime ? RuntimeNote : note;
+        }
         t.Action = t.Ready ? "" : state == TakeState.NoRuntime ? RuntimeAction : Action(state);
         t.KeyAction = state == TakeState.UsedUp && Settings.UseChatGpt;
         t.Moves = state == TakeState.Pending && !GameRunning;
@@ -286,7 +308,7 @@ public partial class MainViewModel
         t.CanShare = Share(e) is not null;
         t.HasGoals = e.HasConceded && Replays.Contains(e); // the list is on its card
         var state = e is { Reading: true, TakeState: TakeState.None } ? TakeState.Pending : Needs(e);
-        return Say(t, state, e.Take, state == TakeState.Pending ? $"{Settings.CoachFirst} is watching the replay…" : e.TakeNote.Length > 0 ? e.TakeNote : e.Details);
+        return Say(t, state, e.Take, state == TakeState.Pending ? $"{Settings.CoachFirst} is watching the replay…" : e.TakeNote.Length > 0 ? e.TakeNote : e.Details, e.SoFar);
     }
 
     static MatchLabel? Label(ReplayEntry e, string? storedResult)
@@ -349,6 +371,7 @@ public partial class MainViewModel
         switch (item)
         {
             case TalkTake { Entry: var e }: Act(Needs(e), () => AskTake(e)); break;
+            case TalkSummary when _late is { } late && item.Key.Equals(late.Session.Start): Act(Needs(late.State), () => AskSummary(late)); break;
             case TalkSummary: Act(Needs(SummaryState), () => AskSummary()); break;
             case TalkAnswer: RunAskAction(); break;
             case TalkNow: _ = JohnUpdates ? RunUpdate() : Runtime.Start(); break;

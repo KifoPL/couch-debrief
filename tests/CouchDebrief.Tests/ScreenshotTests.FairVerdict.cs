@@ -20,8 +20,8 @@ public partial class ScreenshotTests
         var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
         {
             History = history, Clock = () => clock, GameRunning = true, PlaySessions = [new(Now.AddMinutes(-41), Now)],
-            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game), AskCoach = (_, _) => Task.FromResult(take),
-            AskSession = (_, _) => Task.FromResult(take),
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game), AskCoach = (_, _, _) => Task.FromResult(take),
+            AskSession = (_, _, _) => Task.FromResult(take),
         };
         var saving = vm.OnReplaySaved(game.File);
         while (!saving.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs();

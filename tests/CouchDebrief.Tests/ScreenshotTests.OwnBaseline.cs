@@ -33,16 +33,16 @@ public partial class ScreenshotTests
 
     /// <summary>The game running, tonight's chosen games saved one after another, each with John's take, the clock at 20:30.</summary>
     static MainViewModel Tonight3(Past past, int[] which, bool key = true, CoachTone tone = CoachTone.Honest,
-        Func<SessionVsUsual, CancellationToken, Task<string>>? askSession = null)
+        Func<SessionVsUsual, Action<string>, CancellationToken, Task<string>>? askSession = null)
     {
         var clock = Now;
         var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { CoachTone = tone })
         {
             History = PastGames(past), Clock = () => clock, PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Session3[int.Parse(path)].Game),
-            AskCoach = (game, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
+            AskCoach = (game, _, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
             // John's canned summary has to agree with the night it sums up.
-            AskSession = askSession ?? ((s, _) => Task.FromResult(s.Wins > 0
+            AskSession = askSession ?? ((s, _, _) => Task.FromResult(s.Wins > 0
                 ? "One win, two losses. Your losses had fewer double commits than usual, but you shot like the net owed you money. Set it up first."
                 : "No wins tonight, but your losses had fewer double commits than usual. Down a goal, the second man waits.")),
             GameRunning = true,
@@ -124,8 +124,8 @@ public partial class ScreenshotTests
         {
             var vm = Tonight3(normalPast ? Past.Normal : Past.NoWinsYet, which, key: ai != "nokey", askSession: ai switch
             {
-                "pending" => (_, _) => new TaskCompletionSource<string>().Task,
-                "failed" => (_, _) => Task.FromException<string>(new HttpRequestException("down")),
+                "pending" => (_, _, _) => new TaskCompletionSource<string>().Task,
+                "failed" => (_, _, _) => Task.FromException<string>(new HttpRequestException("down")),
                 _ => null,
             });
             vm.GameRunning = false; // the game closes: the session ends and its summary is built

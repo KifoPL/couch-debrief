@@ -187,7 +187,7 @@ public class AskJohnTests
         public Talk(bool running = false, Settings? settings = null, TimeSpan? timeout = null, Action? openSettings = null)
         {
             Vm = AskFixture.Vm(running, settings, timeout: timeout, openSettings: openSettings);
-            Vm.AskQuestion = (q, earlier, ct) => { Asked.Add((q, earlier)); return Reply(q, ct); };
+            Vm.AskQuestion = (q, earlier, _, ct) => { Asked.Add((q, earlier)); return Reply(q, ct); };
         }
 
         public void Send(string question) { Vm.Question = question; Vm.SendQuestionCommand.Execute(null); }
@@ -357,6 +357,7 @@ public class AskJohnTests
     [Fact]
     public async Task A_game_saved_while_a_question_waits_hides_neither()
     {
+        SynchronizationContext.SetSynchronizationContext(null); // the answer continues on the spot, as on the window's one thread
         var wait = new TaskCompletionSource<string>();
         var t = new Talk(running: true) { Reply = (_, _) => wait.Task };
         t.Send("one");
@@ -430,7 +431,7 @@ public class AskJohnTests
         var runtime = new CopilotRuntime { Fetch = (r, _) => { report = r; return fetched.Task; } };
         var vm = Vm(settings: new Settings { UseCopilot = true, CopilotTokenProtected = "x" }, runtime: runtime);
         var calls = 0;
-        vm.AskQuestion = (_, _, _) =>
+        vm.AskQuestion = (_, _, _, _) =>
         {
             if (++calls > 1) return Task.FromResult("ok");
             runtime.Declined = true;
@@ -486,7 +487,7 @@ public class AskJohnTests
     sealed class Copilot(string reply) : ICopilotChat
     {
         public Task<string?> LoginAsync(CancellationToken ct) => Task.FromResult<string?>("x");
-        public Task<string?> AskAsync(string system, string prompt, CancellationToken ct) => Task.FromResult<string?>(reply);
+        public Task<string?> AskAsync(string system, string prompt, Action<string>? soFar, CancellationToken ct) => Task.FromResult<string?>(reply);
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
@@ -504,8 +505,8 @@ public class AskJohnTests
         var endpoint = new Endpoint(Long);
         using var http = new HttpClient(endpoint);
         var settings = new Settings { AiBaseUrl = url, AiModel = "m", UseChatGpt = url == "chatgpt", UseCopilot = url == "copilot" };
-        CoachClient.PlanAsk copilot = (s, u, ct) => CopilotCoach.AskAsync(new("t"), s, u, ct, (_, _) => Task.FromResult<ICopilotChat>(new Copilot(Long)));
-        CoachClient.PlanAsk chatGpt = (s, u, ct) => ChatGptCoach.AskAsync(http, "at", s, u, ct);
+        CoachClient.PlanAsk copilot = (s, u, _, ct) => CopilotCoach.AskAsync(new("t"), s, u, ct, (_, _) => Task.FromResult<ICopilotChat>(new Copilot(Long)));
+        CoachClient.PlanAsk chatGpt = (s, u, _, ct) => ChatGptCoach.AskAsync(http, "at", s, u, ct);
         var facts = Vm().Facts();
 
         var answer = await CoachClient.AskQuestionAsync(http, settings, "sk", facts, [], GoalsAgainst, default, copilot, chatGpt);
@@ -523,7 +524,7 @@ public class AskJohnTests
     {
         using var http = new HttpClient(new Endpoint(" \"\" "));
         var e = await Assert.ThrowsAsync<CoachTakeException>(() => CoachClient.AskQuestionAsync(http, new Settings { UseChatGpt = true }, null, Vm().Facts(), [], "q", default,
-            chatGpt: (s, u, ct) => ChatGptCoach.AskAsync(http, "at", s, u, ct)));
+            chatGpt: (s, u, _, ct) => ChatGptCoach.AskAsync(http, "at", s, u, ct)));
         Assert.Equal(TakeState.Failed, e.Kind);
     }
 

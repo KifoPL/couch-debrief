@@ -11,6 +11,8 @@ public sealed partial class AskTurn(string question, DateTime at) : ObservableOb
     public string Question => question;
     public DateTime At => at;
     [ObservableProperty] public partial string Answer { get; set; } = "";
+    /// <summary>The words of an answer that is still coming, or that broke off. Never kept, and never sent to the AI.</summary>
+    internal string SoFar = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Pending), nameof(Answered), nameof(Problem), nameof(Downloads))] public partial TakeState State { get; set; }
     /// <summary>The pending or error line.</summary>
     [ObservableProperty] public partial string Note { get; set; } = "";
@@ -32,8 +34,8 @@ public partial class MainViewModel
 {
     public const int MaxQuestion = 300;
 
-    /// <summary>Asks the coach a question with the exchanges before it; throws like <see cref="AskCoach"/>.</summary>
-    public Func<string, IReadOnlyList<(string Question, string Answer)>, CancellationToken, Task<string>>? AskQuestion { get; set; }
+    /// <summary>Asks the coach a question with the exchanges before it; works like <see cref="AskCoach"/>.</summary>
+    public Func<string, IReadOnlyList<(string Question, string Answer)>, Action<string>, CancellationToken, Task<string>>? AskQuestion { get; set; }
 
     public ObservableCollection<AskTurn> Turns { get; } = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendQuestionCommand))] public partial string Question { get; set; } = "";
@@ -77,11 +79,14 @@ public partial class MainViewModel
         _ = AskTurnAsync(turn);
     }
 
-    void ClearTalk()
+    /// <summary>A new talk. An answer whose first words are already on screen when the game starts is read to its end first.</summary>
+    void ClearTalk(bool gameStarts = false)
     {
+        var growing = gameStarts && Turn is { Pending: true, SoFar.Length: > 0 } t ? t : null;
         Turns.Clear();
-        _asked.RemoveAll(t => !t.Answered); // no answer comes any more
-        TalkOpen = false;
+        if (growing is not null) Turns.Add(growing);
+        _asked.RemoveAll(t => !t.Answered && t != growing); // no answer comes any more
+        TalkOpen = growing is not null;
         NotifyHero();
     }
 
@@ -100,12 +105,16 @@ public partial class MainViewModel
 
     async Task AskTurnAsync(AskTurn turn)
     {
+        turn.SoFar = "";
         SetTurn(turn, TakeState.Pending);
         var setup = AiSetup(Settings);
         try
         {
-            using var timeout = new CancellationTokenSource(TakeTimeout);
-            turn.Answer = await AskQuestion!(turn.Question, [.. Turns.Where(t => t.Answered).Select(t => (t.Question, t.Answer))], timeout.Token);
+            IReadOnlyList<(string, string)> earlier = [.. Turns.Where(t => t.Answered).Select(t => (t.Question, t.Answer))];
+            turn.Answer = await Listen((soFar, stop) => AskQuestion!(turn.Question, earlier, soFar, stop), text =>
+            {
+                if (Turns.Contains(turn)) Grow((turn, "answer"), turn.SoFar = CoachPrompt.SoFar(text, CoachPrompt.MaxAnswer), turn.Note);
+            });
             if (Turns.Contains(turn)) Remember(turn);
             SetTurn(turn, TakeState.Ready);
         }
@@ -140,11 +149,10 @@ public partial class MainViewModel
             TakeState.NoKey => AskSetupLine,
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,
-            TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
             TakeState.RateLimited => "The AI says too many requests.",
             TakeState.NoRuntime => RuntimeNote,
             TakeState.Ready => "",
-            _ => "Couldn't reach the AI.",
+            _ => NoReplyLine(state, turn.SoFar),
         };
         turn.Action = state is TakeState.Pending or TakeState.Ready ? "" : state == TakeState.NoRuntime ? RuntimeAction : Action(state);
         turn.KeyAction = state == TakeState.UsedUp && Settings.UseChatGpt;

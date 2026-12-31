@@ -93,13 +93,13 @@ public partial class App : Application
                 OpenSettingsOnKey = () => { ShowSettings(coach: true); _settingsVm?.GptUseKeyCommand.Execute(null); },
                 ApplyStartup = on => { _vm!.Settings.Save(); StartupRegistration.Apply(on, _installed); },
                 Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
-                AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt),
-                AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
-                    AskCopilot, AskChatGpt, _vm.GoalFix),
+                AskCoach = (game, soFar, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt, soFar),
+                AskSession = (session, soFar, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
+                    AskCopilot, AskChatGpt, _vm.GoalFix, soFar),
                 AskGoal = (goal, ct) => CoachClient.AskGoalAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), goal, ct,
                     AskCopilot, AskChatGpt),
-                AskQuestion = (question, earlier, ct) => CoachClient.AskQuestionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), _vm.Facts(), earlier,
-                    question, ct, AskCopilot, AskChatGpt),
+                AskQuestion = (question, earlier, soFar, ct) => CoachClient.AskQuestionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), _vm.Facts(), earlier,
+                    question, ct, AskCopilot, AskChatGpt, soFar),
                 Debriefs = words,
                 SavedGoal = goal,
                 GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
@@ -157,7 +157,7 @@ public partial class App : Application
     /// Asks the player's Copilot plan with the saved token. A token running low is refreshed first and the new pair saved
     /// (encrypted, like the key); a token GitHub won't refresh reads as signed out.
     /// </summary>
-    async Task<string> AskCopilot(string system, string user, CancellationToken ct)
+    async Task<string> AskCopilot(string system, string user, Action<string>? soFar, CancellationToken ct)
     {
         CopilotToken token;
         await _refreshing.WaitAsync(ct);
@@ -177,7 +177,7 @@ public partial class App : Application
             }
         }
         finally { _refreshing.Release(); }
-        return await CopilotCoach.AskAsync(token, system, user, ct);
+        return await CopilotCoach.AskAsync(token, system, user, ct, soFar: soFar);
     }
 
     /// <summary>
@@ -185,7 +185,7 @@ public partial class App : Application
     /// (encrypted, like the key); a connection OpenAI won't refresh reads as signed out. A take at the plan's limit is remembered for
     /// Settings; the next one that goes through clears it.
     /// </summary>
-    async Task<string> AskChatGpt(string system, string user, CancellationToken ct)
+    async Task<string> AskChatGpt(string system, string user, Action<string>? soFar, CancellationToken ct)
     {
         ChatGptToken token;
         await _refreshing.WaitAsync(ct);
@@ -201,7 +201,7 @@ public partial class App : Application
         finally { _refreshing.Release(); }
         try
         {
-            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct);
+            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct, soFar);
             _gptLimit = false;
             return take;
         }

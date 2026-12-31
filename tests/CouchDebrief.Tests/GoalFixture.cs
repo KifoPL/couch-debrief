@@ -91,7 +91,7 @@ static class GoalFixture
             AskGoal = ask ?? ((_, _) => Task.FromResult("Your teammate's allowed to touch the ball now. Keep calling it.")),
             PlaySessions = [new(Now.AddMinutes(-41), Now.AddMinutes(-3))],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(GoalGame(story, int.Parse(path, CultureInfo.InvariantCulture))),
-            AskCoach = (g, _) => Task.FromResult($"{g.Players[g.Me]["double_commits"]:0} double commits in that one. Call it before you go."),
+            AskCoach = (g, _, _) => Task.FromResult($"{g.Players[g.Me]["double_commits"]:0} double commits in that one. Call it before you go."),
         };
         vm.Refresh();
         return vm;

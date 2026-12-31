@@ -17,7 +17,7 @@ public class RenameTests
         {
             History = GameHistory.InMemory(), HistoryRead = true, Clock = () => Now, GameStartedAt = () => Now.AddMinutes(-20), GameRunning = true,
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Game(Now.AddMinutes(-int.Parse(path)), true, "3-1")),
-            AskCoach = (_, _) => Say(), AskSession = (_, _) => Say(), AskQuestion = (_, _, _) => Say(),
+            AskCoach = (_, _, _) => Say(), AskSession = (_, _, _) => Say(), AskQuestion = (_, _, _, _) => Say(),
         };
         vm.Refresh();
         return vm;
@@ -69,7 +69,7 @@ public class RenameTests
     {
         var runtime = new CopilotRuntime { Fetch = (_, _) => new TaskCompletionSource().Task };
         var vm = AskFixture.Vm(settings: new Settings { UseCopilot = true, CopilotTokenProtected = "x" }, runtime: runtime);
-        vm.AskQuestion = (_, _, _) => { runtime.Declined = true; runtime.Stage = RuntimeStage.Missing; throw new CoachTakeException(TakeState.NoRuntime); };
+        vm.AskQuestion = (_, _, _, _) => { runtime.Declined = true; runtime.Stage = RuntimeStage.Missing; throw new CoachTakeException(TakeState.NoRuntime); };
         vm.Question = "q";
         vm.SendQuestionCommand.Execute(null);
         await Task.Yield();
@@ -133,8 +133,8 @@ public sealed class FailedSaveTests : IDisposable
         var sums = 0;
         var vm = new MainViewModel(AskFixture.WithKey)
         {
-            History = GameHistory.InMemory(), HistoryRead = true, Clock = () => AskFixture.Now, Log = log.Add, AskCoach = (_, _) => Task.FromResult("ok"),
-            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Game(AskFixture.Now.AddMinutes(-6), true, "3-1")), AskSession = (_, _) => { sums++; return Task.FromResult("sum"); },
+            History = GameHistory.InMemory(), HistoryRead = true, Clock = () => AskFixture.Now, Log = log.Add, AskCoach = (_, _, _) => Task.FromResult("ok"),
+            Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Game(AskFixture.Now.AddMinutes(-6), true, "3-1")), AskSession = (_, _, _) => { sums++; return Task.FromResult("sum"); },
         };
         await vm.OnReplaySaved("a");
         await vm.OnPlayerChanged();
@@ -205,7 +205,7 @@ public sealed class FailedSaveTests : IDisposable
         {
             History = GameHistory.InMemory(), HistoryRead = true, Clock = () => now, Debriefs = FileDebriefStore.Load(null, path), GameRunning = true,
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Game(now.AddMinutes(-6), true, "3-1")),
-            AskCoach = (_, _) => ++asked == 1 ? late.Task : new TaskCompletionSource<string>().Task,
+            AskCoach = (_, _, _) => ++asked == 1 ? late.Task : new TaskCompletionSource<string>().Task,
         };
         vm.Refresh();
         _ = vm.OnReplaySaved("a");

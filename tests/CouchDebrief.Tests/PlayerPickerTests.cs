@@ -498,7 +498,7 @@ public class PlayerPickerTests
         {
             History = history, Debriefs = new InMemoryDebriefStore(),
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(history.PlayerId == "old" ? game with { PlayerId = "old" } : null),
-            AskCoach = (_, ct) => take.Task.WaitAsync(ct),
+            AskCoach = (_, _, ct) => take.Task.WaitAsync(ct),
         };
         var saving = vm.OnReplaySaved("live.replay");
         while (vm.Latest!.TakeState != TakeState.Pending) await Task.Delay(10); // John is writing the old player's take
@@ -558,7 +558,7 @@ public class PlayerPickerTests
             History = history,
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(
                 DashboardFixture.Game(new DateTime(2026, 12, 17, 20, int.Parse(path), 0), win: true) with { PlayerId = history.PlayerId }),
-            AskCoach = async (_, _) =>
+            AskCoach = async (_, _, _) =>
             {
                 asked++;
                 most = Math.Max(most, ++running);

@@ -16,7 +16,7 @@ public class CoachTakeTests
     {
         public int Calls;
         public required Func<int, CancellationToken, Task<string>> Answer;
-        public Task<string> Ask(RocketLeagueMetrics _, CancellationToken ct) => Answer(++Calls, ct);
+        public Task<string> Ask(RocketLeagueMetrics _, Action<string> soFar, CancellationToken ct) => Answer(++Calls, ct);
     }
 
     static MainViewModel Vm(Coach coach, Settings? settings = null, Func<DateTime>? clock = null, Action? openSettings = null,

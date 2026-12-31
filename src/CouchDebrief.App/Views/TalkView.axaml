@@ -2,10 +2,10 @@
              xmlns:john="using:CouchDebrief.App.John" x:Class="CouchDebrief.App.Views.TalkView" x:DataType="vm:MainViewModel">
     <!-- The coach alone, as a conversation. No text fades or hides here: a stopped animation could leave a bubble empty (see MainWindow). -->
     <UserControl.Resources>
-        <!-- What he says; until then the pending or error line with its one action. -->
+        <!-- What he says, growing while it comes in; before that the pending line, and after a failure the error line with its one action. -->
         <DataTemplate x:Key="Words" x:DataType="vm:TalkItem">
             <StackPanel Spacing="8">
-                <TextBlock Classes="display words" IsVisible="{Binding Ready}" v:JohnText.Text="{Binding Text}" AutomationProperties.LiveSetting="Polite" />
+                <v:JohnWords Classes="display words" Classes.coming="{Binding !Ready}" IsVisible="{Binding HasText}" v:JohnText.Text="{Binding Text}" v:JohnText.Spoken="{Binding Spoken}" />
                 <WrapPanel ItemSpacing="12" IsVisible="{Binding HasNote}">
                     <TextBlock Classes="muted note" Classes.quiet="{Binding Downloads}" FontFeatures="tnum" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Note}" />
                     <Button Classes="link" Click="OnPressed" Content="{Binding Action}" IsVisible="{Binding HasAction}" CommandParameter="{Binding}"
@@ -19,6 +19,9 @@
         </DataTemplate>
     </UserControl.Resources>
     <UserControl.Styles>
+        <!-- Words that are still coming are quiet: a screen reader gets them once, complete. -->
+        <Style Selector="TextBlock.words"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
+        <Style Selector="TextBlock.words.coming"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
         <Style Selector="TextBlock.note"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
         <Style Selector="TextBlock.note.quiet"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
         <Style Selector="ItemsControl.thread > ContentPresenter"><Setter Property="Margin" Value="0,14,0,0" /></Style>

@@ -36,7 +36,7 @@ public class UpdateTests
         Clock = clock ?? (() => Now), AppVersion = "0.3.2",
         CheckUpdate = github.Check, DownloadUpdate = github.Download, ApplyUpdate = () => github.Applied++,
         Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(Now.AddMinutes(-6), win: false, dc: 4)),
-        AskCoach = (_, _) => Task.FromResult("Four double commits. Sit back."),
+        AskCoach = (_, _, _) => Task.FromResult("Four double commits. Sit back."),
     };
 
     [Fact]

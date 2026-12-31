@@ -51,7 +51,7 @@ public class AskJohnScreenshotTests
 
     static void Type(Window w, string text) { Box(w).Focus(); w.KeyTextInput(text); Settle(w); }
     static void Ask(Window w, string question) { Type(w, question); Press(w, PhysicalKey.Enter); }
-    static void Never(MainViewModel vm) => vm.AskQuestion = (_, _, _) => new TaskCompletionSource<string>().Task;
+    static void Never(MainViewModel vm) => vm.AskQuestion = (_, _, _, _) => new TaskCompletionSource<string>().Task;
 
     static readonly (string Name, Func<MainViewModel> Vm, Action<Window, MainViewModel> Do)[] Stages =
     [
@@ -62,7 +62,7 @@ public class AskJohnScreenshotTests
         ("05-follow-up", () => Shown(), (w, _) => { Ask(w, GoalsAgainst); Ask(w, OnMe); }),
         ("06-not-in-the-data", () => Shown(), (w, _) => { Ask(w, GoalsAgainst); Ask(w, Who); }),
         ("07-long-answer", () => Shown(), (w, _) => { Ask(w, GoalsAgainst); Ask(w, OnMe); Ask(w, Week); }),
-        ("08-ai-error", () => Shown(), (w, vm) => { vm.AskQuestion = (_, _, _) => throw new CoachTakeException(TakeState.Failed); Ask(w, GoalsAgainst); }),
+        ("08-ai-error", () => Shown(), (w, vm) => { vm.AskQuestion = (_, _, _, _) => throw new CoachTakeException(TakeState.Failed); Ask(w, GoalsAgainst); }),
         ("09-no-ai", () => Shown(settings: new Settings { SaveReminderAsked = true }, saved: false), (_, _) => { }),
         ("10-no-games", () => Shown(games: false), (_, _) => { }),
         ("11-polish-long", () => Shown(), (w, _) => Ask(w, Polish)),
@@ -74,18 +74,18 @@ public class AskJohnScreenshotTests
         ("17-in-match-show-me", () => Shown(running: true), (w, vm) => { vm.InMatch = true; Ask(w, GoalsAgainst); vm.Latest!.ConcededOpen = true; vm.DashboardOpen = true; }),
         ("19-plan-used-up", () => Shown(settings: new Settings { UseChatGpt = true, ChatGptTokenProtected = "x", ChatGptPlanUsage = true, SaveReminderAsked = true }), (w, vm) =>
         {
-            vm.AskQuestion = (_, _, _) => throw new CoachTakeException(TakeState.UsedUp);
+            vm.AskQuestion = (_, _, _, _) => throw new CoachTakeException(TakeState.UsedUp);
             Ask(w, GoalsAgainst);
             Assert.True(Labelled(w, "Manage usage").Bounds.Width > 0 && Labelled(w, "Use an API key").Bounds.Width > 0);
         }),
         ("20-copilot-missing", () => Shown(settings: new Settings { UseCopilot = true, CopilotTokenProtected = "x", CopilotDownloadDeclined = true, SaveReminderAsked = true }), (w, vm) =>
         {
-            vm.AskQuestion = (_, _, _) => { vm.Runtime.Declined = true; vm.Runtime.Stage = RuntimeStage.Missing; throw new CoachTakeException(TakeState.NoRuntime); };
+            vm.AskQuestion = (_, _, _, _) => { vm.Runtime.Declined = true; vm.Runtime.Stage = RuntimeStage.Missing; throw new CoachTakeException(TakeState.NoRuntime); };
             Ask(w, GoalsAgainst);
         }),
         ("18-longest-of-both", () => Shown(), (w, vm) =>
         {
-            vm.AskQuestion = (_, _, _) => Task.FromResult(new string('W', 600));
+            vm.AskQuestion = (_, _, _, _) => Task.FromResult(new string('W', 600));
             Ask(w, new string('W', 400));
             Assert.Equal(300, vm.Turn!.Question.Length); // the field takes no more
         }),
@@ -124,7 +124,7 @@ public class AskJohnScreenshotTests
         var vm = Shown();
         var asked = new List<string>();
         var fail = true;
-        vm.AskQuestion = (q, _, _) => { asked.Add(q); return fail ? throw new CoachTakeException(TakeState.Failed) : Task.FromResult("ok"); };
+        vm.AskQuestion = (q, _, _, _) => { asked.Add(q); return fail ? throw new CoachTakeException(TakeState.Failed) : Task.FromResult("ok"); };
         var w = Open(vm);
         Assert.False(Box(w).IsFocused); // never by itself
         for (var i = 0; i < 12 && !Box(w).IsFocused; i++) Press(w, PhysicalKey.Tab);
@@ -155,7 +155,7 @@ public class AskJohnScreenshotTests
     {
         var vm = Shown();
         var calls = 0;
-        vm.AskQuestion = (_, _, _) => { calls++; return new TaskCompletionSource<string>().Task; };
+        vm.AskQuestion = (_, _, _, _) => { calls++; return new TaskCompletionSource<string>().Task; };
         var w = Open(vm);
         Ask(w, GoalsAgainst);
         Press(w, PhysicalKey.Enter);
@@ -173,7 +173,7 @@ public class AskJohnScreenshotTests
         {
             var vm = Shown();
             var wait = new TaskCompletionSource<string>();
-            vm.AskQuestion = (_, _, _) => wait.Task;
+            vm.AskQuestion = (_, _, _, _) => wait.Task;
             var w = Open(vm);
             Ask(w, GoalsAgainst);
             Control Link() => w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && (b.Content as string == at || AutomationProperties.GetName(b) == at));
@@ -193,7 +193,7 @@ public class AskJohnScreenshotTests
     {
         var vm = Shown(running);
         var wait = new TaskCompletionSource<string>();
-        vm.AskQuestion = (_, _, _) => wait.Task;
+        vm.AskQuestion = (_, _, _, _) => wait.Task;
         var w = Open(vm);
         Ask(w, GoalsAgainst);
         Assert.Equal(!running, w.GetVisualDescendants().OfType<ProgressBar>().Any(b => b.IsEffectivelyVisible && b.IsIndeterminate));
