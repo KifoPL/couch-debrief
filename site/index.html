@@ -53,7 +53,7 @@
   .top .wordmark { margin-right: auto; }
   .top a:not(.wordmark) { color: var(--muted); text-decoration: none; font-weight: 600; font-size: 0.9375rem; }
   .top a:not(.wordmark):hover { color: var(--paper); }
-  .top nav { display: flex; gap: inherit; }
+  .top nav { display: flex; flex-wrap: wrap; gap: inherit; }
 
   /* ---------- hero: a conversation. John sits beside the newest bubble, on the cable; the actions are under it ---------- */
   .hero { overflow-x: clip; }
@@ -88,11 +88,12 @@
   .bubble.new::before, html:not(.js) .ex .bubble::before { content: ""; position: absolute; left: -30px; bottom: 34px; border: 15px solid transparent; border-right: 34px solid var(--paper); border-left: 0; }
   html:not(.js) .take.new::before { display: none; }
   .you { align-self: end; max-width: 460px; background: var(--seam); color: var(--paper); border-radius: 22px; padding: 0.6rem 1.15rem; }
-  .words { display: grid; text-wrap: pretty; }
-  .words > span { grid-area: 1 / 1; visibility: hidden; }
-  .words > span.on { visibility: visible; }
+  .words { text-wrap: pretty; }
+  .words > span { display: block; }
+  [data-coach]:not(.on) { display: none; }
   .words em { font-style: normal; color: #cc3a20; }   /* Shell shade, a touch darker: 4.5:1 on paper */
   .take .words { font-size: clamp(1.7rem, 2.5vw, 2.15rem); line-height: 1.1; letter-spacing: -0.015em; text-wrap: balance; }
+  .take .words .long { font-size: 0.72em; line-height: 1.22; letter-spacing: -0.01em; }   /* a talkative coach fits the space of John's line */
 
   /* the match label: your team's colour, your goals first */
   .match { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font: 400 0.875rem/1.4 var(--body); color: #5b567f; }
@@ -108,6 +109,7 @@
 
   .ask { grid-area: ask; padding-top: 1.35rem; }
   .ask h2 { font-size: 1.25rem; }
+  .ask h2 span { display: inline-block; }   /* the font kerns the space before a V away */
   .asks { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.8rem 0 0.9rem; }
   .asks button {
     font: 600 1rem/1.3 var(--body); color: var(--paper); background: var(--seam); border: 1px solid #56518a; border-radius: 22px;
@@ -116,29 +118,41 @@
   .asks button:hover { background: #3d3970; border-color: var(--muted); }
   .asks button:focus-visible { border-radius: 22px; }
   .asks button[aria-disabled="true"] { background: none; border-color: var(--seam); color: var(--muted); cursor: default; }
-  html:not(.js) :is(.tones, .ask h2, .asks) { display: none; }
+  html:not(.js) :is(.coaches, .ask h2, .asks) { display: none; }
   .heard { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   @media (prefers-reduced-motion: no-preference) {
     /* John says it: the words arrive one by one while his mouth moves (script adds .w spans with a delay each) */
-    .words .w { display: inline-block; animation: word 320ms var(--ease) both; animation-delay: var(--d); }
+    .saying .w { display: inline-block; animation: word 320ms var(--ease) both; animation-delay: var(--d); }
     @keyframes word { from { opacity: 0; transform: translateY(0.25em); filter: blur(3px); } }
     .js .ex .you, .js .ex .bubble { animation: arrive 380ms var(--ease) both; }
     .js .ex.waiting .bubble { visibility: hidden; animation: none; }
     @keyframes arrive { from { opacity: 0; transform: translateY(14px); } }
   }
 
-  .tones { justify-self: start; display: inline-flex; gap: 4px; background: var(--cushion); border: 1px solid var(--seam); border-radius: 999px; padding: 4px; margin: 0; }
-  .tones legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .tones label { position: relative; }
-  .tones input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .tones span {
-    display: block; padding: 0.55rem 1.15rem; border-radius: 999px; min-height: 40px;
-    font: 600 1rem/1.5 var(--display); color: var(--muted); transition: background-color 220ms var(--ease), color 220ms var(--ease);
+  .coaches { container-type: inline-size; min-width: 0; margin: 0; padding: 0; border: 0; }
+  .coaches legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .six { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; background: var(--cushion); border: 1px solid var(--seam); border-radius: 22px; padding: 4px; }
+  .six label { position: relative; display: grid; }
+  .six input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .six span {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.2rem; min-height: 44px; padding: 0.4rem 0.2rem 0.3rem; border-radius: 18px;
+    font: 600 0.9375rem/1.2 var(--display); color: var(--muted); transition: background-color 220ms var(--ease), color 220ms var(--ease);
   }
-  .tones label:hover span { color: var(--paper); }
-  .tones input:checked + span { background: var(--paper); color: var(--ink); }
-  .tones input:focus-visible + span { outline: 2px solid var(--shell); outline-offset: 2px; }
+  .six img { width: 40px; height: 40px; }
+  .six label:hover span { color: var(--paper); }
+  .six input:checked + span { background: var(--paper); color: var(--ink); }
+  .six input:focus-visible + span { outline: 2px solid var(--shell); outline-offset: 2px; }
+  .is { display: grid; margin: 0.45rem 0 0 0.75rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
+  .is > span { grid-area: 1 / 1; }   /* one place for all six, so a longer one moves nothing */
+  .is > span:not(.on) { display: block; visibility: hidden; }
+  @container (max-width: 30rem) {
+    .six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .six span { flex-direction: row; justify-content: start; gap: 0.4rem; padding: 0.35rem; font-size: 0.875rem; }
+    .six img { width: 32px; height: 32px; }
+  }
+  @container (max-width: 19rem) { .six span { flex-direction: column; justify-content: center; gap: 0.1rem; } }
+  @container (max-width: 13rem) { .six { grid-template-columns: repeat(2, minmax(0, 1fr)); } }   /* very large text */
 
   .small { grid-area: small; padding-top: 0.9rem; color: var(--muted); font-size: 0.9375rem; max-width: 50ch; }
   .small strong { color: var(--paper); font-weight: 600; }
@@ -353,7 +367,7 @@
   /* ---------- what it is not ---------- */
   .not { padding-block: clamp(5rem, 9vw, 7rem) clamp(3rem, 6vw, 4rem); }
   .facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem 2rem; margin: clamp(2rem, 4vw, 3rem) 0 0; padding-top: 2rem; border-top: 1px solid var(--seam); }
-  .facts dt { display: flex; align-items: center; gap: 0.6rem; font: 600 1.25rem/1.25 var(--display); }
+  .facts dt { overflow-wrap: anywhere; display: flex; align-items: center; gap: 0.6rem; font: 600 1.25rem/1.25 var(--display); }
   .facts dd { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.9375rem; }
   /* a red no beside each one; it pops in and the cross draws itself as the row scrolls into view */
   .no { flex: none; width: 1.75rem; height: 1.75rem; fill: var(--shell-shade); }
@@ -411,9 +425,8 @@
     .stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "what" "get" "talk" "couch" "floor" "ask" "small"; }
     .what { max-width: none; }
     .stage .get { padding-block: 1.1rem 1.6rem; }
-    .thread { height: auto; overflow: visible; margin: 0; padding: 0 0 1.9rem; }
+    .thread { height: auto; overflow: visible; margin: 0; padding: 0 0 2.4rem; }
     .bubble.new::before, html:not(.js) .ex .bubble::before { left: 64px; bottom: -26px; border: 13px solid transparent; border-top: 30px solid var(--paper); border-bottom: 0; }
-    .words > span:not(.on) { display: none; }   /* no spare line in a narrow bubble; what is under it may move by one */
     .couch .john { width: clamp(150px, 30vw, 230px); margin: 0; }
     .stage .floor { margin-top: -7px; }
     .track { grid-template-columns: minmax(0, 1fr); }
@@ -448,7 +461,6 @@
     .wrap { width: calc(100% - 2rem); }
     .top { gap: 1rem; }
     .top .hide-s { display: none; }
-    .tones span { padding: 0.5rem 0.85rem; font-size: 0.9375rem; }
     .thread > .early { display: none; }
     .thread > .take { margin-top: 0; }
     .bubble { padding: 0.85rem 1.1rem 1rem; }
@@ -463,7 +475,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     .beat, .track::before { transition: none; }
-    .token, .out, .bar i, .tones span, .asks button { transition: none; }
+    .token, .out, .bar i, .six span, .asks button { transition: none; }
   }
 </style>
 </head>
@@ -495,20 +507,40 @@
         <p class="alt fine"><a class="on-phone" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">Installer</a><a href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Portable.zip">Portable zip</a><span role="status" data-shared></span></p>
       </div>
       <div class="talk">
-        <fieldset class="tones">
-          <legend>How hard the coach goes on you</legend>
-          <label><input type="radio" name="tone" value="gentle"><span>Gentle</span></label>
-          <label><input type="radio" name="tone" value="honest" checked><span>Honest</span></label>
-          <label><input type="radio" name="tone" value="savage"><span>Savage</span></label>
+        <fieldset class="coaches">
+          <legend>Pick your coach</legend>
+          <div class="six">
+            <label><input type="radio" name="coach" value="john" checked autocomplete="off" aria-describedby="is-john" data-look="a coral gamepad with thumbstick eyes"><span><img src="assets/art/face-john.svg" alt="" width="40" height="40">John</span></label>
+            <label><input type="radio" name="coach" value="marzipan" autocomplete="off" aria-describedby="is-marzipan" data-look="a pink gamepad with a heart on the end of the cable"><span><img src="assets/art/face-marzipan.svg" alt="" width="40" height="40">Marzipan</span></label>
+            <label><input type="radio" name="coach" value="jason" autocomplete="off" aria-describedby="is-jason" data-look="a green gamepad with headphones on"><span><img src="assets/art/face-jason.svg" alt="" width="40" height="40">Jason</span></label>
+            <label><input type="radio" name="coach" value="vanessa" autocomplete="off" aria-describedby="is-vanessa" data-look="a purple gamepad with big blond hair, long lashes and pink lips"><span><img src="assets/art/face-vanessa.svg" alt="" width="40" height="40">Vanessa</span></label>
+            <label><input type="radio" name="coach" value="yuki" autocomplete="off" aria-describedby="is-yuki" data-look="a light blue gamepad with dark blue pigtails"><span><img src="assets/art/face-yuki.svg" alt="" width="40" height="40">Yuki</span></label>
+            <label><input type="radio" name="coach" value="tm8" autocomplete="off" aria-describedby="is-tm8" data-look="a dark red gamepad with horns and fangs"><span><img src="assets/art/face-tm8.svg" alt="" width="40" height="40">Tm8</span></label>
+          </div>
+          <p class="is"><span id="is-john" data-coach="john" class="on">Honest and funny</span><span id="is-marzipan" data-coach="marzipan">Soft and kind</span><span id="is-jason" data-coach="jason">Calm and quiet</span><span id="is-vanessa" data-coach="vanessa">Sassy and a diva</span><span id="is-yuki" data-coach="yuki">Acts like she doesn't care</span><span id="is-tm8" data-coach="tm8">Your average teammate</span></p>
         </fieldset>
         <div class="thread" role="region" aria-label="Example conversation with John" tabindex="0">
           <div class="bubble early">
             <p class="match"><span class="chip">Win 3–2</span><span class="chip ot">OT</span>20:14</p>
-            <p class="words"><span data-tone="gentle">Three of your five shots on target, and you won it in overtime. Lovely stuff.</span><span data-tone="honest" class="on">Three of five shots on target, and it held up in overtime. Do that again.</span><span data-tone="savage">Three of five shots on target, in overtime too. So you do know where the net is.</span></p>
+            <p class="words">
+              <span data-coach="john" class="on">Three of five shots on target, and it held up in overtime. Do that again.</span>
+              <span data-coach="marzipan">Three of your five shots were on target, and you stayed with it through overtime. That was a lovely one to read.</span>
+              <span data-coach="jason">Three of five on target. Overtime win. Yeah, good game, bro.</span>
+              <span data-coach="vanessa">Three of five on target and a win in overtime? Yas queen. I stood up for that one.</span>
+              <span data-coach="yuki">Three of five on target, and you won in overtime. Not bad. I only saw it because the replay was open.</span>
+              <span data-coach="tm8">Three of five shots on target, in overtime too. So you do know where the net is.</span>
+            </p>
           </div>
           <div class="bubble take new">
             <p class="match"><span class="chip orange">Loss 3–4</span>20:26</p>
-            <p class="words"><span data-tone="gentle">Your aim is great when you win. In losses, <em>two in three</em> shots miss.</span><span data-tone="honest" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span><span data-tone="savage"><em>Two in three</em> shots miss when you lose. What are you aiming at?</span></p>
+            <p class="words">
+              <span data-coach="john" class="on">When you lose, <em>two in three</em> of your shots miss the net.</span>
+              <span data-coach="marzipan" class="long">In your wins, <em>58%</em> of your shots are on target. You already have that aim, so let's bring it to the harder games too.</span>
+              <span data-coach="jason" class="long"><em>34%</em> on target when you lose, bro. Take a second before you shoot. Okay?</span>
+              <span data-coach="vanessa" class="long"><em>Two in three</em> shots miss when you lose. The net was right there, dressed up and waiting.</span>
+              <span data-coach="yuki" class="long"><em>Two in three</em> shots miss when you lose. I wasn't keeping track. It was just easy to notice.</span>
+              <span data-coach="tm8"><em>Two in three</em> shots miss when you lose. What are you aiming at?</span>
+            </p>
             <div class="proof">
               <div class="n lose"><b>34%</b><small>on target<br>in losses</small></div>
               <div class="n"><b>58%</b><small>on target<br>in wins</small></div>
@@ -516,19 +548,47 @@
           </div>
           <div class="ex" data-q="next">
             <p class="you">What do I change next game?</p>
-            <div class="bubble"><p class="words"><span data-tone="gentle">One small thing: pick a corner before you shoot. Three of your nine shots were on target.</span><span data-tone="honest" class="on">Pick a corner before you shoot. Three of your nine shots were on target in that one.</span><span data-tone="savage">Pick a corner before you shoot. Three of nine on target, and the net hasn't moved since you installed the game.</span></p></div>
+            <div class="bubble"><p class="words">
+              <span data-coach="john" class="on">Pick a corner before you shoot. Three of your nine shots were on target in that one.</span>
+              <span data-coach="marzipan">One small thing: pick a corner before you shoot. You put three on target in that game, and a calm look first should bring a few more.</span>
+              <span data-coach="jason">Pick a corner, then shoot. Three of nine on target last time. That's it, bro.</span>
+              <span data-coach="vanessa">Pick a corner before you shoot. Three of nine on target is a rehearsal, and I came for the show.</span>
+              <span data-coach="yuki">Pick a corner before you shoot. It was three of nine on target. Do it or don't, I'll be watching the replay anyway.</span>
+              <span data-coach="tm8">Pick a corner before you shoot. Three of nine on target, and the net hasn't moved since you installed the game.</span>
+            </p></div>
           </div>
           <div class="ex" data-q="goals">
             <p class="you">Where was I on the goals against?</p>
-            <div class="bubble"><p class="words"><span data-tone="gentle">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. That's a hard spot to save from.</span><span data-tone="honest" class="on">Last back for two of the four. You had 9 boost at 1:12 and none at 3:40. For the other two you were in their third.</span><span data-tone="savage">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. For the other two you were in their third, enjoying the view.</span></p></div>
+            <div class="bubble"><p class="words">
+              <span data-coach="john" class="on">Last back for two of the four. You had 9 boost at 1:12 and none at 3:40. For the other two you were in their third.</span>
+              <span data-coach="marzipan">You were last back for two of them, low on boost both times, and that's a hard spot to save from. For the other two you were up in their third. A small pad on the way back helps a lot.</span>
+              <span data-coach="jason">Last back for two. 9 boost at 1:12, none at 3:40. Other two, you were in their third. Yeah.</span>
+              <span data-coach="vanessa">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. That's going on stage with no shoes. For the other two you were in their third.</span>
+              <span data-coach="yuki">Last back for two of the four. 9 boost at 1:12, none at 3:40. For the other two you were in their third. I just happened to write it down.</span>
+              <span data-coach="tm8">Last back for two of the four, with 9 boost at 1:12 and none at 3:40. For the other two you were in their third, enjoying the view.</span>
+            </p></div>
           </div>
           <div class="ex" data-q="fault">
             <p class="you">So was the loss my fault?</p>
-            <div class="bubble"><p class="words"><span data-tone="gentle">A replay can't tell me that. You lost by one and six of your nine shots missed, so we'll start with those.</span><span data-tone="honest" class="on">The replay can't tell me that. It does say six of your nine shots missed and you lost by one. Start there.</span><span data-tone="savage">I can't prove it. Six of your nine shots missed and you lost by one, so I have my suspicions.</span></p></div>
+            <div class="bubble"><p class="words">
+              <span data-coach="john" class="on">The replay can't tell me that. It does say six of your nine shots missed and you lost by one. Start there.</span>
+              <span data-coach="marzipan">A replay can't tell me that. You lost by a single goal, so it was close. Taking a moment to aim before each shot is a good place to start.</span>
+              <span data-coach="jason">Can't tell from a replay. Six of nine shots missed, lost by one. Start there, okay?</span>
+              <span data-coach="vanessa">The replay won't say, and I don't gossip. But six of your nine shots missed and you lost by one, so let's start there.</span>
+              <span data-coach="yuki">The replay can't tell me that, so don't look so worried. Six of your nine shots missed and you lost by one. Fix that part first.</span>
+              <span data-coach="tm8">I can't prove it. Six of your nine shots missed and you lost by one, so I have my suspicions.</span>
+            </p></div>
           </div>
           <div class="ex" data-q="week">
             <p class="you">Am I better than last week?</p>
-            <div class="bubble"><p class="words"><span data-tone="gentle">You are. 46% of your shots are on target this week, up from 41%. Losses are still at 34%, so that's where the next bit comes from.</span><span data-tone="honest" class="on">A bit. 46% of your shots are on target this week, up from 41%. Losses are still at 34%.</span><span data-tone="savage">46% on target, up from 41%. Don't frame it yet. Losses are still at 34%.</span></p></div>
+            <div class="bubble"><p class="words">
+              <span data-coach="john" class="on">A bit. 46% of your shots are on target this week, up from 41%. Losses are still at 34%.</span>
+              <span data-coach="marzipan">You are. 46% of your shots are on target this week, up from 41%. I'm really glad to see it.</span>
+              <span data-coach="jason">Yeah. 46% on target, up from 41%. Losses still at 34%. Keep going, bro.</span>
+              <span data-coach="vanessa">You are, and I noticed. 46% on target, up from 41%. Slay. Losses are still at 34%, so we're not done yet.</span>
+              <span data-coach="yuki">A bit. 46% on target, up from 41%. Losses are still at 34%. It's not like I'm proud or anything.</span>
+              <span data-coach="tm8">46% on target, up from 41%. Don't frame it yet. Losses are still at 34%.</span>
+            </p></div>
           </div>
         </div>
         <p class="heard" aria-live="polite"></p>
@@ -540,14 +600,14 @@
       </div>
       <div class="floor" aria-hidden="true"></div>
       <div class="ask">
-        <h2 id="ask-h">Ask John about it</h2>
+        <h2 id="ask-h">Ask <span data-name>John</span> about it</h2>
         <div class="asks" role="group" aria-labelledby="ask-h">
           <button type="button" data-ask="next">What do I change next game?</button>
           <button type="button" data-ask="goals">Where was I on the goals against?</button>
           <button type="button" data-ask="fault">So was the loss my fault?</button>
           <button type="button" data-ask="week">Am I better than last week?</button>
         </div>
-        <p class="fine">This is an example with made-up numbers and prepared answers. In the app you type your own questions, about your own games. For that John needs an AI set up.</p>
+        <p class="fine">This is an example with made-up numbers and prepared answers. In the app you type your own questions, about your own games. For that <span data-name>John</span> needs an AI set up.</p>
       </div>
       <div class="small">
         <p><strong>Free and open source.</strong> It sits in your tray and reads the replays you already save. They never leave your PC.</p>
@@ -641,15 +701,15 @@
             <p class="words">Two in three shots missed. Pick a corner before you shoot.</p>
           </div>
         </div>
-        <h3>He tells you what stood out</h3>
-        <p>When something went wrong, you get one thing to fix and the number behind it. When you played well, he says so and leaves it there.</p>
+        <h3>They tell you what stood out</h3>
+        <p>When something went wrong, you get one thing to fix and the number behind it. When you played well, they say so and leave it there.</p>
       </div>
     </div>
   </section>
 
   <section class="views wrap" aria-labelledby="views-h">
     <h2 id="views-h">It opens on the conversation.</h2>
-    <p class="lede">Every game you save adds a new bubble, labelled with the score and your team's colour. Type a question under it and John answers in the next one, in the language you asked in.</p>
+    <p class="lede">Every game you save adds a new bubble, labelled with the score and your team's colour. Type a question under it and John answers in the next one, in the language you asked in. The answer appears as the AI writes it.</p>
     <div class="pair">
       <figure>
         <a class="shot" href="assets/screens/conversation@2x.png"><img src="assets/screens/conversation.png" srcset="assets/screens/conversation.png 960w, assets/screens/conversation@2x.png 1920w" sizes="(max-width: 640px) 160vw, (max-width: 960px) 94vw, 720px" width="960" height="680" loading="lazy"
@@ -688,7 +748,7 @@
   <section class="fifteen" aria-labelledby="fifteen-h">
     <div class="wrap">
       <h2 id="fifteen-h">Pick one thing for the next 15 games.</h2>
-      <p class="lede">Better shot accuracy, say, or less time on zero boost. John suggests one once he has 10 of your games to compare with. After 15 saved games the app tells you: improved, worse or no change. If it could easily be luck, it says no change.</p>
+      <p class="lede">Better shot accuracy, say, or less time on zero boost. Your coach suggests one after 10 of your games, to have something to compare with. After 15 saved games the app tells you: improved, worse or no change. If it could easily be luck, it says no change.</p>
       <div class="run">
         <div class="count">
           <p><span>Goal: better shot accuracy</span><span>15 of 15 games</span></p>
@@ -707,11 +767,12 @@
 
   <section class="who wrap" aria-labelledby="who-h">
     <div>
-      <h2 id="who-h">Pick your coach, and how hard they go on you.</h2>
-      <p>Choose John (he/him), Jane (she/her) or Jules (they/them), and set them to Gentle, Honest or Savage. You can rename them, but the surname Debrief stays. Every joke still comes with a number you can check.</p>
+      <h2 id="who-h">Six coaches, the same numbers.</h2>
+      <p>John is honest and funny. Marzipan is soft and kind. Jason is calm and quiet. Vanessa is sassy and a diva. Yuki acts like she doesn't care. Tm8 is your average teammate. Whoever you pick, your numbers stay the same.</p>
+      <p>You can change the first name, but the surname Debrief stays. You can also set your pronouns, so your coach gets them right. That's optional.</p>
     </div>
     <a class="shot" href="assets/screens/settings@2x.png"><img src="assets/screens/settings.png" srcset="assets/screens/settings.png 1x, assets/screens/settings@2x.png 2x" width="860" height="720" loading="lazy"
-      alt="Settings, with its five sections on the left, open on Your coach: John, Jane or Jules, a field for the name, and Gentle, Honest and Savage with Honest picked."></a>
+      alt="Settings, with its five sections on the left, open on Your coach: John, Marzipan, Jason, Vanessa, Yuki and Tm8 in two rows of three, each with a picture and a few words about them. John is picked. Under them is a field for the coach's name."></a>
   </section>
 
   <section class="not wrap" aria-labelledby="not-h">
@@ -719,7 +780,7 @@
     <dl class="facts">
       <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Get in your way</dt><dd>It sleeps in the tray until the game runs, and never opens a window over it. It asks once if it should start with Windows.</dd></div>
       <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Upload your replays</dt><dd>They are read on your PC, in the folder the game saves them to.</dd></div>
-      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Need a key for the numbers</dt><dd>Stats, goals against and the 15-game goal work without one. To hear from John and ask him things, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
+      <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Need a key for the numbers</dt><dd>Stats, goals against and the 15-game goal work without one. To hear from your coach and ask them things, sign in with ChatGPT or GitHub Copilot, or paste an API key.</dd></div>
       <div><dt><svg class="no" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16"/><path pathLength="1" d="M10.5 10.5l11 11"/><path pathLength="1" d="M21.5 10.5l-11 11"/></svg>Cost anything</dt><dd>MIT licensed. Install it, or unzip and run Couch Debrief.exe. No .NET install needed.</dd></div>
     </dl>
   </section>
@@ -728,7 +789,8 @@
     <h2 id="privacy-h">What leaves your PC</h2>
     <ul class="leaves">
       <li><b>Your replays: never.</b> They are read where the game saves them and stay there.</li>
-      <li><b>John's takes: your stats, without player names.</b> With an AI set up, the stats of a game or a session and your averages go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. Without one, no game data is sent.</li>
+      <li><b>Your coach's takes: your stats, without player names.</b> With an AI set up, the stats of a game or a session and your averages go to the AI you picked: ChatGPT, GitHub Copilot or the endpoint of your key. Without one, no game data is sent.</li>
+      <li><b>Your pronouns: only if you set them.</b> They go to the same AI with your stats and questions.</li>
       <li><b>Your questions: only when you send them.</b> The question goes to the same AI, with your last four questions and answers from this session and stats from your games. The app adds no player names. Your last 200 questions and answers are saved on your PC, so the conversation is still there after a restart.</li>
       <li><b>No account, no tracking.</b> There is no Couch Debrief account, and no analytics in the app or on this site. Besides the AI, the app only goes to GitHub: to check for updates, to sign in if you use Copilot, and to download Copilot if you pick it.</li>
     </ul>
@@ -740,11 +802,11 @@
       <details><summary>Will it run on my PC?</summary><p>On Windows 10 or 11, 64-bit, with Rocket League on the same PC. Nothing else to install, not even .NET. There is no Mac, Linux or console version.</p></details>
       <details><summary>Steam or Epic?</summary><p>Both. Couch Debrief finds the replay folder either way. You don't need launch options, BakkesMod or any other mod.</p></details>
       <details><summary>How do I save a replay?</summary><p>When a match ends, press <b>Save Replay</b> on the scoreboard. The game writes it to <code>Documents\My Games\Rocket League\TAGame\Demos</code> and the coach picks it up from there. If you forget, the save reminder can play a short sound and show a band in the coach's window. It is off until you turn it on.</p></details>
-      <details><summary>What can I ask John?</summary><p>Anything about the games you saved: this session, your last week, one match, the goals against. He answers in the language you ask in. He gets stats and no video, so he can't say who scored, what rank anyone is or how a shot looked, and he tells you when he doesn't know.</p></details>
-      <details><summary>Will it cost me FPS?</summary><p>While you play it sits in the tray and watches the replay folder. A replay is read after you save it, in a few seconds. John holds still while the game runs, to leave the CPU to the game.</p></details>
+      <details><summary>What can I ask my coach?</summary><p>Anything about the games you saved: this session, your last week, one match, the goals against. Your coach answers in the language you ask in. They get stats and no video, so they can't say who scored, what rank anyone is or how a shot looked, and they tell you when they don't know.</p></details>
+      <details><summary>Will it cost me FPS?</summary><p>While you play it sits in the tray and watches the replay folder. A replay is read after you save it, in a few seconds. The coach holds still while the game runs, to leave the CPU to the game.</p></details>
       <details><summary>Is it safe for my account?</summary><p>The app injects nothing and does not read the game's memory. It checks whether Rocket League is running and reads the replays the game already saved. Two extras are off until you say yes: the save reminder and Show me. They use Rocket League's own Stats API, on this PC only. For that the app asks you first, then changes one value, <code>PacketSendRate</code>, in the game's <code>TAStatsAPI.ini</code> and keeps the rest of the file. Turn both off and the old value goes back.</p></details>
       <details><summary>How big is the download?</summary><p>The installer is 56 MB and carries everything the app needs, so you install nothing else. Only if you pick GitHub Copilot as your coach's AI does the app fetch one more thing: GitHub's own Copilot runtime, 112 MB, once, straight from GitHub. It takes 287 MB on your disk, and Settings can remove it.</p></details>
-      <details><summary>What does the coach cost?</summary><p>The app, the stats, the goals against and the 15-game goal are free. What John says comes from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. Each take and each question you send is one request.</p></details>
+      <details><summary>What does the coach cost?</summary><p>The app, the stats, the goals against and the 15-game goal are free. What your coach says comes from the AI you pick: your ChatGPT Plus or Pro plan, your GitHub Copilot allowance, or an API key you pay your provider for. Each take and each question you send is one request.</p></details>
       <details><summary>Why does Windows warn me?</summary><p>Couch Debrief is not code-signed yet, so SmartScreen does not know it. Click <b>More info</b>, then <b>Run anyway</b>. It asks once. <a href="#smartscreen">See the two clicks</a>.</p></details>
     </div>
   </section>
@@ -752,7 +814,7 @@
   <section id="get" class="end wrap" aria-labelledby="end-h">
     <div class="go">
       <h2 id="end-h">Try it on your next game.</h2>
-      <p>Save one replay and John has something to say about it. Use the installer, or a portable zip you run from anywhere. No admin rights needed.</p>
+      <p>Save one replay and your coach has something to say about it. Use the installer, or a portable zip you run from anywhere. No admin rights needed.</p>
       <div class="get">
         <a class="download pc" href="https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M6.5 9.5 12 15l5.5-5.5M4 20h16"/></svg>
@@ -785,16 +847,19 @@
 </footer>
 <script>
 {
-  // Same numbers, three deliveries: the tone changes John's words and face, never a stat.
-  // The three versions of a line share one grid cell, so a bubble keeps the height of the longest and nothing jumps.
+  // Same numbers, six coaches: a pick changes who sits on the couch and how they say it, never a stat.
   const thread = document.querySelector('.thread'), heard = document.querySelector('.heard'), asks = document.querySelector('.ask');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let pending = 0;
-  // John says the newest bubble: each word gets a growing delay and his mouth moves for as long. A screen reader hears it once, whole.
+  let coach = document.querySelector('.six input:checked');
+  const nameOf = input => input.parentElement.textContent.trim();
+  // The coach says the newest bubble: each word gets a growing delay and their mouth moves for as long. A screen reader hears it once, whole.
   const say = (bubble, aloud = true) => {
     const line = bubble.querySelector('.words > .on');
-    if (aloud) heard.textContent = `John: ${line.textContent}`;
+    if (aloud) heard.textContent = `${nameOf(coach)}: ${line.textContent}`;
+    for (const l of thread.querySelectorAll('.saying')) l.classList.remove('saying');
     if (still.matches) return;
+    line.classList.add('saying');
     if (!line.querySelector('.w')) {
       const walk = node => {
         for (const n of [...node.childNodes]) {
@@ -812,16 +877,44 @@
     void line.offsetWidth;
     words.forEach(w => { w.style.animation = ''; });
     pending = words.length * gap + 260;
-    if (window.johnTalk) window.johnTalk(pending);
+    if (window.coachTalk) window.coachTalk(pending);
   };
   const newest = () => thread.querySelector('.new');
-  for (const r of document.querySelectorAll('.tones input')) {
-    r.addEventListener('change', () => {
-      for (const l of thread.querySelectorAll('[data-tone]')) l.classList.toggle('on', l.dataset.tone === r.value);
-      if (window.johnMood) window.johnMood(r.value);
-      say(newest());
+  const scrolls = () => getComputedStyle(thread).overflowY === 'auto';
+  const couch = document.querySelector('.john'), picture = couch.querySelector('img'), talk = document.querySelector('.talk');
+  // One column: the couch and the questions stand under the thread, so it keeps the height of the most talkative coach and a pick moves nothing.
+  const names = [...document.querySelectorAll('[data-name]')], inputs = [...document.querySelectorAll('.six input')];
+  const level = () => {
+    for (const n of names) {   // a long name may wrap the line it stands in
+      const line = n.parentElement;
+      line.style.minHeight = '';
+      line.style.minHeight = `${Math.max(...inputs.map(i => { n.textContent = nameOf(i); return Math.ceil(line.getBoundingClientRect().height); }))}px`;
+      n.textContent = nameOf(coach);
+    }
+    thread.style.minHeight = '';
+    if (scrolls()) return;
+    const copy = thread.cloneNode(true);
+    copy.style.cssText = `position: absolute; visibility: hidden; width: ${thread.getBoundingClientRect().width}px`;
+    talk.append(copy);
+    const heights = inputs.map(({ value }) => {
+      for (const l of copy.querySelectorAll('[data-coach]')) l.classList.toggle('on', l.dataset.coach === value);
+      return Math.ceil(copy.getBoundingClientRect().height);
     });
-  }
+    copy.remove();
+    thread.style.minHeight = `${Math.max(...heights)}px`;
+  };
+  document.querySelector('.six').addEventListener('change', e => {
+    coach = e.target;
+    const name = nameOf(coach);
+    for (const l of talk.querySelectorAll('[data-coach]')) l.classList.toggle('on', l.dataset.coach === coach.value);
+    for (const n of names) n.textContent = name;
+    thread.setAttribute('aria-label', `Example conversation with ${name}`);
+    couch.setAttribute('aria-label', `${name} Debrief, ${coach.dataset.look}, lounging on a teal couch with a yellow cushion.`);
+    picture.src = `assets/art/couch-${coach.value === 'john' ? 'smug' : coach.value}.svg`;
+    if (window.coachShow) window.coachShow(coach.value);
+    if (scrolls()) thread.scrollTop = thread.scrollHeight;
+    if (!thread.querySelector('.waiting')) say(newest());   // an answer on its way is said by the new coach when it lands
+  });
   const past = () => thread.classList.toggle('past', thread.scrollTop > 4);
   thread.addEventListener('scroll', past, { passive: true });
   asks.addEventListener('click', e => {
@@ -832,18 +925,20 @@
     const answer = () => { ex.classList.remove('waiting'); newest().classList.remove('new'); bubble.classList.add('new'); say(bubble); };
     thread.append(ex);
     ex.classList.add('on');
+    level();
     if (still.matches) answer(); else { ex.classList.add('waiting'); setTimeout(answer, 550); }
-    if (getComputedStyle(thread).overflowY === 'auto') thread.scrollTo({ top: thread.scrollHeight, behavior: still.matches ? 'auto' : 'smooth' });
+    if (scrolls()) thread.scrollTo({ top: thread.scrollHeight, behavior: still.matches ? 'auto' : 'smooth' });
     else {   // one column: the thread grew above the questions, so hold them where they were, and keep the new exchange in view
       scrollBy({ top: asks.getBoundingClientRect().top - was, behavior: 'instant' });
       const top = ex.getBoundingClientRect().top - 12;
       if (top < 0) scrollBy({ top, behavior: 'instant' });
     }
   });
+  level(); document.fonts.ready.then(level); addEventListener('resize', level);
   thread.scrollTop = thread.scrollHeight; past();
-  // first take: words start now; John (a deferred script) joins in as soon as he is loaded
+  // first take: words start now; the rig (a deferred script) joins in as soon as it is loaded
   say(newest(), false);
-  addEventListener('DOMContentLoaded', () => { if (pending && window.johnTalk) window.johnTalk(pending); });
+  addEventListener('DOMContentLoaded', () => { if (window.coachShow) window.coachShow(coach.value); if (pending && window.coachTalk) window.coachTalk(pending); });
   // Where the replay lands: from its spot to the coach's hands (at 46.7% and 67.7% of his picture).
   const tok = document.querySelector('.token'), rd = document.querySelector('.reader'), track = document.querySelector('.track');
   const measure = () => {

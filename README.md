@@ -2,14 +2,14 @@
 
 Your AI coach, roasting your replays from the couch.
 
-![John comments on a loss on couchdebrief.com, turns Savage and answers two questions, then how it works](docs/launch/coach-loop.gif)
+![John comments on a loss on couchdebrief.com and answers a question, Vanessa takes over and answers another, then how it works](docs/launch/coach-loop.gif)
 
 **[Download for Windows](https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe)** · [couchdebrief.com](https://couchdebrief.com)
 
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach. Pick one of six in Settings, each with a voice of its own: **John** (honest and funny), **Marzipan** (soft and kind), **Jason** (calm and quiet), **Vanessa** (sassy and a diva), **Yuki** (acts like she doesn't care) or **Tm8** (your average teammate). Rename them to whatever you like; the surname, Debrief, stays. Your own pronouns are optional.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save, and you can ask him about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers are behind the *Dashboard* button.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), your coach has a take on each game you save, and you can ask them about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers are behind the *Dashboard* button.
 
 ## How it works
 
@@ -20,7 +20,7 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with the c
    With the save reminder on, you hear a sound on the score screen when you forgot to save (see below).
 4. Your coach turns the stats into a couple of blunt, useful lines.
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
-   When Rocket League closes, John sums up the session against that baseline.
+   When Rocket League closes, your coach sums up the session against that baseline.
 6. Open "goals against" on a game to see each one: when it went in, where you and your teammate were, and your boost. No AI needed.
    *Show me* opens the replay in Rocket League a few seconds before that goal (see below).
 
