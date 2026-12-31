@@ -54,8 +54,8 @@ public class HistoryRestartsTests
             History = GameHistory.Load("me", run.History), Debriefs = FileDebriefStore.Load("me", run.Debriefs),
             Clock = () => run.Clock, PlaySessions = [new(Now.AddMinutes(-41), Now)], GameStartedAt = () => running ? gameStartedAt : null,
             Analyze = (p, _) => analyze?.Invoke(p) ?? Task.FromResult<RocketLeagueMetrics?>((games ?? Tonights)(p)),
-            AskCoach = (g, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
-            AskSession = (_, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
+            AskCoach = (g, _, _) => { run.Asked.Add(g.File); return Task.FromResult(Tonight.First(t => t.Game.File == g.File).Take); },
+            AskSession = (_, _, _) => { run.SessionAsks++; return summaryFails ? Task.FromException<string>(new HttpRequestException("down")) : Task.FromResult(SummaryText); },
         };
         vm.Refresh();
         vm.Restore();
@@ -151,7 +151,8 @@ public class HistoryRestartsTests
         Assert.Equal("1 W · 2 L in 41 min", same.SummaryRecord); // played time from the play log
         Assert.Equal(("Tonight", "This session"), (same.When, same.SessionHeader));
         Assert.False(same.HeroSession); // John is back on his usual line
-        Assert.False(same.HeroVerdict);
+        Assert.IsType<TalkSummary>(same.Newest()); // said last, so no take under it still shows its verdict
+        Assert.DoesNotContain(same.Talk.OfType<TalkTake>(), t => t.ShowsVerdict);
         Assert.Equal($"“{SummaryText}”", same.StripTake);
         Shoot(same, "restart-01-same-night");
 
@@ -169,13 +170,13 @@ public class HistoryRestartsTests
         Assert.Equal("Thursday's session", later.SessionHeader);
         Shoot(later, "restart-03-days-later");
 
-        // 04: Rocket League starts again: the old session gives way to a fresh one.
+        // 04: Rocket League starts again: the old session keeps its name, its summary goes.
         run.Clock = Now.Date.AddDays(1).AddHours(19);
         var again = Launch(run, running: false);
         again.GameRunning = true;
         Dispatcher.UIThread.RunJobs();
         Assert.False(again.Restored);
-        Assert.Empty(again.Replays);
+        Assert.Equal((3, "Last night's session"), (again.Replays.Count, again.SessionHeader));
         Assert.False(again.HasSummary);
         Shoot(again, "restart-04-game-starts-again");
     });
@@ -328,17 +329,46 @@ public class HistoryRestartsTests
         Assert.Equal([.. Tonight.Reverse().Select(t => t.Game.File)], back.Replays.Select(r => r.Game!.File));
     });
 
-    /// <summary>Launching with Rocket League already running starts its session at once: the old one never shows.</summary>
+    /// <summary>Launching with Rocket League already running starts its session at once: the last one's games stay, named as such, without its summary.</summary>
     [Fact]
-    public Task Launch_with_the_game_running_skips_the_old_session() => Stage(() =>
+    public Task Launch_with_the_game_running_lists_the_last_session_until_a_game_is_saved() => Stage(() =>
     {
         var run = PlayedTonight();
         run.Clock = Now.Date.AddDays(1).AddHours(19).AddMinutes(5);
         var vm = Launch(run, running: true, gameStartedAt: Now.Date.AddDays(1).AddHours(19), polled: false);
         Assert.True(vm.GameRunning);
         Assert.False(vm.Restored);
-        Assert.Empty(vm.Replays);
+        Assert.Equal([.. Tonight.Reverse().Select(t => t.Game.File)], vm.Replays.Select(r => r.Game!.File));
         Assert.False(vm.HasSummary);
+        Assert.Null(vm.Latest);
+        Assert.Equal("Last night's session", vm.SessionHeader);
+
+        // The startup scan finds a game of this session that was saved while the app was closed.
+        var game = DashboardFixture.Game(run.Clock.AddMinutes(-2), win: true, dc: 1);
+        vm.History.Add(game, run.Clock.ToUniversalTime());
+        vm.CatchUp();
+        Assert.Equal(game.File, Assert.Single(vm.Replays).Game!.File);
+        Assert.Equal((vm.Replays[0], "This session"), (vm.Latest, vm.SessionHeader));
+    });
+
+    /// <summary>Rocket League starts while the restored session is on screen: its games stay, and a card that was open stays open.</summary>
+    [Fact]
+    public Task The_game_starts_after_a_launch() => Stage(() =>
+    {
+        var run = PlayedTonight();
+        var vm = Launch(run, running: false);
+        vm.Replays[0].ConcededOpen = true;
+        var cards = vm.Replays.ToList();
+        vm.GameRunning = true;
+        Assert.Equal(cards, vm.Replays);
+        Assert.Equal((false, false, "Last session"), (vm.Restored, vm.HasSummary, vm.SessionHeader));
+        Assert.True(vm.Replays[0].ConcededOpen);
+
+        // Another player is picked: these are the old player's games, not this session's to read again.
+        vm.History.SetPlayer("someone-else");
+        vm.Debriefs.SetPlayer("someone-else");
+        _ = vm.OnPlayerChanged();
+        Assert.Empty(vm.Replays);
         Assert.Equal("This session", vm.SessionHeader);
     });
 
@@ -362,7 +392,7 @@ public class HistoryRestartsTests
         Assert.Equal([Tonight[1].Game.File, Tonight[0].Game.File], back.Replays.Select(r => r.Game?.File));
     });
 
-    /// <summary>A corrupt debriefs.json loads empty, the launch still restores nothing and history.json is untouched.</summary>
+    /// <summary>A corrupt debriefs.json loads empty: the games are still listed, without words or a summary, and history.json is untouched.</summary>
     [Fact]
     public Task Corrupt_debriefs_file_loses_nothing_else() => Stage(() =>
     {
@@ -371,15 +401,15 @@ public class HistoryRestartsTests
         File.WriteAllText(run.Debriefs, "{ not json");
         run.Clock = Now.Date.AddDays(1).AddHours(9);
         var vm = Launch(run, running: false);
-        Assert.False(vm.Restored);
-        Assert.Empty(vm.Replays);
+        Assert.Equal((false, 3, null), (vm.Restored, vm.Replays.Count, vm.Summary));
+        Assert.All(vm.Replays, r => Assert.Equal("", r.Take));
         Assert.True(vm.HasGames);
         Assert.Equal(history, File.ReadAllText(run.History));
     });
 
     /// <summary>
     /// John's animated state agrees with the restored session: within the take's hold he is still on his newest take (the
-    /// line in the bubble, his roast in the header and tray), later he is back on the couch, never stuck taking notes.
+    /// line in the conversation, his face in the header and tray), later he is back on the couch, never stuck taking notes.
     /// </summary>
     [Fact]
     public Task Restart_keeps_John_in_step_with_the_restored_session() => Stage(() =>
@@ -389,17 +419,17 @@ public class HistoryRestartsTests
         run.Clock = Now.AddMinutes(20);
         var same = Launch(run, running: false);
         Assert.True(same.Restored);
-        Assert.Equal(Tonight[2].Take, same.HeroLine); // the 20:24 loss's take still holds the bubble
+        Assert.Equal([Tonight[2].Take, SummaryText], same.Talk.TakeLast(2).Select(t => t.Text)); // the 20:24 loss's take, then the evening
         Assert.Equal(JohnState.Roasting, same.JohnState);
-        Assert.StartsWith("roast-", same.JohnReaction);
-        Assert.Equal("roast", same.HeroPose);
+        Assert.Equal("loss", same.JohnReaction);
+        Assert.Equal("unimpressed", same.HeroPose);
         Assert.Equal("John is on the couch until Rocket League starts.", same.Status);
 
         run.Clock = Now.Date.AddDays(1).AddHours(9);
         var morning = Launch(run, running: false);
         Assert.True(morning.Restored);
         Assert.Equal((JohnState.Idle, (string?)null), (morning.JohnState, morning.JohnReaction));
-        Assert.Equal(morning.Coach, morning.HeroLine); // his usual line, the summary waits in the strip
+        Assert.Equal(morning.Coach, Assert.IsType<TalkNow>(morning.Newest()).Text); // his usual line, the summary waits in the strip
         Assert.Equal(morning.Mood.ToString().ToLowerInvariant(), morning.HeroPose);
         Assert.Equal("John is on the couch until Rocket League starts.", morning.Status);
         Assert.True(morning.HasStripTake);
@@ -460,4 +490,39 @@ public class HistoryRestartsTests
         Assert.NotEqual(JohnState.Notes, vm.JohnState);
         Assert.Equal("John is on the couch until Rocket League starts.", vm.Status);
     });
+
+    /// <summary>
+    /// The scan and a live replay save at the same time: neither save may fail on the other's temp file, nor put an older text
+    /// over a newer one. Whatever was added before a save is on disk after it.
+    /// </summary>
+    [Fact]
+    public void Saves_at_the_same_time_lose_nothing()
+    {
+        var dir = Directory.CreateTempSubdirectory("cd-saves").FullName;
+        try
+        {
+            var path = Path.Combine(dir, "history.json");
+            var h = GameHistory.Load("epic:k", path);
+            const int threads = 4;
+            for (var round = 0; round < 15; round++)
+            {
+                using var together = new Barrier(threads);
+                var missing = new System.Collections.Concurrent.ConcurrentBag<string>();
+                var savers = Enumerable.Range(0, threads).Select(i => new Thread(() =>
+                {
+                    var file = $"{round}-{i}.replay";
+                    together.SignalAndWait();
+                    h.Skip(file); // after the start, so another thread's save may not hold it yet
+                    h.Save();
+                    together.SignalAndWait(); // all four are done, so nobody reads while another writes
+                    if (!GameHistory.Load("epic:k", path).Knows(file)) missing.Add(file);
+                })).ToList();
+                savers.ForEach(t => t.Start());
+                savers.ForEach(t => t.Join());
+                Assert.Empty(missing);
+            }
+            Assert.Equal(["history.json"], Directory.GetFiles(dir).Select(Path.GetFileName));
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 }

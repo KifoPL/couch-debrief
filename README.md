@@ -2,14 +2,14 @@
 
 Your AI coach, roasting your replays from the couch.
 
-![The coach switching between Gentle, Honest and Savage on couchdebrief.com, then how it works](docs/launch/coach-loop.gif)
+![Six coaches on one couch on couchdebrief.com: John comments on a loss and answers a question, then Vanessa takes over and answers another](docs/launch/coach-loop.gif)
 
 **[Download for Windows](https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe)** · [couchdebrief.com](https://couchdebrief.com)
 
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
-Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
+Each game gets a short debrief from your coach. Pick one of six in Settings, each with a voice of its own: **John** (honest and funny), **Marzipan** (soft and kind), **Jason** (calm and quiet), **Vanessa** (sassy and a diva), **Yuki** (acts like she doesn't care) or **Tm8** (your average teammate). Rename them to whatever you like; the surname, Debrief, stays. Your own pronouns are optional.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save. Any take can be copied or saved as a picture.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), your coach has a take on each game you save, and you can ask them about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers for 7 days, 30 days or all time are behind the *Dashboard* button.
 
 ## How it works
 
@@ -17,11 +17,59 @@ Status: early. The watcher, tray, replay analysis and dashboard work; with the c
 2. Sleeps until `RocketLeague.exe` is running. Works for Steam and Epic installs, no launch options needed.
 3. When a new `.replay` lands in `Documents\My Games\Rocket League\TAGame\Demos`, it parses it with
    [rrrocket](https://github.com/nickbabcock/rrrocket) and computes the stats.
-4. Your coach turns the stats into a couple of blunt, useful lines.
+   With the save reminder on, you hear a sound on the score screen when you forgot to save (see below).
+4. Your coach turns the stats into a couple of blunt, useful lines, in a new bubble with the score and your team's colour: one thing to fix with
+   the number behind it, or that you played well.
 5. Each game is measured against your usual game with the same result (wins against your wins, losses against your losses).
-   When Rocket League closes, John sums up the session against that baseline.
+   When Rocket League closes, your coach sums up the session against that baseline.
+6. Open "goals against" on a game to see each one: when it went in, where you and your teammate were, and your boost. No AI needed.
+   *Show me* opens the replay in Rocket League a few seconds before that goal (see below).
 
 Bring your own API key, sign in with ChatGPT or GitHub to use your own plan, or (later) subscribe to use ours.
+
+### What the AI costs
+
+The app is free. What your coach says comes from the AI you pick, and it uses your ChatGPT Plus or Pro plan, your GitHub Copilot
+allowance, or the API key you pay your provider for. Each take and each question is one request.
+
+### Questions to your coach
+
+Ask about the games you saved: this session, your last week, one match, the goals against. Your coach answers in the language you
+ask in, and you see the answer while the AI writes it. They get stats and no video, so they can't say who scored, what rank anyone
+is or how a shot looked. When they don't know, they say so.
+
+### The 15-game goal
+
+Pick one thing to improve, for example shot accuracy or time on zero boost. The app suggests one once you have 10 games to compare
+with. After 15 more saved games it tells you: improved, worse or no change. If the difference could easily be luck, it says no
+change. Very short games and games a teammate left don't count.
+
+### Safety and FPS
+
+The app injects nothing and does not read the game's memory. It checks whether Rocket League is running and reads the replays the game
+already saved, which takes a few seconds each. While the game runs, the coach holds still to leave the CPU to the game, and the app
+never opens a window over it. The save reminder and *Show me* are off until you say yes; the two sections below say what they
+change in the game's `TAStatsAPI.ini`.
+
+### Save reminder
+
+Off until you say yes in the app's window or turn on *Remind me to save the replay* in Settings. After an online match with
+no saved replay, you hear a short sound and your coach says so in the app's window, for example on a second monitor. The app
+never opens that window or takes the focus from the game: with the window closed to the tray you only hear the sound. The sound
+and its volume are in Settings. The reminder goes when you save or leave.
+
+To know when a match ends, the app uses Rocket League's own Stats API, on this PC only. The API is off by default, so the app
+changes one value, `PacketSendRate`, in the game's `TAStatsAPI.ini` (`Documents\My Games\Rocket League\TAGame\Config`),
+adds the port if it is missing, and keeps the rest of the file. Restart Rocket League after that. Turning the reminder off puts the old value back, unless *Show me* needs it.
+
+### Show me
+
+*Show me* next to a goal against asks the running game to open that replay and jump to a few seconds before the goal, and brings the
+game to the front. It uses the same Stats API as the save reminder, so with the reminder off it first asks to change the same value;
+a switch in Settings takes that back. It is off during a match, and also when the app started after the game and cannot tell yet: it
+works again once a match has ended. Games read by an older version get the link after the app has read their replays again, which it
+does while Rocket League is closed. When a replay file does not say which match it holds, the replay opens at its start, without the
+jump.
 
 ### ChatGPT
 
@@ -78,14 +126,19 @@ signed under this policy: free code signing provided by [SignPath.io](https://si
 
 ### Privacy
 
-- Replays never leave your PC, and there is no account and no analytics.
-- The app contacts GitHub on start to check for a newer release.
+- Replays never leave your PC, and there is no account and no analytics, in the app or on couchdebrief.com.
+- The app contacts GitHub on start to check for a newer release. Besides the AI you pick, it contacts nobody else.
 - If you pick GitHub Copilot, the app downloads the Copilot runtime from GitHub (`github.com/github/copilot-cli`), again
   when an update of Couch Debrief needs a newer one. Nobody else gets that download.
 - With the coach on, stats from your games go to the AI you picked, under its own privacy policy:
   [OpenAI](https://openai.com/policies/privacy-policy/) for ChatGPT,
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for Copilot, or
   the provider of your API key. With the coach off, no game data is sent.
+- When you ask the coach a question, the question, your last four questions with their answers, and stats from your
+  games go to the same AI. The app adds no player names and no file names. If you set your pronouns, they go with it so the
+  coach gets them right. Nothing is sent before you press Enter or the
+  arrow. The app keeps your last 200 answered questions with their answers on this PC, so the conversation is still there
+  after a restart; the AI only gets the ones from the current session.
 
 ## Build
 
@@ -142,7 +195,9 @@ Issues and pull requests are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 
-![Dashboard](docs/screenshots/dashboard.png)
 ![John's take on the last game](docs/screenshots/coach-take.png)
 ![John sums up the session when the game closes](docs/screenshots/session-summary.png)
+![John answers a question about the goals against](docs/screenshots/ask-john.png)
+![Dashboard](docs/screenshots/dashboard.png)
 ![Settings](docs/screenshots/settings.png)
+![The six coaches in Settings](docs/screenshots/settings-coach.png)

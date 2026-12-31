@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views" x:Class="CouchDebrief.App.Views.GoalBar" x:DataType="vm:MainViewModel"
+             AutomationProperties.Name="{Binding GoalCount}">
+    <UserControl.Styles>
+        <!-- One segment per game: filled once it is played, an outline until then, so the count never rests on colour. -->
+        <Style Selector="Border.seg">
+            <Setter Property="Height" Value="10" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="BorderThickness" Value="1.5" />
+            <Setter Property="BorderBrush" Value="{StaticResource LossBrush}" />
+        </Style>
+        <Style Selector="Border.seg.played">
+            <Setter Property="Background" Value="{StaticResource MarigoldBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource MarigoldBrush}" />
+        </Style>
+    </UserControl.Styles>
+    <ItemsControl ItemsSource="{Binding GoalSteps}" UseLayoutRounding="False">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:GoalStep">
+                <Border Classes="seg" Classes.played="{Binding Played}" ToolTip.Tip="{Binding Tip}" />
+            </DataTemplate>
+        </ItemsControl.ItemTemplate>
+    </ItemsControl>
+</UserControl>

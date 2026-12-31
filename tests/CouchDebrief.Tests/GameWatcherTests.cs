@@ -30,6 +30,48 @@ public class GameWatcherTests
     }
 
     [Fact]
+    public void A_new_replay_is_announced_at_once_and_only_once()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var old = Path.Combine(dir, "old.replay");
+        File.WriteAllText(old, "x");
+        File.SetCreationTimeUtc(old, DateTime.UtcNow.AddHours(-1));
+        var watcher = new GameWatcher(new("Test", "nope", dir, "*.replay"), () => true, _ => Task.Delay(Timeout.Infinite), TimeSpan.FromSeconds(5));
+        List<string> appeared = [], saved = [];
+        watcher.ReplayAppeared += (path, written) => { appeared.Add(path); Assert.Equal(File.GetLastWriteTimeUtc(path), written); };
+        watcher.ReplaySaved += saved.Add;
+        watcher.Started(DateTime.UtcNow);
+
+        var fresh = Path.Combine(dir, "new.replay");
+        watcher.Notice(old);
+        watcher.Notice(fresh); // gone again before anyone looked
+        Assert.Empty(appeared);
+        File.WriteAllText(fresh, "x");
+        watcher.Notice(fresh);
+        watcher.Notice(fresh); // still growing
+        Assert.Equal([fresh], appeared);
+        Assert.Empty(saved);
+        watcher.Flush(DateTime.UtcNow.AddSeconds(10));
+        Assert.Equal([fresh], saved); // that one still waits for the whole file
+    }
+
+    [Fact]
+    public async Task Two_flushes_at_once_report_each_replay_once()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var watcher = new GameWatcher(new("Test", "nope", dir, "*.replay"), () => true, _ => Task.Delay(Timeout.Infinite), TimeSpan.Zero);
+        var saved = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        watcher.ReplaySaved += saved.Enqueue;
+        watcher.Started(DateTime.UtcNow);
+        var files = Enumerable.Range(0, 300).Select(i => Path.Combine(dir, $"{i}.replay")).ToList();
+        foreach (var f in files) { File.WriteAllText(f, "x"); watcher.Notice(f); }
+
+        var later = DateTime.UtcNow.AddMinutes(1);
+        await Task.WhenAll([.. Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() => watcher.Flush(later), TaskCreationOptions.LongRunning))]);
+        Assert.Equal(files.Order(), saved.Order());
+    }
+
+    [Fact]
     public async Task Sees_a_replay_land_and_the_game_close_without_polling()
     {
         var dir = Directory.CreateTempSubdirectory().FullName;

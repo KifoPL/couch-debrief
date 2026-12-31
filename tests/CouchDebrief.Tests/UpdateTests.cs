@@ -6,7 +6,7 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
-/// <summary>The update offer: the check on start, John saying it when his bubble is free, and the Settings Version section.</summary>
+/// <summary>The update offer: the check on start, John saying it when he has nothing newer to say, and the Settings Version section.</summary>
 [Collection(HeadlessUi.Name)]
 public class UpdateTests
 {
@@ -36,7 +36,7 @@ public class UpdateTests
         Clock = clock ?? (() => Now), AppVersion = "0.3.2",
         CheckUpdate = github.Check, DownloadUpdate = github.Download, ApplyUpdate = () => github.Applied++,
         Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(Now.AddMinutes(-6), win: false, dc: 4)),
-        AskCoach = (_, _) => Task.FromResult("Four double commits. Sit back."),
+        AskCoach = (_, _, _) => Task.FromResult("Four double commits. Sit back."),
     };
 
     [Fact]
@@ -44,15 +44,15 @@ public class UpdateTests
     {
         var vm = Vm(new FakeGitHub { CheckFails = new HttpRequestException("404") }); // the private repo answers 404
         vm.Refresh();
-        var usual = vm.HeroLine;
+        var usual = vm.Newest().Text;
 
         await vm.CheckForUpdate();
 
         Assert.Equal(UpdateStage.Failed, vm.Update);
         Assert.True(vm.CheckFailed);
         Assert.False(vm.JohnUpdates);
-        Assert.Equal(usual, vm.HeroLine);
-        Assert.False(vm.HeroHasAction);
+        Assert.Equal(usual, vm.Newest().Text);
+        Assert.False(vm.Newest().HasAction);
         Assert.Equal("Couldn't check for updates. Trying again next start.", vm.UpdateLine);
         Assert.False(vm.HasUpdateAction); // no "Check now": it checks again next start
     }
@@ -97,20 +97,20 @@ public class UpdateTests
 
         Assert.Equal(UpdateStage.Available, vm.Update);
         Assert.True(vm.JohnUpdates);
-        Assert.Equal("Update's out. Version 0.4.0.", vm.HeroLine);
+        Assert.Equal("Update's out. Version 0.4.0.", vm.Newest().Text);
         Assert.Equal("You're on 0.3.2.", vm.HeroNote);
         Assert.Equal("Update and restart", vm.HeroAction);
         Assert.Equal("smug", vm.HeroPose);
         Assert.Equal(0, github.Downloads); // nothing downloads until the click
 
         var seen = new List<(UpdateStage, string, bool)>();
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.UpdateProgress)) seen.Add((vm.Update, vm.HeroLine, vm.HeroPending)); };
-        vm.RunHeroActionCommand.Execute(null);
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.UpdateProgress)) seen.Add((vm.Update, vm.Newest().Text, vm.Newest().HasBar)); };
+        vm.Press();
         await WaitFor(() => github.Applied > 0);
 
         Assert.Contains((UpdateStage.Downloading, "Downloading the update.", true), seen);
         Assert.Equal(UpdateStage.Ready, vm.Update);
-        Assert.Equal("Update's ready. Version 0.4.0.", vm.HeroLine);
+        Assert.Equal("Update's ready. Version 0.4.0.", vm.Newest().Text);
         Assert.Equal("Version 0.4.0 is ready.", vm.HeroNote);
         Assert.Equal(1, github.Applied);
     }
@@ -124,7 +124,7 @@ public class UpdateTests
         vm.UpdateProgress = 42;
         Assert.Equal("Downloading 0.4.0… 42%", vm.HeroNote);
         Assert.Equal(("watching", "watching"), (vm.HeroPose, vm.JohnReaction));
-        Assert.False(vm.HeroHasAction);
+        Assert.False(vm.Newest().HasAction);
     }
 
     [Fact]
@@ -134,18 +134,18 @@ public class UpdateTests
         var vm = Vm(github);
         await vm.CheckForUpdate();
 
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         await WaitFor(() => vm.Update == UpdateStage.Failed);
 
         Assert.False(vm.CheckFailed);
         Assert.True(vm.JohnUpdates);
-        Assert.Equal("The update didn't download.", vm.HeroLine);
+        Assert.Equal("The update didn't download.", vm.Newest().Text);
         Assert.Equal("The download of 0.4.0 stopped.", vm.HeroNote);
         Assert.Equal("Try again", vm.HeroAction);
         Assert.Equal("shocked", vm.HeroPose);
         Assert.Equal(0, github.Applied);
 
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         await WaitFor(() => github.Applied > 0);
         Assert.Equal(2, github.Downloads);
     }
@@ -160,13 +160,13 @@ public class UpdateTests
 
         Assert.True(vm.HeroTakes);
         Assert.False(vm.JohnUpdates);
-        Assert.Equal("Four double commits. Sit back.", vm.HeroLine);
+        Assert.Equal("Four double commits. Sit back.", vm.Newest().Text);
         Assert.Equal("Version 0.4.0 is out.", vm.UpdateLine); // Settings still offers it
 
         clock = Now.AddMinutes(46); // the take's 45 minutes are up
         vm.Refresh();
         Assert.True(vm.JohnUpdates);
-        Assert.Equal("Update's out. Version 0.4.0.", vm.HeroLine);
+        Assert.Equal("Update's out. Version 0.4.0.", vm.Newest().Text);
     }
 
     static readonly (string Name, UpdateStage Stage, bool CheckFailed, int Progress, string Line)[] Stages =
@@ -206,19 +206,19 @@ public class UpdateTests
                 CheckUpdate = _ => Task.FromResult<string?>("0.4.0"),
             };
             vm.Refresh();
-            var usual = vm.HeroLine;
+            var usual = vm.Newest().Text;
             foreach (var (name, stage, failed, progress, _) in Stages)
             {
                 Set(vm, stage, failed, progress);
-                var expected = vm.JohnUpdates ? vm.HeroLine : usual;
+                var expected = vm.JohnUpdates ? vm.Newest().Text : usual;
                 Assert.Equal(stage is UpdateStage.Available or UpdateStage.Downloading or UpdateStage.Ready || stage == UpdateStage.Failed && !failed, vm.JohnUpdates);
                 foreach (var (size, width) in new[] { ("960x680", 960.0), ("720x680", 720.0) })
                 {
                     var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"update {name} {size}");
                     Assert.Equal(expected, Text(w, expected));
-                    var bar = w.GetVisualDescendants().OfType<Avalonia.Controls.ProgressBar>().Single(p => p.Classes.Contains("pending"));
-                    Assert.Equal(stage == UpdateStage.Downloading, bar.IsEffectivelyVisible);
-                    if (bar.IsEffectivelyVisible) { Assert.False(bar.IsIndeterminate); Assert.Equal(42, bar.Value); }
+                    var bars = w.GetVisualDescendants().OfType<Avalonia.Controls.ProgressBar>().Where(p => p.IsEffectivelyVisible).ToList();
+                    Assert.Equal(stage == UpdateStage.Downloading ? 1 : 0, bars.Count);
+                    foreach (var bar in bars) { Assert.False(bar.IsIndeterminate); Assert.Equal(42, bar.Value); }
                     ScreenshotTests.Keep(w, $"update-{name}-{size}");
                     w.Close();
                 }
@@ -235,7 +235,7 @@ public class UpdateTests
         foreach (var (name, stage, failed, progress, line) in Stages)
         {
             Set(vm, stage, failed, progress);
-            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = vm } }, 600, 720, true, $"settings {name}");
+            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = vm, Section = SettingsSection.App } }, 600, 720, true, $"settings {name}");
             Assert.Equal("Couch Debrief 0.3.2", Text(w, "Couch Debrief 0.3.2"));
             Assert.Equal(line, Text(w, line));
             var action = w.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Where(b => b.IsEffectivelyVisible)
@@ -246,7 +246,7 @@ public class UpdateTests
         }
 
         var source = new MainViewModel(WithKey) { AppVersion = "0.1.0-dev" }; // run from source: no check, no update line
-        var alone = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = source } }, 600, 720, true, "settings from source");
+        var alone = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = source, Section = SettingsSection.App } }, 600, 720, true, "settings from source");
         Assert.Equal("Couch Debrief 0.1.0-dev", Text(alone, "Couch Debrief 0.1.0-dev"));
         Assert.Equal("", Text(alone, "Up to date."));
         alone.Close();

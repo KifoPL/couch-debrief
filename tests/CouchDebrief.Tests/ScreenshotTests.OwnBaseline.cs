@@ -32,17 +32,17 @@ public partial class ScreenshotTests
     }
 
     /// <summary>The game running, tonight's chosen games saved one after another, each with John's take, the clock at 20:30.</summary>
-    static MainViewModel Tonight3(Past past, int[] which, bool key = true, CoachTone tone = CoachTone.Honest,
-        Func<SessionVsUsual, CancellationToken, Task<string>>? askSession = null)
+    static MainViewModel Tonight3(Past past, int[] which, bool key = true, CoachId coach = CoachId.John,
+        Func<SessionVsUsual, Action<string>, CancellationToken, Task<string>>? askSession = null)
     {
         var clock = Now;
-        var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { CoachTone = tone })
+        var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { Coach = coach })
         {
             History = PastGames(past), Clock = () => clock, PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Session3[int.Parse(path)].Game),
-            AskCoach = (game, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
+            AskCoach = (game, _, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
             // John's canned summary has to agree with the night it sums up.
-            AskSession = askSession ?? ((s, _) => Task.FromResult(s.Wins > 0
+            AskSession = askSession ?? ((s, _, _) => Task.FromResult(s.Wins > 0
                 ? "One win, two losses. Your losses had fewer double commits than usual, but you shot like the net owed you money. Set it up first."
                 : "No wins tonight, but your losses had fewer double commits than usual. Down a goal, the second man waits.")),
             GameRunning = true,
@@ -64,6 +64,16 @@ public partial class ScreenshotTests
     static int Showing(Avalonia.Controls.Window w, string text) =>
         w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Count(t => t.IsEffectivelyVisible && t.Text == text);
 
+    /// <summary>How often this shows in the conversation.</summary>
+    static int InTalk(MainViewModel vm, string text)
+    {
+        Assert.False(vm.DashboardOpen);
+        var w = Open(() => new MainWindow { DataContext = vm }, 960, 680, false, "conversation");
+        var shown = Showing(w, text);
+        w.Close();
+        return shown;
+    }
+
     [Theory]
     [InlineData("01-loss-vs-usual", Past.Normal, new[] { 0, 1, 2 })]
     [InlineData("02-win-vs-usual", Past.Normal, new[] { 0, 1 })]
@@ -79,12 +89,14 @@ public partial class ScreenshotTests
             var latest = vm.Latest!;
             Assert.True(latest.HasVs);
             Assert.Equal(stage is "04-no-wins-yet" or "05-no-losses-yet", latest.Vs!.FirstOfKind);
+            Assert.Equal(1, InTalk(vm, latest.Verdict)); // under his bubble
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"game {stage} {size}");
-                Assert.Equal(2, Showing(w, latest.Verdict)); // under John's bubble and on its card
+                Assert.Equal(1, Showing(w, latest.Verdict)); // on its card
                 Assert.Equal(which.Length, w.GetVisualDescendants().OfType<Avalonia.Controls.Border>()
-                    .Count(b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible) - 1);
+                    .Count(b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible));
                 Keep(w, $"baseline-game-{stage}-{size}");
                 w.Close();
             }
@@ -112,8 +124,8 @@ public partial class ScreenshotTests
         {
             var vm = Tonight3(normalPast ? Past.Normal : Past.NoWinsYet, which, key: ai != "nokey", askSession: ai switch
             {
-                "pending" => (_, _) => new TaskCompletionSource<string>().Task,
-                "failed" => (_, _) => Task.FromException<string>(new HttpRequestException("down")),
+                "pending" => (_, _, _) => new TaskCompletionSource<string>().Task,
+                "failed" => (_, _, _) => Task.FromException<string>(new HttpRequestException("down")),
                 _ => null,
             });
             vm.GameRunning = false; // the game closes: the session ends and its summary is built
@@ -121,11 +133,13 @@ public partial class ScreenshotTests
             Assert.True(vm.HasSummary);
             Assert.Equal(ai switch { "pending" => TakeState.Pending, "nokey" => TakeState.NoKey, "failed" => TakeState.Failed, _ => TakeState.Ready },
                 vm.SummaryState);
+            Assert.Equal(0, InTalk(vm, vm.Latest!.Verdict)); // the newest bubble is the summary now
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {stage} {size}");
                 Assert.Equal(1, Showing(w, vm.SummaryLine)); // the Tonight strip
-                Assert.Equal(1, Showing(w, vm.Latest!.Verdict)); // only on its card now: John's bubble belongs to the summary
+                Assert.Equal(1, Showing(w, vm.Latest!.Verdict)); // on its card
                 Keep(w, $"baseline-summary-{stage}-{size}");
                 w.Close();
             }
@@ -140,31 +154,35 @@ public partial class ScreenshotTests
         var vm = new MainViewModel(new Settings()) { History = DashboardFixture.History(Now), Clock = () => Now };
         vm.Refresh();
         Assert.Null(vm.Latest);
+        foreach (var dashboard in new[] { false, true })
+        {
+        vm.DashboardOpen = dashboard;
         var w = Open(() => new MainWindow { DataContext = vm }, 960, 680, false, "no verdict");
         Assert.DoesNotContain(w.GetVisualDescendants().OfType<Avalonia.Controls.Border>(), b => b.Classes.Contains("verdict") && b.IsEffectivelyVisible);
         w.Close();
+        }
     }, CancellationToken.None);
 
-    /// <summary>B10: John's summary face (a roast after 1 W 2 L) wears the saved tone's colours.</summary>
+    /// <summary>B10: the summary after 1 W 2 L is the saved coach's, disappointed.</summary>
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Savage)]
-    public Task Session_summary_wears_the_tone(CoachTone tone) => Session.Dispatch(() =>
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.John)]
+    [InlineData(CoachId.Tm8)]
+    public Task Session_summary_shows_the_saved_coach(CoachId coach) => Session.Dispatch(() =>
     {
         MainWindow.Motion = false;
         try
         {
-            var vm = Tonight3(Past.Normal, [0, 1, 2], tone: tone);
+            var vm = Tonight3(Past.Normal, [0, 1, 2], coach: coach);
             vm.GameRunning = false;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
-            Assert.Equal(("unimpressed", $"roast-{tone.ToString().ToLowerInvariant()}"), (vm.HeroPose, vm.JohnReaction)); // tray and header
+            Assert.Equal(("unimpressed", "loss"), (vm.HeroPose, vm.JohnReaction)); // tray and header
             foreach (var (size, width, full) in BaselineSizes)
             {
-                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {tone} {size}");
-                Assert.Equal(tone, HeaderJohn(w).Tone);
-                Keep(w, $"baseline-summary-tone-{tone.ToString().ToLowerInvariant()}-{size}");
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {coach} {size}");
+                Assert.Equal(coach, HeaderJohn(w).Coach);
+                Keep(w, $"baseline-summary-{coach.ToString().ToLowerInvariant()}-{size}");
                 w.Close();
             }
         }

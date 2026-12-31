@@ -64,6 +64,43 @@ public class SettingsProviderTests
         Assert.Equal((AiProvider.OpenRouterUrl, ""), (fresh.AiBaseUrl, fresh.AiModel));
     }
 
+    /// <summary>Regression: coming back from a look at another provider or a plan put the preset in the place of the player's own model, and Save kept it.</summary>
+    [Theory, InlineData("OpenAI"), InlineData("Anthropic"), InlineData("Gemini")]
+    public void The_saved_provider_comes_back_with_its_own_model(string name)
+    {
+        var all = new[] { AiProvider.OpenAi, AiProvider.Anthropic, AiProvider.Gemini };
+        var mine = all.Single(p => p.Name == name);
+        var start = new Settings
+        {
+            AiBaseUrl = mine.BaseUrl, AiModel = "my-own-model", AiKeyProtected = "x", ChatGptTokenProtected = "x", ChatGptEmail = "mika@example.com", ChatGptPlanUsage = true,
+            CopilotTokenProtected = "x", CopilotLogin = "example-player",
+        };
+        Settings SaveOn(Settings from, params AiProvider[] picks)
+        {
+            var vm = new SettingsViewModel(from);
+            Settings? saved = null;
+            vm.Saved += s => saved = s;
+            foreach (var p in picks)
+            {
+                vm.Provider = p;
+                if (all.Contains(p)) Assert.Equal((p.BaseUrl, p == mine ? "my-own-model" : p.Model), (vm.AiBaseUrl, vm.AiModel)); // another one still gets its preset
+            }
+            vm.SaveCommand.Execute(null);
+            Assert.Null(vm.Error);
+            return saved!;
+        }
+        foreach (var other in new[] { AiProvider.OpenAi, AiProvider.Anthropic, AiProvider.Gemini, AiProvider.Custom, AiProvider.ChatGpt, AiProvider.Copilot }.Where(p => p != mine))
+        {
+            var back = SaveOn(start, other, mine); // in one window
+            Assert.Equal((mine.BaseUrl, "my-own-model", "x"), (back.AiBaseUrl, back.AiModel, back.AiKeyProtected));
+        }
+        foreach (var plan in new[] { AiProvider.ChatGpt, AiProvider.Copilot })
+        {
+            var back = SaveOn(SaveOn(start, plan), mine); // the plan saved, Settings opened again
+            Assert.Equal((mine.BaseUrl, "my-own-model", "x", false, false), (back.AiBaseUrl, back.AiModel, back.AiKeyProtected, back.UseChatGpt, back.UseCopilot));
+        }
+    }
+
     [Fact]
     public void A_saved_key_from_another_provider_blocks_save_until_switching_back()
     {
@@ -82,6 +119,40 @@ public class SettingsProviderTests
         Assert.Null(vm.Error);
         vm.SaveCommand.Execute(null);
         Assert.Equal(1, saves);
+    }
+
+    public static TheoryData<string, string, string?> Looks()
+    {
+        var all = new TheoryData<string, string, string?>();
+        foreach (var plan in new[] { "ChatGPT", "Copilot" })
+            foreach (var look in new[] { "OpenAI", "Anthropic", "Gemini", "Custom", "all" })
+                foreach (var typed in new[] { null, "sk-ant-api03-typed" })
+                    all.Add(look, plan, typed);
+        return all;
+    }
+
+    /// <summary>Regression: a look at other providers before picking a plan saved their endpoint and model beside a key that isn't theirs,
+    /// so the key could go to the wrong company later. Under a plan, endpoint, model and key stay as saved.</summary>
+    [Theory, MemberData(nameof(Looks))]
+    public void A_look_around_before_a_plan_keeps_the_key_with_its_endpoint(string look, string plan, string? typed)
+    {
+        foreach (var start in new[] { SavedOpenAi, new Settings { AiBaseUrl = "http://localhost:1234/v1", AiModel = "qwen3", AiKeyProtected = "x" }, new Settings() })
+        {
+            var vm = new SettingsViewModel(start with { ChatGptTokenProtected = "x", ChatGptEmail = "mika@example.com", ChatGptPlanUsage = true, CopilotTokenProtected = "x", CopilotLogin = "example-player" });
+            Settings? saved = null;
+            vm.Saved += s => saved = s;
+            var picks = new (string Name, Action Pick)[]
+            {
+                ("OpenAI", () => vm.IsOpenAi = true), ("Anthropic", () => vm.IsAnthropic = true), ("Gemini", () => vm.IsGemini = true), ("Custom", () => vm.IsCustom = true),
+            };
+            foreach (var (name, pick) in picks)
+                if (look == name || look == "all") { pick(); if (typed is not null && vm.NewApiKey.Length == 0) vm.NewApiKey = typed; }
+            if (plan == "ChatGPT") vm.IsChatGptProvider = true; else vm.IsCopilotProvider = true;
+            vm.SaveCommand.Execute(null);
+            Assert.Null(vm.Error);
+            Assert.Equal((plan == "ChatGPT", plan == "Copilot"), (saved!.UseChatGpt, saved.UseCopilot));
+            Assert.Equal((start.AiBaseUrl, start.AiModel, start.AiKeyProtected), (saved.AiBaseUrl, saved.AiModel, saved.AiKeyProtected));
+        }
     }
 
     [Fact]

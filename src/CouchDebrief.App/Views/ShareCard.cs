@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Documents;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -17,18 +18,26 @@ public static class ShareCard
 {
     public const int Width = 1200, Height = 630;
 
-    public static RenderTargetBitmap Render(SharedTake take, CoachVariant variant, CoachTone tone, string coachName)
+    public static RenderTargetBitmap Render(SharedTake take, CoachId coach, string coachName)
+    {
+        var bitmap = new RenderTargetBitmap(new PixelSize(Width, Height));
+        bitmap.Render(Build(take, coach, coachName));
+        return bitmap;
+    }
+
+    /// <summary>The picture as controls, laid out.</summary>
+    internal static Grid Build(SharedTake take, CoachId coach, string coachName)
     {
         var app = Application.Current!;
         IBrush Brush(string key) => (IBrush)app.FindResource(key)!;
-        var display = (FontFamily)app.FindResource("DisplayFont")!;
 
         var card = new Grid
         {
             Width = Width, Height = Height, Background = Brush("RoomBrush"),
             ColumnDefinitions = new("380,*"), RowDefinitions = new("*,Auto"),
+            [TextElement.FontFamilyProperty] = JohnText.Inter, // outside a window the theme gives no font
         };
-        var john = new Image { Source = Coach(variant, tone), Width = 340, Height = 255, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 0, 0, 0) };
+        var john = new Image { Source = Coach(coach), Width = 340, Height = 255, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 0, 0, 0) };
         card.Children.Add(john);
 
         var bubble = new Border
@@ -42,7 +51,7 @@ public static class ShareCard
                 {
                     new TextBlock
                     {
-                        Text = take.Take, FontFamily = display, FontWeight = FontWeight.SemiBold, FontSize = take.Take.Length > 160 ? 32 : 40,
+                        [JohnText.TextProperty] = take.Take, FontSize = take.Take.Length > 160 ? 32 : 40,
                         LineHeight = take.Take.Length > 160 ? 42 : 50, TextWrapping = TextWrapping.Wrap, Foreground = Brush("PaperBrush"),
                         MaxLines = 6, TextTrimming = TextTrimming.WordEllipsis,
                     },
@@ -67,7 +76,7 @@ public static class ShareCard
             ColumnDefinitions = new("*,Auto"), Margin = new Thickness(48, 0, 64, 36),
             Children =
             {
-                new TextBlock { Text = coachName, FontFamily = display, FontWeight = FontWeight.SemiBold, FontSize = 26, Foreground = Brush("PaperBrush") },
+                new TextBlock { [JohnText.TextProperty] = coachName, FontSize = 26, Foreground = Brush("PaperBrush") },
             },
         };
         var site = new TextBlock { Text = "couchdebrief.com", FontSize = 24, FontWeight = FontWeight.SemiBold, Foreground = Brush("ShellBrush") };
@@ -80,16 +89,14 @@ public static class ShareCard
         var size = new Size(Width, Height);
         card.Measure(size);
         card.Arrange(new Rect(size));
-        var bitmap = new RenderTargetBitmap(new PixelSize(Width, Height));
-        bitmap.Render(card);
-        return bitmap;
+        return card;
     }
 
-    /// <summary>The coach on the couch in the tone's colours, drawn by Skia at twice the size it shows.</summary>
-    static Bitmap Coach(CoachVariant variant, CoachTone tone)
+    /// <summary>The coach on the couch, drawn by Skia at twice the size it shows.</summary>
+    static Bitmap Coach(CoachId coach)
     {
         using var svg = new Svg.Skia.SKSvg();
-        svg.FromSvg(JohnTint.Load(CoachArt.Path(variant, "john-couch.svg"), tone));
+        svg.FromSvg(CoachArt.Load(coach, "john-couch.svg"));
         var pic = svg.Picture!;
         const int w = 600, h = 450;
         var scale = Math.Min(w / pic.CullRect.Width, h / pic.CullRect.Height);

@@ -192,4 +192,38 @@ public class BaselineTests
         Assert.Empty(reloaded.Sessions());
         Assert.Empty(FileDebriefStore.Load("me", path).Sessions());
     }
+
+    static RocketLeagueMetrics Without(RocketLeagueMetrics g, params string[] keys) => g with
+    {
+        Players = new Dictionary<string, IReadOnlyDictionary<string, double>>(g.Players) { [g.Me] = g.Players[g.Me].Where(p => !keys.Contains(p.Key)).ToDictionary() },
+    };
+
+    /// <summary>Older games lack some stats. Counted as 0 they pull the usual down, and every new game reads as worse.</summary>
+    [Fact]
+    public void The_tonight_card_and_the_spacing_note_leave_games_without_the_stat_out()
+    {
+        var now = AskFixture.Now;
+        var past = Enumerable.Range(1, 12).Select(i => AskFixture.Game(now.AddDays(-1).AddMinutes(-10 * i), false, "0-2", dc: 4, cars: 20))
+            .Select((g, i) => i < 6 ? g : Without(g, "double_commits", "dc_behind", Baseline.TeamDistance, Baseline.TeamAhead)).ToArray();
+        var game = AskFixture.Game(now, false, "0-2", dc: 4, cars: 20);
+
+        var session = Baseline.Session([game], past, TimeSpan.FromMinutes(5));
+        var dc = session.InLosses!.Stats.Single(s => s.Key == "double_commits");
+        Assert.Equal((4, false, 6), (dc.Usual, dc.Worse, dc.UsualGames)); // "your usual loss has 4", not 2
+        Assert.Null(session.Fix);
+        Assert.Null(Baseline.Compare(game, past).Team); // 20 cars apart is usual, also next to games that don't know
+
+        var far = Baseline.Compare(AskFixture.Game(now, false, "0-2", dc: 4, cars: 40), past).Team!;
+        Assert.Equal((Baseline.TeamDistance, 20), (far.Key, far.Usual));
+    }
+
+    [Fact]
+    public void A_game_without_a_stat_is_neither_better_nor_perfect()
+    {
+        var now = AskFixture.Now;
+        var past = Enumerable.Range(1, 6).Select(i => AskFixture.Game(now.AddHours(-i), true, "2-0", dc: 5, missed: 3)).ToArray();
+        var vs = Baseline.Compare(Without(AskFixture.Game(now, true, "2-0", shots: 4), "double_commits", "missed_shots"), past);
+        Assert.DoesNotContain(vs.Stats, s => s.Key is "double_commits" or "missed_shots");
+        Assert.Null(vs.Standout);
+    }
 }

@@ -59,7 +59,7 @@ static class ReportedGames
         {
             History = history, Clock = () => clock, PlaySessions = [new(clock, Day.AddHours(18).AddMinutes(5))],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight.Single(g => g.File == path)),
-            AskCoach = (_, _) => Task.FromResult(take), AskSession = (_, _) => Task.FromResult(take),
+            AskCoach = (_, _, _) => Task.FromResult(take), AskSession = (_, _, _) => Task.FromResult(take),
         };
         vm.GameRunning = true;
         foreach (var g in Tonight)

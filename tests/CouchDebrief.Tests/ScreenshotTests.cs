@@ -26,7 +26,7 @@ public partial class ScreenshotTests
     class TestApp : CouchDebrief.App.App
     {
         public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<TestApp>()
-            .UseSkia()
+            .UseSkia().WithInterFont() // as Program does
             .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
     }
 
@@ -64,6 +64,7 @@ public partial class ScreenshotTests
             ["a.replay"] = Game("W", "3-1", 312, 2, 1, 4, 1, 47.2), ["b.replay"] = Game("L", "1-4", 300, 6, 3, 2, 2, 31.5), ["c.replay"] = null,
         };
         var busy = BusyWindow(results);
+        busy.DashboardOpen = true; // the session list
         Shot(new MainWindow { DataContext = busy }, "main-replays", 960, 1240);
     }, CancellationToken.None);
 
@@ -79,7 +80,7 @@ public partial class ScreenshotTests
     static MainViewModel BusyWindow(Dictionary<string, RocketLeagueMetrics?> results)
     {
         var clock = Now.AddMinutes(-6 * results.Count);
-        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x" })
+        var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x", SaveReminderAsked = true })
         {
             GameRunning = true, Clock = () => clock,
             Analyze = (path, _) => Task.FromResult(results[path] is { } g
@@ -100,9 +101,16 @@ public partial class ScreenshotTests
     [Fact]
     public Task Readme_screenshots_do_not_depend_on_the_machine_or_the_day() => Session.Dispatch(() =>
     {
-        var settings = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder }) };
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder });
+        var settings = new SettingsWindow { DataContext = vm };
         settings.Show();
-        var boxes = settings.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Select(t => t.Text ?? "").ToList();
+        List<string> boxes = [];
+        foreach (var section in Enum.GetValues<SettingsSection>())
+        {
+            vm.Section = section;
+            settings.UpdateLayout();
+            boxes.AddRange(settings.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Select(t => t.Text ?? ""));
+        }
         Assert.Contains(FakeReplayFolder, boxes);
         Assert.DoesNotContain(boxes, t => t.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase)
                                           || t.Contains(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), StringComparison.OrdinalIgnoreCase));
@@ -127,11 +135,12 @@ public partial class ScreenshotTests
         Assert.Equal(CoachMood.Asleep, vm.Mood);
         Assert.NotNull(vm.NextGame);
         Assert.NotNull(vm.WinRateChange);
+        vm.DashboardOpen = true;
         Shot(new MainWindow { DataContext = vm }, "dashboard", 960, 680); // the fold: hero, fix and first row must show
         Shot(new MainWindow { DataContext = vm }, "dashboard-full", 960, 1180);
         Shot(new MainWindow { DataContext = vm }, "dashboard-narrow", 720, 1300);
 
-        var fresh = new MainViewModel(new Settings());
+        var fresh = new MainViewModel(new Settings()) { DashboardOpen = true };
         fresh.Refresh();
         Shot(new MainWindow { DataContext = fresh }, "dashboard-empty", 960, 800);
     }, CancellationToken.None);
@@ -140,7 +149,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task Coach_take_renders() => Session.Dispatch(() =>
     {
-        MainWindow.Motion = false; // a frame must not catch the take mid-fade
+        MainWindow.Motion = false;
         try
         {
             var now = new DateTime(2026, 12, 17, 20, 30, 0);
@@ -159,7 +168,7 @@ public partial class ScreenshotTests
                     PlaySessions = [new(now.AddMinutes(-41), now)],
                     // Tonight's three games, oldest first; each saved one gets John's take, the newest one ends in this stage.
                     Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
-                    AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+                    AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
                 };
                 for (var i = 0; i < Tonight.Length; i++)
                 {
@@ -178,7 +187,7 @@ public partial class ScreenshotTests
                 }
                 Assert.Equal(state, latest.TakeState);
                 Assert.Equal(state == TakeState.Ready, vm.HeroTakes);
-                Assert.Equal(state is not (TakeState.Ready or TakeState.Pending), vm.HeroHasAction);
+                Assert.Equal(state is not (TakeState.Ready or TakeState.Pending), vm.Newest().HasAction);
 
                 foreach (var (size, width, full) in new[] { ("960", 960.0, false), ("720", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
                 {
@@ -186,15 +195,15 @@ public partial class ScreenshotTests
                     w.Show();
                     if (full)
                     {
-                        var extent = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First().Extent.Height;
+                        var extent = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First(s => s.IsEffectivelyVisible).Extent.Height;
                         w.Close();
                         w = new MainWindow { DataContext = vm, Width = width, Height = Math.Ceiling(extent) + 4 };
                         w.Show();
                     }
                     w.UpdateLayout();
-                    // Nothing in the hero is cut off: the bubble, the note and its action sit fully inside the window.
+                    // Nothing in the conversation is cut off: the bubble, the note and its action sit fully inside the window.
                     foreach (var c in w.GetVisualDescendants().OfType<Avalonia.Controls.Control>()
-                                 .Where(c => c.IsEffectivelyVisible && (c.Classes.Contains("bubble") || c.Classes.Contains("note") || c.Classes.Contains("link") && c.DataContext == vm)))
+                                 .Where(c => c.IsEffectivelyVisible && (c.Classes.Contains("words") || c.Classes.Contains("note") || c.Classes.Contains("link") && c.DataContext is (MainViewModel or TalkItem))))
                     {
                         var corner = c.TranslatePoint(new Point(c.Bounds.Width, c.Bounds.Height), w)!.Value;
                         Assert.True(corner.X <= width && corner.Y <= w.Height, $"{stage} {size}: {c.GetType().Name} ends at {corner}");
@@ -236,9 +245,11 @@ public partial class ScreenshotTests
     public Task Settings_window_renders() => Session.Dispatch(() =>
     {
         // The README shot: a player found, as most people will see it.
-        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" });
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" }) { FolderExists = _ => true };
         vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198000000002", "nightowl_rl", "Steam", 11, 15)], "epic:k");
-        Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
+        Shot(new SettingsWindow { DataContext = vm }, "settings", 860, 720);
+        vm.Section = SettingsSection.Coach;
+        Shot(new SettingsWindow { DataContext = vm }, "settings-coach", 860, 720);
     }, CancellationToken.None);
 
     /// <summary>
@@ -275,7 +286,8 @@ public partial class ScreenshotTests
         w.Show();
         if (full)
         {
-            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First();
+            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>()
+                .Where(s => s.IsEffectivelyVisible && s.TemplatedParent is null).MaxBy(s => s.Extent.Height - s.Viewport.Height)!;
             var tall = Math.Ceiling(height + sv.Extent.Height - sv.Viewport.Height) + 4;
             w.Close();
             w = make(); w.Width = width; w.Height = Math.Max(height, tall);
@@ -291,33 +303,12 @@ public partial class ScreenshotTests
         return w;
     }
 
-    /// <summary>The dashboard header's animated John.</summary>
+    /// <summary>The animated John beside the conversation.</summary>
     internal static CouchDebrief.App.John.JohnView HeaderJohn(Avalonia.Controls.Window w) =>
-        Avalonia.Controls.ControlExtensions.FindControl<CouchDebrief.App.John.JohnView>(w, "John")!;
+        Avalonia.Controls.ControlExtensions.FindControl<CouchDebrief.App.John.JohnView>(Avalonia.Controls.ControlExtensions.FindControl<TalkView>(w, "TalkPane")!, "John")!;
 
     static string Source(Avalonia.Controls.Window w, string name) =>
         w.GetVisualDescendants().OfType<Avalonia.Svg.Skia.Svg>().Single(s => s.Name == name).Source ?? "";
-
-    /// <summary>The coach tone rows: one named radio group, the saved tone picked, nothing cut off; the header engineer previews the pick.</summary>
-    [Theory]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Savage)]
-    public Task Settings_tone_rows_render(CoachTone tone) => Session.Dispatch(() =>
-    {
-        var vm = new SettingsViewModel(new Settings { CoachTone = tone, ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
-        foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
-        {
-            var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"settings {tone} {size}");
-            var rows = w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>().Where(r => r.Classes.Contains("persona") && !r.Classes.Contains("player")).ToList();
-            Assert.Equal(["Gentle", "Honest", "Savage"], rows.Select(Avalonia.Automation.AutomationProperties.GetName));
-            Assert.Single(rows.Select(r => r.GroupName).Distinct());
-            Assert.Equal(tone.ToString(), Avalonia.Automation.AutomationProperties.GetName(Assert.Single(rows, r => r.IsChecked == true)));
-            Assert.Equal("How hard your coach goes", Avalonia.Automation.AutomationProperties.GetName((Avalonia.Controls.Control)rows[0].GetVisualParent()!));
-            Keep(w, $"settings-tone-{tone.ToString().ToLowerInvariant()}-{size}");
-            w.Close();
-        }
-    }, CancellationToken.None);
 
     /// <summary>The AI provider pills: one named group, each pick shows its fields and nothing is cut off at either width.</summary>
     [Theory]
@@ -332,7 +323,7 @@ public partial class ScreenshotTests
         {
             var vm = new SettingsViewModel(stage == "saved-openai-switched"
                 ? new Settings { ReplayFolderOverride = FakeReplayFolder, AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" }
-                : new Settings { ReplayFolderOverride = FakeReplayFolder });
+                : new Settings { ReplayFolderOverride = FakeReplayFolder }) { Section = SettingsSection.Ai };
             switch (stage)
             {
                 case "gemini": vm.IsGemini = true; break;
@@ -362,91 +353,27 @@ public partial class ScreenshotTests
         Assert.True(pills.Count(p => p.IsChecked == true) <= 1);
     }
 
-    [Fact]
-    public Task Settings_header_previews_the_picked_tone_before_save() => Session.Dispatch(() =>
-    {
-        var vm = new SettingsViewModel(new Settings());
-        var w = new SettingsWindow { DataContext = vm, Width = 600, Height = 720 };
-        w.Show();
-        Assert.Contains("#FF5B3A", Source(w, "EngineerJohn"), StringComparison.OrdinalIgnoreCase);
-        vm.IsSavage = true;
-        Assert.Contains("#EE3D2A", Source(w, "EngineerJohn"), StringComparison.OrdinalIgnoreCase);
-        w.Close();
-    }, CancellationToken.None);
-
-    [Fact]
-    public Task John_tint_swaps_only_his_shell_colours() => Session.Dispatch(() =>
-    {
-        const string asset = "/Assets/john/john.svg";
-        using var reader = new StreamReader(Avalonia.Platform.AssetLoader.Open(new Uri($"avares://CouchDebrief{asset}")));
-        var drawn = reader.ReadToEnd();
-
-        Assert.Equal(drawn, CouchDebrief.App.JohnTint.Load(asset, CoachTone.Honest));
-        var savage = CouchDebrief.App.JohnTint.Load(asset, CoachTone.Savage);
-        Assert.Contains("#EE3D2A", savage, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("#FF5B3A", savage, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("#D43D22", savage, StringComparison.OrdinalIgnoreCase);
-        var gentle = CouchDebrief.App.JohnTint.Load(asset, CoachTone.Gentle);
-        Assert.Contains("#FF8468", gentle, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(drawn.Length, gentle.Length); // same markup, two colours swapped
-    }, CancellationToken.None);
-
-    /// <summary>John on the dashboard wears the saved tone's colours, in every size, and changes live when the tone is saved.</summary>
-    [Fact]
-    public Task Dashboard_john_follows_the_tone() => Session.Dispatch(() =>
-    {
-        MainWindow.Motion = false;
-        try
-        {
-            var now = new DateTime(2026, 12, 17, 20, 30, 0);
-            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
-            {
-                History = DashboardFixture.HistoryWithPast(now), Clock = () => now, GameRunning = true,
-                PlaySessions = [new(now.AddMinutes(-41), now)],
-            };
-            vm.Refresh();
-            foreach (var tone in Enum.GetValues<CoachTone>())
-            {
-                vm.Settings = vm.Settings with { CoachTone = tone };
-                foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
-                {
-                    var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"dashboard {tone} {size}");
-                    Assert.Equal(tone, HeaderJohn(w).Tone);
-                    Assert.Equal("watching", HeaderJohn(w).Reaction);
-                    Keep(w, $"dashboard-tone-{tone.ToString().ToLowerInvariant()}-{size}");
-                    w.Close();
-                }
-            }
-
-            var open = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
-            open.Show();
-            vm.Settings = vm.Settings with { CoachTone = CoachTone.Honest };
-            Assert.Equal(CoachTone.Honest, HeaderJohn(open).Tone);
-            vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // saved from Settings while the window is open
-            Assert.Equal(CoachTone.Savage, HeaderJohn(open).Tone);
-            open.Close();
-        }
-        finally { MainWindow.Motion = true; }
-    }, CancellationToken.None);
-
-    /// <summary>With a take on screen John's face follows the result (the 20:24 loss) and his colours follow the tone.</summary>
+    /// <summary>With a take on screen the saved coach's face follows the result: disappointed at the 20:24 loss, never laughing.</summary>
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Savage)]
-    public Task Dashboard_take_wears_the_tone(CoachTone tone) => Session.Dispatch(() =>
+    [InlineData(CoachId.John)]
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.Jason)]
+    [InlineData(CoachId.Vanessa)]
+    [InlineData(CoachId.Yuki)]
+    [InlineData(CoachId.Tm8)]
+    public Task A_take_shows_the_saved_coach(CoachId coach) => Session.Dispatch(() =>
     {
         MainWindow.Motion = false;
         try
         {
             var now = new DateTime(2026, 12, 17, 20, 30, 0);
             var clock = now;
-            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x", CoachTone = tone })
+            var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x", Coach = coach, CoachFirstName = "" })
             {
                 History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
                 PlaySessions = [new(now.AddMinutes(-41), now)],
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
-                AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+                AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
             };
             for (var i = 0; i < Tonight.Length; i++)
             {
@@ -457,18 +384,17 @@ public partial class ScreenshotTests
             clock = now;
             vm.Refresh();
             Assert.True(vm.HeroTakes);
-            Assert.Equal("roast", vm.HeroPose);
-            Assert.Equal($"roast-{tone.ToString().ToLowerInvariant()}", vm.JohnReaction);
+            Assert.Equal((coach == CoachId.John ? "unimpressed" : "roast", "loss"), (vm.HeroPose, vm.JohnReaction));
 
-            foreach (var (size, width, full) in new[] { ("960x680", 960.0, false), ("720x680", 720.0, false), ("960-full", 960.0, true), ("720-full", 720.0, true) })
+            foreach (var (size, width) in new[] { ("960x680", 960.0), ("720x680", 720.0) })
             {
-                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"take {tone} {size}");
-                Assert.Equal(tone, HeaderJohn(w).Tone);
-                Assert.Equal(vm.JohnReaction, HeaderJohn(w).Reaction);
-                Keep(w, $"dashboard-take-{tone.ToString().ToLowerInvariant()}-{size}");
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, false, $"take {coach} {size}");
+                Assert.Equal((coach, "loss"), (HeaderJohn(w).Coach, HeaderJohn(w).Reaction));
+                Keep(w, $"talk-take-{coach.ToString().ToLowerInvariant()}-{size}");
                 w.Close();
             }
         }
         finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
+
 }

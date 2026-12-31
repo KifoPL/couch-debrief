@@ -4,7 +4,6 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using CouchDebrief.App.ViewModels;
-using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
@@ -26,12 +25,13 @@ public static class ChatGptCoach
     }
 
     /// <summary>
-    /// Asks the plan with the system and user prompt and returns the cleaned take. Throws <see cref="CoachTakeException"/>: a used-up
+    /// Asks the plan with the system and user prompt and returns the reply as it came (<see cref="CoachClient"/> cleans it). Throws <see cref="CoachTakeException"/>: a used-up
     /// plan is UsedUp, a sign-in OpenAI turned down BadKey, a rate limit RateLimited, anything else Failed. Never switches to a key.
+    /// <paramref name="soFar"/> gets the raw text so far with every piece, on any thread.
     /// </summary>
-    public static async Task<string> AskAsync(HttpClient http, string access, string system, string user, CancellationToken ct)
+    public static async Task<string> AskAsync(HttpClient http, string access, string system, string user, CancellationToken ct, Action<string>? soFar = null)
     {
-        try { return CoachPrompt.Clean(await SendAsync(http, access, system, user, ct)) is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed); }
+        try { return await SendAsync(http, access, system, user, ct, soFar); }
         catch (ApiException e) { throw Classify(e); }
     }
 
@@ -85,7 +85,7 @@ public static class ChatGptCoach
 
     /// <summary>The model's reply text. Throws <see cref="ApiException"/> for an error status or a failed stream,
     /// <see cref="CoachTakeException"/> (Failed) for a stream that ends without completing.</summary>
-    static async Task<string> SendAsync(HttpClient http, string access, string system, string user, CancellationToken ct)
+    static async Task<string> SendAsync(HttpClient http, string access, string system, string user, CancellationToken ct, Action<string>? soFar = null)
     {
         var model = await ModelAsync(http, access, ct);
         var body = new JsonObject
@@ -103,16 +103,14 @@ public static class ChatGptCoach
         if (!response.IsSuccessStatusCode) throw await ErrorAsync(response, ct);
 
         var text = new System.Text.StringBuilder();
-        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
-        while (await reader.ReadLineAsync(ct) is { } line)
+        await foreach (var e in EventStream.ReadAsync(await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false), ct).ConfigureAwait(false))
         {
-            if (!line.StartsWith("data:", StringComparison.Ordinal)) continue;
-            JsonNode? e;
-            try { e = JsonNode.Parse(line[5..].Trim()); }
-            catch (JsonException) { throw new CoachTakeException(TakeState.Failed); }
             switch ((string?)e?["type"])
             {
-                case "response.output_text.delta": text.Append((string?)e!["delta"]); break;
+                case "response.output_text.delta":
+                    text.Append((string?)e!["delta"]);
+                    soFar?.Invoke(text.ToString());
+                    break;
                 case "response.completed": return text.ToString();
                 case "response.failed": throw Error((int)response.StatusCode, e!["response"]);
                 case "error": throw Error((int)response.StatusCode, e);

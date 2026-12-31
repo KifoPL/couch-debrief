@@ -1,0 +1,58 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" x:Class="CouchDebrief.App.Views.AskHero" x:DataType="vm:MainViewModel">
+    <UserControl.Styles>
+        <Style Selector="Button.send">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="disc" Background="{StaticResource ShellBrush}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="16" Width="32" Height="32">
+                        <Path Name="arrow" Data="M6,12 L6,0 M0,6 L6,0 L12,6" Stroke="{StaticResource InkBrush}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                              Width="13" Height="13" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.send:disabled /template/ Border#disc"><Setter Property="Background" Value="{StaticResource SeamBrush}" /></Style>
+        <Style Selector="Button.send:disabled /template/ Path#arrow"><Setter Property="Stroke" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="Button.send:focus-visible /template/ Border#disc"><Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" /></Style>
+        <!-- A pill like Settings' buttons; the ring is the one every control here has. -->
+        <Style Selector="TextBox.ask">
+            <Setter Property="Foreground" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="pill" Background="{StaticResource RoomBrush}" BorderBrush="{StaticResource LossBrush}" BorderThickness="1" CornerRadius="21" Height="42">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <ScrollViewer Name="PART_ScrollViewer" Margin="18,0,8,0" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
+                                <Panel>
+                                    <TextBlock Text="{TemplateBinding PlaceholderText}" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
+                                               IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                                    <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}" CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
+                                                   SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretBrush="{StaticResource PaperBrush}"
+                                                   SelectionForegroundBrush="{StaticResource PaperBrush}" VerticalAlignment="Center">
+                                        <TextPresenter.SelectionBrush><SolidColorBrush Color="{StaticResource ShellShadeColor}" /></TextPresenter.SelectionBrush>
+                                    </TextPresenter>
+                                </Panel>
+                            </ScrollViewer>
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding InnerRightContent}" Margin="0,0,4,0" VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TextBox.ask:focus /template/ Border#pill"><Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" /><Setter Property="BorderThickness" Value="2" /></Style>
+    </UserControl.Styles>
+
+    <StackPanel IsVisible="{Binding AskShows}">
+        <TextBox Name="Box" Classes="ask" TextChanged="OnTextChanged" IsVisible="{Binding CanAsk}" Text="{Binding Question}" MaxLength="{x:Static vm:MainViewModel.MaxQuestion}" PlaceholderText="{Binding AskHint}"
+                 CaretBlinkInterval="{Binding CaretBlink}" AutomationProperties.Name="{Binding AskHint}">
+            <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding SendQuestionCommand}" /></TextBox.KeyBindings>
+            <TextBox.InnerRightContent>
+                <Button Classes="send" Command="{Binding SendQuestionCommand}" Click="OnPressed" AutomationProperties.Name="Ask" />
+            </TextBox.InnerRightContent>
+        </TextBox>
+        <!-- No AI yet: the field's place says how to get one. -->
+        <WrapPanel ItemSpacing="12" IsVisible="{Binding AskNeedsSetup}">
+            <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding AskSetupLine}" />
+            <Button Classes="link" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
+        </WrapPanel>
+    </StackPanel>
+</UserControl>

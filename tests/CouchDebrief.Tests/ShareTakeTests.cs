@@ -35,7 +35,8 @@ public sealed class ShareTakeTests
     public async Task Copy_puts_the_take_the_score_and_the_site_on_the_clipboard_without_a_name()
     {
         var (vm, entry, copied) = Taken();
-        Assert.True(vm.HeroCanShare);
+        Assert.NotNull(vm.HeroShare);
+        Assert.True(Assert.IsType<TalkTake>(vm.Newest()).CanShare);
         await vm.CopyTakeCommand.ExecuteAsync(entry);
         var text = Assert.Single(copied);
         Assert.Equal("“Two double commits in the last minute. Let them go first.”\nLoss 2–3\nCouch Debrief, couchdebrief.com", text);
@@ -47,17 +48,20 @@ public sealed class ShareTakeTests
     public void Nothing_to_share_without_a_take()
     {
         var vm = new MainViewModel(new Settings()) { Clock = () => Now };
-        Assert.False(vm.HeroCanShare);
+        vm.Refresh();
+        Assert.Null(vm.HeroShare);
+        Assert.IsType<TalkNow>(Assert.Single(vm.Talk));
     }
 
     [Fact]
     public Task The_card_is_1200_by_630() => ScreenshotTests.Session.Dispatch(() =>
     {
         var (vm, _, _) = Taken();
-        using var card = ShareCard.Render(vm.HeroShare!, CoachVariant.He, CoachTone.Honest, "John Debrief");
+        using var card = ShareCard.Render(vm.HeroShare!, CoachId.John, "John Debrief");
         Assert.Equal(ShareCard.Width, card.PixelSize.Width);
         Assert.Equal(ShareCard.Height, card.PixelSize.Height);
-        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { Length: > 0 } dir)
-            card.Save(Path.Combine(dir, "share-card-take.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+        if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is not { Length: > 0 } dir) return;
+        Directory.CreateDirectory(dir);
+        card.Save(Path.Combine(dir, "share-card-take.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
     }, CancellationToken.None);
 }

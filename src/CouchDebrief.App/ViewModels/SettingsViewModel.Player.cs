@@ -63,7 +63,7 @@ public partial class SettingsViewModel
     public string LookingLine => $"{CoachFirst} is looking for you in your replays…";
     public string NoReplaysLine => $"Save a replay in Rocket League and {CoachFirst} finds you in it.";
 
-    partial void OnCoachFirstNameChanged(string value) { OnPropertyChanged(nameof(LookingLine)); OnPropertyChanged(nameof(NoReplaysLine)); }
+    partial void OnCoachFirstNameChanged(string value) { OnPropertyChanged(nameof(LookingLine)); OnPropertyChanged(nameof(NoReplaysLine)); NameTiles(); }
 
     void InitPlayer(Settings s)
     {

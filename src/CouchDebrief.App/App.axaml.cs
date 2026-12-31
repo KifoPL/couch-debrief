@@ -18,17 +18,24 @@ public partial class App : Application
     readonly ChatGptAuth _chatGpt;
     volatile bool _gptLimit; // the last ChatGPT take hit the plan's limit; Settings says so until a take goes through
     readonly SemaphoreSlim _refreshing = new(1, 1); // a refresh retires the old token pair: never two at once
-    MainViewModel? _vm;
+    internal MainViewModel? _vm;
     double _textScale = 1; // Windows' text size, applied to every window
     bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
-    SettingsWindow? _settingsWindow;
+    internal SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
     // The scan of older replays: the folder it reads, cancelled by a folder swap or a new player pick.
-    (GameDefinition Game, CancellationToken FolderToken)? _watched;
+    internal (GameDefinition Game, CancellationToken FolderToken)? _watched;
     CancellationTokenSource? _scan;
-    Task _backfill = Task.CompletedTask;
+    internal Task _backfill = Task.CompletedTask;
+    // The replay parser, which tests replace: whether it is there, who "you" are in a replay, and your numbers in it.
+    internal Func<bool> CanRead = () => RocketLeague.Rrrocket.IsAvailable;
+    internal Func<string, CancellationToken, Task<string?>> FindPlayer = (path, ct) => RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
+    internal Func<string, string, CancellationToken, Task<RocketLeague.RocketLeagueMetrics?>> ReadReplay = RocketLeague.ReplayAnalyzer.AnalyzeAsync;
     (string Folder, IReadOnlyList<RocketLeague.PlayerIdentity.Candidate> Players)? _candidates; // last read, shown while re-reading (~2 s)
+    // Rocket League's live events: connected only while the game runs and a feature needs them. Tests replace the setup.
+    internal readonly RocketLeague.StatsApiClient _statsApi = new();
+    internal Func<Settings, RocketLeague.StatsApiSetup> StatsApiSetup = s => new(RocketLeague.RocketLeague.StatsApiFile(s.ReplayFolderOverride));
     volatile bool _detecting; // the scan is working out who the player is; an open Settings window says "looking"
 
     public App()
@@ -43,7 +50,7 @@ public partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            MainWindow.Motion = WindowsAnimations(); // off: John holds still, takes appear without the fade
+            MainWindow.Motion = WindowsAnimations(); // off: John holds still
             Accessibility.ApplyContrast(this);
             _textScale = Accessibility.TextScale();
             var settings = Settings.Load();
@@ -52,7 +59,13 @@ public partial class App : Application
             StartupRegistration.Apply(settings.StartWithWindows, _installed);
 
             _playLog = PlayLog.Load();
+            _playLog.Log = Log;
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
+            history.Log = Log;
+            var words = RocketLeague.FileDebriefStore.Load(settings.PlayerId);
+            words.Log = Log;
+            var goal = RocketLeague.GoalStore.Load(settings.PlayerId);
+            goal.Log = Log;
             var installer = new CopilotInstaller(CopilotCoach.RuntimeRoot, CopilotPackage.Pinned);
             CopilotCoach.RuntimeExe = installer.Exe;
             var runtime = new CopilotRuntime
@@ -70,20 +83,28 @@ public partial class App : Application
             {
                 Runtime = runtime,
                 SaveSettings = () => _vm!.Settings.Save(),
+                ApplySettings = ApplySettings,
                 // Only an installed copy can update; a run from source shows its version and nothing else.
                 CheckUpdate = updater.IsInstalled ? updater.Check : null,
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
                 ApplyUpdate = updater.ApplyAndRestart,
                 AppVersion = updater.Version,
-                OpenSettings = () => ShowSettings(coach: _vm!.NeedsKey),
-                OpenSettingsOnKey = () => { ShowSettings(coach: true); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                OpenSettings = OpenSettings,
+                OpenSettingsOnKey = OpenSettingsOnKey,
                 ApplyStartup = on => { _vm!.Settings.Save(); StartupRegistration.Apply(on, _installed); },
                 Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
-                AskCoach = (game, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt),
-                AskSession = (session, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
+                AskCoach = (game, soFar, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt, soFar),
+                AskSession = (session, soFar, ct) => CoachClient.AskSessionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), session, ct,
+                    AskCopilot, AskChatGpt, _vm.GoalFix, soFar),
+                AskGoal = (goal, ct) => CoachClient.AskGoalAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), goal, ct,
                     AskCopilot, AskChatGpt),
-                Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
-                GameStartedAt = RocketLeagueStartedAt,
+                AskQuestion = (question, earlier, soFar, ct) => CoachClient.AskQuestionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), _vm.Facts(), earlier,
+                    question, ct, AskCopilot, AskChatGpt, soFar),
+                Debriefs = words,
+                SavedGoal = goal,
+                GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
+                OpenReplay = OpenReplay,
+                Rescan = Scan,
                 ReplayPath = file => System.IO.Path.Combine(RocketLeague.RocketLeague.Definition(_vm!.Settings.ReplayFolderOverride).ReplayFolder, file),
             };
             _vm.PlaySessions = _playLog.Sessions;
@@ -99,6 +120,8 @@ public partial class App : Application
             {
                 if (running) _playLog.Begin(DateTime.Now); else _playLog.Stop(DateTime.Now);
                 _vm.GameRunning = running;
+                if (!running) RepairStatsApi();
+                SyncStatsApi();
             });
             // Keeps the open play session's end current and lines like "finished 2 minutes ago" fresh.
             DispatcherTimer.Run(() =>
@@ -107,6 +130,9 @@ public partial class App : Application
                 _vm.Refresh();
                 return true;
             }, TimeSpan.FromMinutes(1));
+            watcher.ReplayAppeared += (_, written) => Dispatcher.UIThread.Post(() => Remind(r => r.FileLanded(written)));
+            _statsApi.EventReceived += news => Dispatcher.UIThread.Post(() => OnStatsApiEvent(news));
+            _statsApi.StatusChanged += status => Dispatcher.UIThread.Post(() => OnStatsApiStatus(status));
             watcher.ReplaySaved += path => Dispatcher.UIThread.Post(() => _vm.OnReplaySaved(path, _cts.Token));
             // Each folder gets the startup scan of its older replays (see Scan).
             watcher.Started += (g, ct) => { _watched = (g, ct); Scan(); };
@@ -114,8 +140,9 @@ public partial class App : Application
             // A replay folder changed in Settings swaps the watcher; same folder keeps it.
             _vm.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(MainViewModel.Settings))
-                    watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
+                if (e.PropertyName != nameof(MainViewModel.Settings)) return;
+                watcher.Watch(RocketLeague.RocketLeague.Definition(_vm.Settings.ReplayFolderOverride));
+                SyncStatsApi();
             };
 
             _vm.FetchRuntimeIfNeeded(); // signed in to Copilot from before it was a download of its own
@@ -130,7 +157,7 @@ public partial class App : Application
     /// Asks the player's Copilot plan with the saved token. A token running low is refreshed first and the new pair saved
     /// (encrypted, like the key); a token GitHub won't refresh reads as signed out.
     /// </summary>
-    async Task<string> AskCopilot(string system, string user, CancellationToken ct)
+    async Task<string> AskCopilot(string system, string user, Action<string>? soFar, CancellationToken ct)
     {
         CopilotToken token;
         await _refreshing.WaitAsync(ct);
@@ -150,7 +177,7 @@ public partial class App : Application
             }
         }
         finally { _refreshing.Release(); }
-        return await CopilotCoach.AskAsync(token, system, user, ct);
+        return await CopilotCoach.AskAsync(token, system, user, ct, soFar: soFar);
     }
 
     /// <summary>
@@ -158,7 +185,7 @@ public partial class App : Application
     /// (encrypted, like the key); a connection OpenAI won't refresh reads as signed out. A take at the plan's limit is remembered for
     /// Settings; the next one that goes through clears it.
     /// </summary>
-    async Task<string> AskChatGpt(string system, string user, CancellationToken ct)
+    async Task<string> AskChatGpt(string system, string user, Action<string>? soFar, CancellationToken ct)
     {
         ChatGptToken token;
         await _refreshing.WaitAsync(ct);
@@ -174,7 +201,7 @@ public partial class App : Application
         finally { _refreshing.Release(); }
         try
         {
-            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct);
+            var take = await ChatGptCoach.AskAsync(_http, token.Access, system, user, ct, soFar);
             _gptLimit = false;
             return take;
         }
@@ -189,12 +216,31 @@ public partial class App : Application
         return new ChatGptAccount(email, token);
     }
 
-    async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
+    /// <summary>Reads a replay just saved. When the scan of the older ones got nowhere, each of these gives it one more try.</summary>
+    internal async Task<RocketLeague.RocketLeagueMetrics?> AnalyzeAsync(string path, CancellationToken ct)
+    {
+        try { return await ReadLiveAsync(path, ct); }
+        finally
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                // Posted again: a scan that has only just finished tells how it went first.
+                if (_backfill.IsCompleted) Dispatcher.UIThread.Post(ScanIfUnread);
+            });
+        }
+    }
+
+    void ScanIfUnread()
+    {
+        if (!_vm!.HistoryRead && _vm.Settings.PlayerId is not null && _backfill.IsCompleted) Scan();
+    }
+
+    async Task<RocketLeague.RocketLeagueMetrics?> ReadLiveAsync(string path, CancellationToken ct)
     {
         var id = _vm!.Settings.PlayerId;
         if (id is null)
         {
-            id = await RocketLeague.PlayerIdentity.FindAsync(path, ct: ct);
+            id = await FindPlayer(path, ct);
             if (id is null) return null;
             var found = id;
             var picked = await Dispatcher.UIThread.InvokeAsync(() =>
@@ -202,6 +248,7 @@ public partial class App : Application
                 if (_vm.Settings.PlayerId is { } meanwhile) return meanwhile; // picked in Settings while this ran
                 _vm.History.SetPlayer(found);
                 _vm.Debriefs.SetPlayer(found);
+                _vm.SavedGoal.SetPlayer(found);
                 _vm.Settings = _vm.Settings with { PlayerId = found, DetectedPlayerId = found };
                 _vm.Settings.Save();
                 _ = LoadPlayersAsync(); // an open Settings window shows who was found
@@ -209,14 +256,14 @@ public partial class App : Application
             });
             id = picked;
         }
-        return await RocketLeague.ReplayAnalyzer.AnalyzeAsync(path, id, ct);
+        return await ReadReplay(path, id, ct);
     }
 
     /// <summary>
     /// Starts the scan of the watched folder's older replays for the current player. A new scan cancels the previous
     /// one and waits for it, so two scans never write the history at once. History dedupes replays it already knows.
     /// </summary>
-    void Scan()
+    internal void Scan()
     {
         if (_watched is not var (game, folderToken) || _vm is null) return;
         _scan?.Cancel(); // not disposed: the scan still finishing may hold its token
@@ -224,6 +271,7 @@ public partial class App : Application
         var ct = _scan.Token;
         var previous = _backfill;
         var history = _vm.History;
+        Dispatcher.UIThread.Post(() => _vm.HistoryRead = false);
         _backfill = Task.Run(async () =>
         {
             await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -237,22 +285,35 @@ public partial class App : Application
     /// </summary>
     async Task BackfillAsync(GameDefinition game, RocketLeague.GameHistory history, CancellationToken ct)
     {
+        var (completed, waits) = (false, false);
         try
         {
             var folder = game.ReplayFolder;
-            if (!Directory.Exists(folder) || !RocketLeague.Rrrocket.IsAvailable) return;
+            if (!Directory.Exists(folder)) return; // a drive or Documents that is away for now: the next saved replay starts another scan
+            if (!CanRead()) { completed = true; return; } // nothing to read is all read
             var files = new DirectoryInfo(folder).GetFiles(game.ReplayFilter)
                 .Where(f => f.LastWriteTime > DateTime.Now.AddDays(-120))
                 .OrderByDescending(f => f.LastWriteTimeUtc)
                 .ToList();
-            if (files.Count == 0) return;
+            // Games read before the counting changed or "Show me" came, of any age; the ones read below are new and already right.
+            Task<bool> Recount(string player)
+            {
+                Dispatcher.UIThread.Post(() => _vm!.Scan = null); // the new replays are in; this part shows no progress
+                return history.RecountAsync(folder, (path, c) => ReadReplay(path, player, c), () => Dispatcher.UIThread.Post(() => { Landed(); _vm!.ShowRecounted(); }), ct,
+                    busy: () => _vm!.GameRunning && (waits = true)); // no lag in a match for old numbers
+            }
+            if (files.Count == 0)
+            {
+                completed = _vm!.Settings.PlayerId is not { } known || await Recount(known);
+                return;
+            }
             var unread = files.Count(f => !history.Knows(f.Name));
 
             var id = _vm!.Settings.PlayerId;
             if (id is null)
             {
                 _detecting = true;
-                try { id = await RocketLeague.PlayerIdentity.FindAsync(files[0].FullName, ct: ct); }
+                try { id = await FindPlayer(files[0].FullName, ct); }
                 finally
                 {
                     _detecting = false;
@@ -273,30 +334,41 @@ public partial class App : Application
             ct.ThrowIfCancellationRequested(); // a pick meanwhile cancelled this scan: leave the history to the new one
             history.SetPlayer(id);
             _vm.Debriefs.SetPlayer(id);
+            _vm.SavedGoal.SetPlayer(id);
 
-            var added = 0;
+            var (added, gone) = (0, false);
             if (unread > 0) Dispatcher.UIThread.Post(() => _vm.Scan = (0, unread));
             foreach (var f in files.Where(f => !history.Knows(f.Name)))
             {
                 ct.ThrowIfCancellationRequested();
                 try
                 {
-                    var played = await RocketLeague.ReplayAnalyzer.AnalyzeAsync(f.FullName, id, ct);
+                    var played = await ReadReplay(f.FullName, id, ct);
                     ct.ThrowIfCancellationRequested();
                     // a new pick may have moved the history to someone else meanwhile: then these writes are dropped
                     if (played is not null) history.Add(played, f.LastWriteTimeUtc);
                     else history.Skip(f.Name, id);
                 }
-                catch (Exception e) when (e is not OperationCanceledException) { history.Skip(f.Name, id); }
+                catch (Exception e) when (e is not OperationCanceledException) { if (File.Exists(f.FullName)) history.Skip(f.Name, id); else gone = true; }
                 var done = ++added;
                 Dispatcher.UIThread.Post(() => _vm.Scan = (done, unread));
                 if (done % 10 == 0) { history.Save(); Dispatcher.UIThread.Post(Landed); }
             }
             history.Save();
             Dispatcher.UIThread.Post(Landed);
+            completed = await Recount(id) && !gone; // when not, the next saved replay starts another scan
         }
         catch (OperationCanceledException) { }
-        finally { Dispatcher.UIThread.Post(() => _vm!.Scan = null); }
+        finally
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                var last = !ct.IsCancellationRequested; // cancelled since: a newer scan is on its way
+                if (last) _vm!.RecountWaits = waits;
+                _vm!.EndScan(completed && last);
+                _vm.RecountIfClosed(); // it closed again meanwhile
+            });
+        }
     }
 
     /// <summary>Games the scan just read: the dashboard, and a session resumed mid-game gets the ones played while the app was closed.</summary>
@@ -306,8 +378,8 @@ public partial class App : Application
         _vm.CatchUp();
     }
 
-    /// <summary>When Rocket League started; now if it runs but its start time cannot be read; null when it is not running.</summary>
-    static DateTime? RocketLeagueStartedAt()
+    /// <summary>When Rocket League started; <paramref name="unreadable"/> if it runs but its start time cannot be read; null when it is not running.</summary>
+    static DateTime? RocketLeagueStartedAt(DateTime unreadable)
     {
         var running = System.Diagnostics.Process.GetProcessesByName("RocketLeague");
         try
@@ -315,10 +387,27 @@ public partial class App : Application
             return running.Length == 0 ? null : running.Min(p =>
             {
                 try { return p.StartTime; }
-                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return DateTime.Now; }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or NotSupportedException) { return unreadable; }
             });
         }
         finally { foreach (var p in running) p.Dispose(); }
+    }
+
+    /// <summary>Connects to the game's live events while it runs and a feature needs them, and stops otherwise.</summary>
+    internal void SyncStatsApi()
+    {
+        var setup = StatsApiSetup(_vm!.Settings);
+        if (_vm.GameRunning && setup.Needed(_vm.Settings)) _statsApi.Start(setup.Port);
+        else _statsApi.Stop();
+        if (!_vm.GameRunning || !_vm.Settings.SaveReminder) _reminder?.Reset();
+        ShowStatsApi();
+    }
+
+    /// <summary>The game closed: writes the live events' setting again if the game lost it, or puts the old one back if that failed before.</summary>
+    internal void RepairStatsApi()
+    {
+        var now = _vm!.Settings;
+        (_, _vm.Settings) = StatsApiSetup(now).Apply(now, now, SaveSettings);
     }
 
     void ShowMainWindow()
@@ -345,13 +434,22 @@ public partial class App : Application
         TrayHint.Show();
     }
 
-    void ShowSettings() => ShowSettings(coach: false);
+    /// <summary>The main window's way in. No AI yet, or it turned the player down: Settings opens where that is put right.</summary>
+    internal void OpenSettings() => ShowSettings(_vm!.NeedsKey || _vm.Latest?.TakeState == TakeState.BadKey || _vm.SummaryState == TakeState.BadKey
+        || _vm.Turn?.State == TakeState.BadKey ? SettingsSection.Ai : null);
 
-    /// <summary>Opens Settings; <paramref name="coach"/> scrolls to the AI coach section (from "Set up the coach").</summary>
-    void ShowSettings(bool coach)
+    /// <summary>"Use an API key": the AI connection with OpenAI picked.</summary>
+    internal void OpenSettingsOnKey()
+    {
+        ShowSettings(SettingsSection.Ai);
+        _settingsVm?.GptUseKeyCommand.Execute(null);
+    }
+
+    /// <summary>Opens Settings; with a <paramref name="section"/> it opens there ("Set up the coach"), else on the first one, or as it was when already open.</summary>
+    void ShowSettings(SettingsSection? section = null)
     {
         if (_vm is null) return;
-        if (_settingsWindow is { } open) { open.Activate(); if (coach) open.ShowCoach(); return; }
+        if (_settingsWindow is { } open) { open.Activate(); if (section is { } there) open.Show(there); return; }
         // Settings from before PlayerName: take the name from a game already read for this player.
         if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.AllGames().MaxBy(g => g.Date)?.Me is { } name)
         {
@@ -362,6 +460,7 @@ public partial class App : Application
         var vm = new SettingsViewModel(_vm.Settings, () => _vm.Settings)
         {
             Updates = _vm,
+            PlayReminder = PlayReminder, Log = Log,
             Runtime = _vm.Runtime,
             RequestCode = _github.RequestCodeAsync,
             AwaitApproval = _github.AwaitApprovalAsync,
@@ -372,9 +471,8 @@ public partial class App : Application
         _settingsVm = vm;
         _settingsWindow = new SettingsWindow { DataContext = vm };
         Accessibility.ScaleText(_settingsWindow, _textScale);
-        vm.Saved += saved =>
+        vm.Saved += saved => // already on disk, see ApplySettings
         {
-            saved.Save();
             StartupRegistration.Apply(saved.StartWithWindows, _installed);
             if (saved.ChatGptTokenProtected != _vm.Settings.ChatGptTokenProtected) _gptLimit = false; // a new sign-in starts with no limit known
             var newPlayer = saved.PlayerId is { } id && id != _vm.Settings.PlayerId;
@@ -383,6 +481,7 @@ public partial class App : Application
                 _scan?.Cancel(); // the old player's scan stops before the history is cleared
                 _vm.History.SetPlayer(saved.PlayerId!);
                 _vm.Debriefs.SetPlayer(saved.PlayerId!); // takes and summaries were the old player's
+                _vm.SavedGoal.SetPlayer(saved.PlayerId!); // so was the goal
             }
             _vm.Settings = saved; // a new folder swaps the watcher, which scans it
             if (newPlayer)
@@ -396,7 +495,7 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
         _ = LoadPlayersAsync();
         _settingsWindow.Show();
-        if (coach) _settingsWindow.ShowCoach();
+        if (section is { } first) _settingsWindow.Show(first);
     }
 
     /// <summary>Fills the open Settings window's "You" section from the recent replays; again when detection lands.</summary>
@@ -438,14 +537,14 @@ public partial class App : Application
 
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
-    void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
+    internal void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
 
-    /// <summary>Tray "Check for updates": checks now and opens Settings, whose Version section shows the answer.</summary>
-    void OnCheckUpdatesClicked(object? sender, EventArgs e)
+    /// <summary>Tray "Check for updates": checks now and opens Settings, whose App section shows the answer.</summary>
+    internal void OnCheckUpdatesClicked(object? sender, EventArgs e)
     {
         if (_vm is null) return;
         _ = _vm.CheckNowCommand.ExecuteAsync(null);
-        ShowSettings();
+        ShowSettings(SettingsSection.App);
     }
 
     void OnQuitClicked(object? sender, EventArgs e)

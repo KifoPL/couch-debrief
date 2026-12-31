@@ -22,7 +22,7 @@ public class SessionSummaryTests
     {
         public readonly List<SessionVsUsual> Asked = [];
         public Func<SessionVsUsual, CancellationToken, Task<string>> Answer = (_, _) => Task.FromResult("One win, two losses. Set it up first.");
-        public Task<string> Ask(SessionVsUsual s, CancellationToken ct) { Asked.Add(s); return Answer(s, ct); }
+        public Task<string> Ask(SessionVsUsual s, Action<string> soFar, CancellationToken ct) { Asked.Add(s); return Answer(s, ct); }
     }
 
     static MainViewModel Vm(Coach coach, Settings? settings = null, GameHistory? history = null, IDebriefStore? store = null,
@@ -31,7 +31,7 @@ public class SessionSummaryTests
         Clock = () => Now,
         History = history ?? DashboardFixture.History(Now.AddDays(-1)),
         Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
-        AskCoach = (_, _) => Task.FromResult("Sit back."),
+        AskCoach = (_, _, _) => Task.FromResult("Sit back."),
         AskSession = coach.Ask,
         Debriefs = store ?? new InMemoryDebriefStore(),
         OpenSettings = openSettings,
@@ -102,7 +102,7 @@ public class SessionSummaryTests
         Assert.True(vm.HasSummary);
         Assert.Equal((1, 2), (vm.Summary!.Wins, vm.Summary.Losses));
         Assert.Equal(TakeState.Pending, vm.SummaryState);
-        Assert.True(vm.HeroPending);
+        Assert.True(vm.Newest() is TalkSummary { Ready: false, Moves: true });
         Assert.Equal("John is going over tonight…", vm.HeroNote);
         Assert.Same(vm.Summary, Assert.Single(coach.Asked));
 
@@ -110,7 +110,7 @@ public class SessionSummaryTests
         await Task.Yield();
         Assert.Equal([TakeState.Pending, TakeState.Ready], seen);
         Assert.Equal("One win, two losses. Set it up first.", vm.SummaryTake);
-        Assert.Equal(vm.SummaryTake, vm.HeroLine);
+        Assert.Equal(vm.SummaryTake, Assert.IsType<TalkSummary>(vm.Newest()).Text);
         Assert.True(vm.HeroSpeaks);
         Assert.Equal("unimpressed", vm.HeroPose); // more losses than wins
         Assert.Equal("Tonight: 1 W · 2 L in 15 min.", vm.HeroNote); // no play log: the three games' lengths
@@ -150,7 +150,7 @@ public class SessionSummaryTests
         Assert.Equal("Set up the coach", vm.HeroAction);
         Assert.NotEmpty(vm.SummaryLine);
 
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
         vm.Settings = WithKey; // the key is added in Settings: John sums up the session now
         Assert.Single(coach.Asked);
@@ -172,7 +172,7 @@ public class SessionSummaryTests
         Assert.Equal(kind, vm.SummaryState);
         Assert.Equal(note, vm.HeroNote);
         Assert.Equal(action, vm.HeroAction);
-        Assert.Equal(vm.Coach, vm.HeroLine);
+        Assert.Equal((false, note, action), (vm.Newest().Ready, vm.Newest().Note, vm.Newest().Action));
     }
 
     [Fact]
@@ -187,13 +187,13 @@ public class SessionSummaryTests
         Assert.Equal("No answer from the AI in 0 seconds.", vm.HeroNote);
 
         coach.Answer = (_, _) => Task.FromResult("One loss. Shoot less.");
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(TakeState.Ready, vm.SummaryState);
         Assert.Equal(2, coach.Asked.Count);
     }
 
     [Fact]
-    public async Task Starting_the_game_again_clears_the_summary_and_starts_a_new_session_list()
+    public async Task Starting_the_game_again_clears_the_summary_and_the_next_saved_game_starts_a_new_list()
     {
         var coach = new Coach();
         var vm = Vm(coach);
@@ -206,13 +206,54 @@ public class SessionSummaryTests
         Assert.False(vm.HasSummary);
         Assert.Null(vm.Summary);
         Assert.False(vm.HeroSession);
-        Assert.Empty(vm.Replays);
-        Assert.Null(vm.Latest);
+        Assert.Equal((2, "Last session"), (vm.Replays.Count, vm.SessionHeader));
 
         await Save(vm, 2);
+        Assert.Equal("This session", vm.SessionHeader);
         vm.GameRunning = false;
         Assert.Equal((0, 1), (vm.Summary!.Wins, vm.Summary.Losses)); // only the game saved since the restart
         Assert.Single(vm.Replays);
+    }
+
+    /// <summary>The last session's games stay on the list after the game starts, but John, the summary and the saved sessions leave them alone.</summary>
+    [Fact]
+    public async Task The_last_sessions_games_count_for_nothing_in_the_new_one()
+    {
+        var coach = new Coach();
+        var store = new InMemoryDebriefStore();
+        var vm = Vm(coach, store: store);
+        await Save(vm, 0, 1);
+        vm.Replays[1].ConcededOpen = true;
+        var cards = vm.Replays.ToList();
+        vm.GameRunning = false;
+        var saved = Assert.Single(store.Sessions());
+
+        foreach (var running in (bool[])[true, false, true]) // started, closed with nothing saved, started once more
+        {
+            vm.GameRunning = running;
+            vm.Refresh();
+            vm.ShowRecounted();
+            Assert.Equal(cards, vm.Replays); // the same cards, so what was open stays open
+            Assert.Equal("Last session", vm.SessionHeader);
+            Assert.True(vm.Replays[1].ConcededOpen);
+            Assert.Null(vm.Latest);
+            Assert.Null(vm.Summary);
+            Assert.Empty(vm.SummaryDots);
+            if (running) Assert.IsType<TalkNow>(vm.Newest());
+            else Assert.True(vm.Newest() is TalkNow or TalkSummary, $"{vm.Newest()}"); // never a game of that session
+            Assert.False(vm.HeroShare is not null || vm.HeroTakes);
+            Assert.DoesNotContain(vm.Talk.OfType<TalkTake>(), t => t.ShowsVerdict || t.LinksBelow);
+            Assert.Equal(running ? "John is watching. Save a replay and he'll have notes." : "John is on the couch until Rocket League starts.", vm.HeroNote);
+            Assert.Equal(running ? JohnState.Watching : JohnState.Idle, vm.JohnState);
+            Assert.Equal(saved, Assert.Single(store.Sessions()));
+            Assert.Single(coach.Asked);
+        }
+
+        await Save(vm, 2);
+        Assert.StartsWith("1 replay this session", vm.Status);
+        vm.GameRunning = false;
+        Assert.Equal(1, vm.Summary!.Games);
+        Assert.Equal([Tonight[2].File], store.Sessions()[^1].Files);
     }
 
     [Fact]
@@ -251,7 +292,7 @@ public class SessionSummaryTests
         {
             Clock = () => Now, History = DashboardFixture.History(Now.AddDays(-1)),
             Analyze = (path, _) => path == "2" ? late.Task : Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
-            AskCoach = (_, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
+            AskCoach = (_, _, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
             GameRunning = true,
         };
         return (vm, late);

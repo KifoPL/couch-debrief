@@ -20,6 +20,11 @@
         <Color x:Key="WinColor">#5CC8CE</Color>
         <Color x:Key="LossColor">#8A85B8</Color>
 
+        <!-- Only a match label wears these: the player's own team in that match. The ink on them has 6.9:1 at least. -->
+        <Color x:Key="TeamBlueColor">#5AA0FF</Color>
+        <Color x:Key="TeamOrangeColor">#FF9F45</Color>
+        <Color x:Key="TeamInkColor">#0E0D1C</Color>
+
         <SolidColorBrush x:Key="RoomBrush" Color="{StaticResource RoomColor}" />
         <SolidColorBrush x:Key="CushionBrush" Color="{StaticResource CushionColor}" />
         <SolidColorBrush x:Key="SeamBrush" Color="{StaticResource SeamColor}" />
@@ -31,6 +36,11 @@
         <SolidColorBrush x:Key="WinBrush" Color="{StaticResource WinColor}" />
         <SolidColorBrush x:Key="LossBrush" Color="{StaticResource LossColor}" />
         <SolidColorBrush x:Key="InkBrush" Color="{StaticResource InkColor}" />
+        <!-- The fill behind the player's words and a label without a team; Seam, but dark in high contrast because text sits on it. -->
+        <SolidColorBrush x:Key="PlayerBrush" Color="{StaticResource SeamColor}" />
+        <SolidColorBrush x:Key="TeamBlueBrush" Color="{StaticResource TeamBlueColor}" />
+        <SolidColorBrush x:Key="TeamOrangeBrush" Color="{StaticResource TeamOrangeColor}" />
+        <SolidColorBrush x:Key="TeamInkBrush" Color="{StaticResource TeamInkColor}" />
 
         <FontFamily x:Key="DisplayFont">avares://CouchDebrief/Assets/fonts#Fredoka</FontFamily>
     </Application.Resources>
@@ -175,6 +185,7 @@
             <Setter Property="Spacing" Value="4" />
         </Style>
         <Style Selector="RadioButton.segment">
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- it draws its own ring -->
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="pill" Background="Transparent" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1"
@@ -201,8 +212,11 @@
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <!-- The goal choices and the send button draw their own ring too. -->
+        <Style Selector="RadioButton.goal, Button.send"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
         <!-- Quiet pill button (Settings, secondary actions): same shape as the period pills. -->
         <Style Selector="Button.quiet">
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- it draws its own ring -->
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>
@@ -234,6 +248,13 @@
         </Style>
         <Style Selector="Button.link:pointerover /template/ Border#line">
             <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
+        </Style>
+        <!-- A way out (End goal, Not now), quieter than the action next to it. -->
+        <Style Selector="Button.link.soft /template/ ContentPresenter">
+            <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
+        </Style>
+        <Style Selector="Button.link.soft:pointerover /template/ Border#line">
+            <Setter Property="BorderBrush" Value="{StaticResource MutedTextBrush}" />
         </Style>
         <Style Selector="Button.link:focus-visible /template/ Border#line">
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />

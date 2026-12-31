@@ -91,10 +91,10 @@ public partial class SettingsViewModel
 
     partial void OnGptStateChanged(ChatGptState value)
     {
-        Error = null;
+        ClearError(SettingsSection.Ai);
         GptFailure = null;
     }
-    partial void OnGptPendingSignOutChanged(bool value) => Error = null;
+    partial void OnGptPendingSignOutChanged(bool value) => ClearError(SettingsSection.Ai);
 
     public bool IsChatGptProvider { get => Provider is { IsChatGpt: true }; set { if (value) Provider = AiProvider.ChatGpt; } }
 

@@ -99,12 +99,12 @@ public class PlayerPickerTests
         var main = new Settings();                              // first start: nobody detected yet
         var settings = new SettingsViewModel(main, () => main); // App.ShowSettings: the user opens Settings right away
         main = main with { PlayerId = Steam, PlayerName = "nightowl_rl" }; // detection lands, saved to disk
-        settings.IsSavage = true;                               // the user changes something unrelated
+        settings.Coach = CoachId.Tm8;                            // the user changes something unrelated
         settings.Saved += s => main = s;                        // App: _vm.Settings = saved
         settings.SaveCommand.Execute(null);
 
         Assert.Equal((Steam, "nightowl_rl", false), (main.PlayerId, main.PlayerName, main.PlayerPicked));
-        Assert.Equal(CoachTone.Savage, main.CoachTone);
+        Assert.Equal(CoachId.Tm8, main.Coach);
     }
 
     // ---- the "You" section ----
@@ -498,7 +498,7 @@ public class PlayerPickerTests
         {
             History = history, Debriefs = new InMemoryDebriefStore(),
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(history.PlayerId == "old" ? game with { PlayerId = "old" } : null),
-            AskCoach = (_, ct) => take.Task.WaitAsync(ct),
+            AskCoach = (_, _, ct) => take.Task.WaitAsync(ct),
         };
         var saving = vm.OnReplaySaved("live.replay");
         while (vm.Latest!.TakeState != TakeState.Pending) await Task.Delay(10); // John is writing the old player's take
@@ -510,7 +510,7 @@ public class PlayerPickerTests
 
         Assert.Null(vm.Latest!.Game);
         Assert.NotEqual(TakeState.Ready, vm.Latest.TakeState);
-        Assert.DoesNotContain("old player's", vm.HeroLine);
+        Assert.DoesNotContain(vm.Talk, t => t.Text.Contains("old player's"));
     }
 
     /// <summary>Regression: a second pick during the re-read for the first one left tonight's replay as "Couldn't find you", never read for the latest player.</summary>
@@ -558,7 +558,7 @@ public class PlayerPickerTests
             History = history,
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(
                 DashboardFixture.Game(new DateTime(2026, 12, 17, 20, int.Parse(path), 0), win: true) with { PlayerId = history.PlayerId }),
-            AskCoach = async (_, _) =>
+            AskCoach = async (_, _, _) =>
             {
                 asked++;
                 most = Math.Max(most, ++running);

@@ -13,9 +13,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <AvaloniaResource Include="Assets\**" Exclude="Assets\john\anim\**" />
-    <!-- John's clips, read by JohnClips without Avalonia's asset loader (so the rig works in plain unit tests). -->
+    <AvaloniaResource Include="Assets\**" Exclude="Assets\john\anim\**;Assets\sounds\**" />
+    <!-- The coaches' clips and looks, read by JohnClips without Avalonia's asset loader (so the rig works in plain unit tests). -->
     <EmbeddedResource Include="Assets\john\anim\clips.json" LogicalName="john-clips.json" />
+    <EmbeddedResource Include="Assets\john\anim\*.json" Exclude="Assets\john\anim\clips.json" LogicalName="%(Filename)-clips.json" />
+    <!-- The reminder's sound, read by Chime off the UI thread. -->
+    <EmbeddedResource Include="Assets\sounds\reminder.wav" LogicalName="reminder.wav" />
     <InternalsVisibleTo Include="CouchDebrief.Tests" />
   </ItemGroup>
 

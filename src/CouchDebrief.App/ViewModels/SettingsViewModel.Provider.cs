@@ -34,15 +34,16 @@ public partial class SettingsViewModel
         {
             if (oldValue is { IsCustom: true }) { _customUrl = AiBaseUrl; _customModel = AiModel; } // coming back to Custom keeps what was typed
             if (newValue.IsCustom) { AiBaseUrl = _customUrl; AiModel = _customModel; }
+            else if (newValue == _savedProvider) { AiBaseUrl = _original.AiBaseUrl; AiModel = _original.AiModel; } // back to the saved one: its own model, not the preset
             else if (!newValue.IsPlan) { AiBaseUrl = newValue.BaseUrl; AiModel = newValue.Model; } // a plan keeps the key setup for coming back
-            Error = null;
+            ClearError(SettingsSection.Ai);
         }
         RaiseProvider();
     }
 
-    partial void OnNewApiKeyChanged(string value) { Error = null; RaiseProvider(); }
+    partial void OnNewApiKeyChanged(string value) { ClearError(SettingsSection.Ai); RaiseProvider(); }
 
-    partial void OnHasStoredKeyChanged(bool value) => RaiseProvider();
+    partial void OnHasStoredKeyChanged(bool value) { ClearError(SettingsSection.Ai); RaiseProvider(); }
 
     void RaiseProvider()
     {

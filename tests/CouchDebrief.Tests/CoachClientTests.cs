@@ -85,19 +85,19 @@ public class CoachClientTests
     }
 
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Savage)]
-    public async Task Sends_the_system_prompt_for_the_saved_tone(CoachTone tone)
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.John)]
+    [InlineData(CoachId.Tm8)]
+    public async Task Sends_the_system_prompt_for_the_saved_coach(CoachId coach)
     {
         var endpoint = new Endpoint(_ => Reply("Sit back."));
         using var http = new HttpClient(endpoint);
 
-        await CoachClient.AskAsync(http, Configured with { CoachTone = tone }, "sk-test", Game, default);
+        await CoachClient.AskAsync(http, Configured with { Coach = coach }, "sk-test", Game, default);
 
         using var json = JsonDocument.Parse(Assert.Single(endpoint.Seen).Body);
         var messages = json.RootElement.GetProperty("messages");
-        var expected = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", tone);
+        var expected = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, Coaches.Of(coach).Name, coach);
         Assert.Equal(expected.System, messages[0].GetProperty("content").GetString());
         Assert.Equal(expected.User, messages[1].GetProperty("content").GetString());
     }
@@ -143,22 +143,22 @@ public class CoachClientTests
     public async Task An_empty_reply_fails() => Assert.Equal(TakeState.Failed, (await Fails(Reply("  \"\" "))).Kind);
 
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Savage)]
-    public async Task The_session_summary_goes_to_the_same_endpoint_in_the_saved_tone(CoachTone tone)
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.Tm8)]
+    public async Task The_session_summary_goes_to_the_same_endpoint_as_the_saved_coach(CoachId coach)
     {
         var endpoint = new Endpoint(_ => Reply(" \"One win, two losses. Set it up first.\" "));
         using var http = new HttpClient(endpoint);
         var session = CouchDebrief.RocketLeague.Baseline.Session([Game], [], TimeSpan.FromMinutes(6));
 
-        var summary = await CoachClient.AskSessionAsync(http, Configured with { CoachTone = tone }, "sk-test", session, default);
+        var summary = await CoachClient.AskSessionAsync(http, Configured with { Coach = coach }, "sk-test", session, default);
 
         Assert.Equal("One win, two losses. Set it up first.", summary);
         var (request, body) = Assert.Single(endpoint.Seen);
         Assert.Equal("https://ai.test/v1/chat/completions", request.RequestUri!.ToString());
         Assert.Equal("Bearer sk-test", request.Headers.Authorization!.ToString());
         using var json = JsonDocument.Parse(body);
-        var expected = CouchDebrief.RocketLeague.CoachPrompt.BuildSession(session, "John", tone);
+        var expected = CouchDebrief.RocketLeague.CoachPrompt.BuildSession(session, Coaches.Of(coach).Name, coach);
         Assert.Equal(expected.System, json.RootElement.GetProperty("messages")[0].GetProperty("content").GetString());
         Assert.Equal(expected.User, json.RootElement.GetProperty("messages")[1].GetProperty("content").GetString());
     }
@@ -192,11 +192,11 @@ public class CoachClientTests
         var endpoint = new Endpoint(_ => throw new InvalidOperationException("no endpoint call with Copilot"));
         using var http = new HttpClient(endpoint);
         var asked = new List<(string System, string User)>();
-        CoachClient.PlanAsk copilot = (system, user, _) => { asked.Add((system, user)); return Task.FromResult("Sit back when you're behind."); };
+        CoachClient.PlanAsk copilot = (system, user, _, _) => { asked.Add((system, user)); return Task.FromResult("Sit back when you're behind."); };
         var settings = Configured with { UseCopilot = true, CopilotTokenProtected = "t" };
 
         Assert.Equal("Sit back when you're behind.", await CoachClient.AskAsync(http, settings, null, Game, default, copilot: copilot));
-        var (system, user) = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", settings.CoachTone);
+        var (system, user) = CouchDebrief.RocketLeague.CoachPrompt.Build(Game, "John", settings.Coach);
         Assert.Equal((system, user), asked.Single());
         Assert.Empty(endpoint.Seen);
     }

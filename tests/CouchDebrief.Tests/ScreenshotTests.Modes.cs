@@ -26,7 +26,7 @@ public partial class ScreenshotTests
         {
             History = history, Clock = () => clock, GameRunning = true, PlaySessions = [new(Now.AddMinutes(-40), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games[int.Parse(path)]),
-            AskSession = (_, _) => Task.FromResult("One win, two losses across two modes. The 3v3 losses were the double commits again."),
+            AskSession = (_, _, _) => Task.FromResult("One win, two losses across two modes. The 3v3 losses were the double commits again."),
         };
         for (var i = 0; i < games.Count; i++)
         {
@@ -49,7 +49,7 @@ public partial class ScreenshotTests
             List<string> pills = [];
             foreach (var (size, width, full) in ModeSizes)
             {
-                var w = Open(() => new MainWindow { DataContext = make() }, width, 680, full, $"{name} {size}");
+                var w = Open(() => { var vm = make(); vm.DashboardOpen = true; return new MainWindow { DataContext = vm }; }, width, 680, full, $"{name} {size}");
                 pills = [.. w.GetVisualDescendants().OfType<Avalonia.Controls.RadioButton>()
                     .Where(r => r.GroupName == "mode" && r.IsEffectivelyVisible).Select(r => (r.IsChecked == true ? "*" : "") + r.Content)];
                 Keep(w, $"modes-{name}-{size}");

@@ -14,7 +14,7 @@ public class CopilotCoachTests
         public Task<string?> LoginAsync(CancellationToken ct) =>
             step == "login" ? throw new InvalidOperationException(message) : Task.FromResult<string?>("example-player");
 
-        public Task<string?> AskAsync(string system, string prompt, CancellationToken ct) =>
+        public Task<string?> AskAsync(string system, string prompt, Action<string>? soFar, CancellationToken ct) =>
             step == "session" ? throw new InvalidOperationException(message) : Task.FromResult<string?>("Sit back when you're behind.");
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;

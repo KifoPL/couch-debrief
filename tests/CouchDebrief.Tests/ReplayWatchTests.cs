@@ -13,7 +13,8 @@ public class ReplayWatchTests
         var created = new List<GameWatcher>();
         var watch = new ReplayWatch(Never, CancellationToken.None, g =>
         {
-            var w = new GameWatcher(g, running, _ => Task.Delay(Timeout.Infinite), TimeSpan.Zero);
+            // Ends with the token, as the wait for the real process does: a stopped watcher that still waits spins on a pool thread for the rest of the run.
+            var w = new GameWatcher(g, running, ct => Task.Delay(Timeout.Infinite, ct), TimeSpan.Zero);
             created.Add(w);
             return w;
         });
@@ -37,14 +38,18 @@ public class ReplayWatchTests
     {
         var oldDir = Directory.CreateTempSubdirectory().FullName;
         var newDir = Directory.CreateTempSubdirectory().FullName;
-        var (watch, created) = Make(() => true);
+        var (watch, created) = Make(() => false); // no real folder watcher: on its own thread it could notice the file first, and the test's Notice would be no news
         using var _ = watch;
         var saved = new List<string>();
         watch.ReplaySaved += saved.Add;
+        var appeared = new List<string>();
+        watch.ReplayAppeared += (path, _) => appeared.Add(path);
 
         watch.Watch(Game(oldDir));
+        created[0].Started(DateTime.UtcNow);
         Assert.True(watch.Watch(Game(newDir)));
         Assert.Equal(2, created.Count);
+        created[1].Started(DateTime.UtcNow);
         Assert.Same(created[1], watch.Current);
 
         var stale = Path.Combine(oldDir, "a.replay");
@@ -58,6 +63,7 @@ public class ReplayWatchTests
         created[1].Flush(later);
 
         Assert.Equal([fresh], saved);
+        Assert.Equal([fresh], appeared);
     }
 
     [Fact]

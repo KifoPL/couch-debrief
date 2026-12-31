@@ -26,6 +26,31 @@ public class PerMatchLayoutTests
         return h;
     }
 
+    /// <summary>The row ends where the card under it ends, also in 1v1, where "Teammate left early" is hidden.</summary>
+    [Theory, InlineData(1, 960), InlineData(1, 720), InlineData(2, 960), InlineData(2, 720)]
+    public Task The_row_ends_at_the_same_right_edge_as_the_next_one(int teamSize, double width) => ScreenshotTests.Session.Dispatch(() =>
+    {
+        MainWindow.Motion = false;
+        try
+        {
+            var vm = new MainViewModel(new Settings()) { Clock = () => GoalFixture.Now, History = GoalFixture.Before(teamSize: teamSize) };
+            vm.Refresh();
+            vm.DashboardOpen = true;
+            Assert.Equal(teamSize > 1, vm.HasMateLeft);
+            var w = new MainWindow { DataContext = vm, Width = width, Height = 900 };
+            w.Show();
+            w.UpdateLayout();
+            double Right(string label)
+            {
+                var card = w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == label && t.Classes.Contains("label")).FindAncestorOfType<Border>()!;
+                return card.TranslatePoint(new Point(card.Bounds.Width, 0), w)!.Value.X;
+            }
+            Assert.Equal(Right("Wins vs losses"), Right(teamSize > 1 ? "Teammate left early" : "Per match"), 0.5);
+            w.Close();
+        }
+        finally { MainWindow.Motion = true; }
+    }, CancellationToken.None);
+
     [Theory]
     [InlineData(720, false, "↑ 17 pts")]
     [InlineData(720, true, "↑ 100 pts")]
@@ -39,6 +64,7 @@ public class PerMatchLayoutTests
             var vm = new MainViewModel(new Settings { PlayerId = "me", AiModel = "x", AiKeyProtected = "x" })
             { Clock = () => Now, History = widest ? AllIn() : DashboardFixture.HistoryWithPast(Now) };
             vm.Refresh();
+            vm.DashboardOpen = true;
             var w = new MainWindow { DataContext = vm, Width = width, Height = 900 };
             w.Show();
             w.UpdateLayout();

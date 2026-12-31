@@ -1,0 +1,203 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views"
+             xmlns:john="using:CouchDebrief.App.John" x:Class="CouchDebrief.App.Views.TalkView" x:DataType="vm:MainViewModel">
+    <!-- The coach alone, as a conversation. No text fades or hides here: a stopped animation could leave a bubble empty (see MainWindow). -->
+    <UserControl.Resources>
+        <!-- What he says, growing while it comes in; before that the pending line, and after a failure the error line with its one action. -->
+        <DataTemplate x:Key="Words" x:DataType="vm:TalkItem">
+            <StackPanel Spacing="8">
+                <v:JohnWords Classes="display words" Classes.coming="{Binding !Ready}" IsVisible="{Binding HasText}" v:JohnText.Text="{Binding Text}" v:JohnText.Spoken="{Binding Spoken}" />
+                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasNote}">
+                    <TextBlock Classes="muted note" Classes.quiet="{Binding Downloads}" FontFeatures="tnum" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Note}" />
+                    <Button Classes="link" Click="OnPressed" Content="{Binding Action}" IsVisible="{Binding HasAction}" CommandParameter="{Binding}"
+                            Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).RunTalkActionCommand, FallbackValue={x:Null}}" />
+                    <Button Classes="link" Content="Use an API key" IsVisible="{Binding KeyAction}"
+                            Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).UseApiKeyInsteadCommand, FallbackValue={x:Null}}" />
+                </WrapPanel>
+                <ProgressBar IsIndeterminate="{Binding Moves}" Minimum="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}" Background="{StaticResource SeamBrush}"
+                             Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" AutomationProperties.Name="{Binding BarName}" />
+            </StackPanel>
+        </DataTemplate>
+    </UserControl.Resources>
+    <UserControl.Styles>
+        <!-- Words that are still coming are quiet: a screen reader gets them once, complete. -->
+        <Style Selector="TextBlock.words"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
+        <Style Selector="TextBlock.words.coming"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
+        <Style Selector="TextBlock.note"><Setter Property="AutomationProperties.LiveSetting" Value="Polite" /></Style>
+        <Style Selector="TextBlock.note.quiet"><Setter Property="AutomationProperties.LiveSetting" Value="Off" /></Style>
+        <Style Selector="ItemsControl.thread > ContentPresenter"><Setter Property="Margin" Value="0,14,0,0" /></Style>
+        <Style Selector="Border.bubble">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="CornerRadius" Value="18" />
+            <Setter Property="Padding" Value="18,12,18,14" />
+        </Style>
+        <Style Selector="Grid.said"><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="MaxWidth" Value="600" /></Style>
+        <Style Selector="TextBlock.words"><Setter Property="FontSize" Value="17" /><Setter Property="LineHeight" Value="24" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
+        <!-- The tail: on the newest bubble only, toward the coach. -->
+        <Style Selector="Path.tail"><Setter Property="Fill" Value="{StaticResource CushionBrush}" /><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="Path.tail.left"><Setter Property="IsVisible" Value="True" /><Setter Property="Opacity" Value="0" /></Style>
+        <Style Selector="Path.tail.left.last"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="v|TalkView.greet Path.tail"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="v|TalkView.greet Path.tail.up"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector=":is(Panel).more"><Setter Property="Margin" Value="18,8,0,0" /></Style>
+        <!-- In the greeting he speaks in the middle. -->
+        <Style Selector="v|TalkView.greet Grid.said"><Setter Property="HorizontalAlignment" Value="Center" /></Style>
+        <Style Selector="v|TalkView.greet TextBlock.words"><Setter Property="FontSize" Value="22" /><Setter Property="LineHeight" Value="28" /></Style>
+        <!-- The match label: in the player's own team colour, or neutral when the match is no longer on file. -->
+        <Style Selector="Border.match"><Setter Property="Background" Value="{StaticResource PlayerBrush}" /><Setter Property="CornerRadius" Value="9" /><Setter Property="Padding" Value="9,2,9,3" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style Selector="Border.match TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="FontFeatures" Value="tnum" /></Style>
+        <Style Selector="Border.match.blue"><Setter Property="Background" Value="{StaticResource TeamBlueBrush}" /></Style>
+        <Style Selector="Border.match.orange"><Setter Property="Background" Value="{StaticResource TeamOrangeBrush}" /></Style>
+        <Style Selector="Border.match.blue TextBlock, Border.match.orange TextBlock"><Setter Property="Foreground" Value="{StaticResource TeamInkBrush}" /></Style>
+        <Style Selector="Border.fact"><Setter Property="CornerRadius" Value="9" /><Setter Property="Padding" Value="7,1,7,2" /><Setter Property="BorderThickness" Value="1" /><Setter Property="BorderBrush" Value="{StaticResource LossBrush}" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style Selector="Border.fact TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="SemiBold" /></Style>
+        <Style Selector="Border.verdict"><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="10" /><Setter Property="Padding" Value="8,1,8,2" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
+        <Style Selector="Border.verdict TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="Border.verdict.better"><Setter Property="BorderBrush" Value="{StaticResource WinBrush}" /></Style>
+        <Style Selector="Border.verdict.better TextBlock"><Setter Property="Foreground" Value="{StaticResource WinBrush}" /></Style>
+        <!-- An older take keeps its links; they show under the pointer or the focus. -->
+        <Style Selector="StackPanel.beside"><Setter Property="Opacity" Value="0" /></Style>
+        <Style Selector="Border.bubble:pointerover StackPanel.beside, StackPanel.beside:focus-within"><Setter Property="Opacity" Value="1" /></Style>
+    </UserControl.Styles>
+
+    <Grid Name="Root" RowDefinitions="*,Auto,Auto,0" ColumnDefinitions="Auto,*">
+        <ScrollViewer Name="Thread" Grid.Column="1">
+            <StackPanel Name="Lines" VerticalAlignment="Bottom" Margin="0,0,12,0">
+                <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
+                <ItemsControl Name="Items" Classes="thread" ItemsSource="{Binding Talk}">
+                    <ItemsControl.DataTemplates>
+                        <DataTemplate x:DataType="vm:TalkDay">
+                            <TextBlock Classes="label" HorizontalAlignment="Center" Margin="0,8,0,0" Text="{Binding Text}" />
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="vm:TalkQuestion">
+                            <Border Background="{StaticResource PlayerBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="18" Padding="15,9" MaxWidth="460" HorizontalAlignment="Right">
+                                <TextBlock TextWrapping="Wrap" LineHeight="20" Text="{Binding Text}" />
+                            </Border>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="vm:TalkTake">
+                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
+                                <Border Grid.Column="1" Classes="bubble">
+                                    <StackPanel Spacing="8">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+                                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                                <Border Classes="match" Classes.blue="{Binding Label.Blue, FallbackValue=False}" Classes.orange="{Binding Label.Orange, FallbackValue=False}" IsVisible="{Binding HasLabel}">
+                                                    <TextBlock Text="{Binding Label.Text, FallbackValue=''}" AutomationProperties.Name="{Binding Label.Name, FallbackValue=''}" />
+                                                </Border>
+                                                <Border Classes="fact" IsVisible="{Binding Label.Overtime, FallbackValue=False}" ToolTip.Tip="Overtime"><TextBlock Text="OT" AutomationProperties.Name="Overtime" /></Border>
+                                                <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Label.When, FallbackValue=''}" IsVisible="{Binding HasLabel}" />
+                                                <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Entry.Time}" IsVisible="{Binding !HasLabel}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Classes="beside" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.FontSize="13" IsVisible="{Binding LinksBeside}">
+                                                <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take" CommandParameter="{Binding Entry}"
+                                                        Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}" />
+                                                <Button Classes="link" Content="Save as image" AutomationProperties.Name="Save this take as an image" CommandParameter="{Binding Entry}"
+                                                        Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}" />
+                                            </StackPanel>
+                                        </Grid>
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
+                                    </StackPanel>
+                                </Border>
+                                <!-- Under the newest one only: how it compares, and what to do with it. -->
+                                <StackPanel Grid.Row="1" Grid.Column="1" Classes="more" Spacing="6">
+                                    <StackPanel.IsVisible><MultiBinding Converter="{x:Static BoolConverters.Or}"><Binding Path="ShowsVerdict" /><Binding Path="LinksBelow" /></MultiBinding></StackPanel.IsVisible>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsVerdict}">
+                                        <Border Classes="verdict" Classes.better="{Binding Entry.VerdictBetter}"><TextBlock Text="{Binding Entry.VerdictMark}" /></Border>
+                                        <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Entry.Verdict}" />
+                                    </Grid>
+                                    <WrapPanel ItemSpacing="16" IsVisible="{Binding LinksBelow}">
+                                        <Button Classes="link" Content="{Binding Entry.ConcededLink}" IsVisible="{Binding HasGoals}" CommandParameter="{Binding Entry}" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).SeeConcededCommand, FallbackValue={x:Null}}" />
+                                        <Button Classes="link" IsVisible="{Binding CanShare}" Content="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeLabel, FallbackValue=Copy}" CommandParameter="{Binding Entry}" AutomationProperties.Name="Copy the take"
+                                                Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}" />
+                                        <Button Classes="link" IsVisible="{Binding CanShare}" Content="Save as image" CommandParameter="{Binding Entry}" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="vm:TalkSummary">
+                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
+                                <Border Grid.Column="1" Classes="bubble">
+                                    <StackPanel Spacing="8">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <Border Classes="fact"><TextBlock Text="{Binding When}" /></Border>
+                                            <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Record}" />
+                                        </StackPanel>
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
+                                    </StackPanel>
+                                </Border>
+                                <WrapPanel Grid.Row="1" Grid.Column="1" Classes="more" ItemSpacing="16">
+                                    <WrapPanel.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="Last" /><Binding Path="CanShare" /></MultiBinding></WrapPanel.IsVisible>
+                                    <Button Classes="link" Content="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeLabel, FallbackValue=Copy}" CommandParameter="{x:Null}" AutomationProperties.Name="Copy the summary" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}" />
+                                    <Button Classes="link" Content="Save as image" CommandParameter="{x:Null}" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}" />
+                                </WrapPanel>
+                            </Grid>
+                        </DataTemplate>
+
+                        <!-- An answer, and his usual line: his words without a match. -->
+                        <DataTemplate x:DataType="vm:TalkItem">
+                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                                <Path Grid.ColumnSpan="2" Classes="tail up" Data="M0,14 L12,0 L24,14 Z" HorizontalAlignment="Center" Margin="0,0,0,-1" />
+                                <Path Grid.Row="1" Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,14" />
+                                <Border Grid.Row="1" Grid.Column="1" Classes="bubble">
+                                    <StackPanel Spacing="8">
+                                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.DataTemplates>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <john:JohnView Name="John" IsVisible="{Binding TalkShows}" VerticalAlignment="Bottom" Width="168" Height="126" AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
+                       Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Coach="{Binding Settings.Coach}" />
+
+        <!-- What the app asks or needs, then the question field: the bottom of the conversation. -->
+        <StackPanel Name="Bottom" Grid.Row="2" Grid.Column="1" Spacing="12" Margin="14,14,12,20">
+            <!-- Before the first game. -->
+            <StackPanel Spacing="8" MaxWidth="520" HorizontalAlignment="Center" IsVisible="{Binding NoGamesYet}">
+                <StackPanel Spacing="8" IsVisible="{Binding Scanning}">
+                    <TextBlock Classes="display" FontSize="17" HorizontalAlignment="Center" Text="Reading your saved replays" />
+                    <TextBlock Classes="muted" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding ScanLine}" AutomationProperties.LiveSetting="Polite" />
+                    <ProgressBar IsIndeterminate="{Binding !GameRunning}" IsVisible="{Binding !GameRunning}" Background="{StaticResource SeamBrush}" Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3" AutomationProperties.Name="Reading your saved replays" />
+                </StackPanel>
+                <StackPanel Spacing="8" IsVisible="{Binding !Scanning}">
+                    <Grid ColumnDefinitions="24,*"><TextBlock Classes="label" Text="1" /><TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Start Rocket League. Couch Debrief notices and starts watching." /></Grid>
+                    <Grid ColumnDefinitions="24,*"><TextBlock Classes="label" Text="2" /><TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Bind a key to save replays in the game's controls, if you haven't." /></Grid>
+                    <Grid ColumnDefinitions="24,*"><TextBlock Classes="label" Text="3" /><TextBlock Grid.Column="1" TextWrapping="Wrap" Text="Play a match and save the replay." /></Grid>
+                    <Button Classes="link" Margin="24,0,0,0" HorizontalAlignment="Left" Content="Set up the coach" Command="{Binding ShowSettingsCommand}" IsVisible="{Binding NeedsKey}" />
+                </StackPanel>
+            </StackPanel>
+
+            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding AskStartup}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Start Couch Debrief with Windows?" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="It waits in the tray and only wakes up when Rocket League starts. You can change this in Settings." />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:False}" />
+                        <Button Classes="primary" Content="Start with Windows" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:True}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding ReminderAsCard}">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ReminderTitle}" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderText}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ReminderOffered}">
+                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:False}" />
+                        <Button Classes="primary" Content="{Binding ReminderYes}" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:True}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <v:AskHero Name="Ask" />
+        </StackPanel>
+    </Grid>
+</UserControl>

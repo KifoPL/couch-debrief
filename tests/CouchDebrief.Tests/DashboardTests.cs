@@ -1,3 +1,4 @@
+using CouchDebrief.App.ViewModels;
 using CouchDebrief.Core;
 using CouchDebrief.RocketLeague;
 using static CouchDebrief.Tests.DashboardFixture;
@@ -105,7 +106,7 @@ public class DashboardTests
         return CoachLine.For(games, Dashboard.Sessions(logged, games), stats, running, now);
     }
 
-    static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now) =>
+    internal static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now) =>
         Says(games, logged, running, now).Text;
 
     [Fact]
@@ -175,7 +176,7 @@ public class DashboardTests
     {
         var line = Line(History(Now).Games(), [new(Now.AddMinutes(-40), Now)], true, Now);
         Assert.Matches(@"^\d+% wins over \d+ games", line);
-        Assert.Contains("right below", line);
+        Assert.Contains("on the dashboard", line);
         // Regression: it used to say "your losses all look the same", contradicting the losses-vs-wins gap on the card below.
         Assert.DoesNotContain("look the same", line);
         Assert.Contains("losses apart from your wins", line);
@@ -226,5 +227,56 @@ public class DashboardTests
             Assert.Equal(newer, File.ReadAllText(path));
         }
         finally { File.Delete(path); }
+    }
+
+    /// <summary>Older games lack some numbers. They are left out of the average, and a stat known on one side only has nothing to compare with.</summary>
+    [Fact]
+    public void A_missing_stat_is_not_a_zero()
+    {
+        var now = AskFixture.Now;
+        static RocketLeagueMetrics Without(RocketLeagueMetrics g, params string[] keys) => g with
+        {
+            Players = new Dictionary<string, IReadOnlyDictionary<string, double>>(g.Players) { [g.Me] = g.Players[g.Me].Where(p => !keys.Contains(p.Key)).ToDictionary() },
+        };
+        RocketLeagueMetrics Game(int hours, bool win, double dc) => AskFixture.Game(now.AddHours(-hours), win, win ? "2-0" : "0-2", dc);
+        RocketLeagueMetrics[] games = [Game(5, true, 4), Without(Game(4, true, 4), "double_commits", "shots"), Without(Game(3, false, 6), "dc_behind")];
+
+        var stats = Dashboard.Build(games, [], DashboardPeriod.Week, now);
+        Assert.Equal(4, stats.WinsVsLosses.Single(s => s.Key == "double_commits").Wins); // not 2
+        var behind = stats.WinsVsLosses.Single(s => s.Key == "dc_behind");
+        Assert.Equal((null, 0), (behind.Losses, behind.LossGap));
+        Assert.Equal((2, 100 * 4.0 / 6), (stats.ShotsPerMatch, stats.ShotAccuracyPct)); // attempts without shots would read as misses
+
+        var h = GameHistory.InMemory();
+        foreach (var g in games) h.Add(g, now.ToUniversalTime());
+        var vm = new MainViewModel(AskFixture.WithKey) { History = h, Clock = () => now };
+        vm.Refresh();
+        Assert.Contains(vm.Comparisons, r => r is { Label: "Double commits", Wins: "4.0", Losses: "6.0" });
+        Assert.DoesNotContain(vm.Comparisons, r => r.Label == "Double commits while behind");
+    }
+
+    [Fact]
+    public void The_coach_gets_no_zero_for_a_side_without_games()
+    {
+        var focus = new WinLossStat("double_commits", "Double commits", 1, null, true);
+        var loss = AskFixture.Tonight[2];
+        var user = System.Text.Json.Nodes.JsonNode.Parse(CoachPrompt.Build(loss, "John", focus: focus, call: new GameCall(CallKind.Fix, Baseline.Compare(loss, []).Stats.First(s => s.Key == "double_commits"))).User)!;
+        Assert.Equal((1, null), ((double?)user["focus"]!["per_win"], user["focus"]!["per_loss"]));
+    }
+
+    /// <summary>"Fix this next" needs three wins and three losses that have the stat, not just three of each.</summary>
+    [Theory, InlineData(2, false), InlineData(3, true)]
+    public void A_stat_that_few_games_have_is_not_the_one_to_fix(int losses, bool found)
+    {
+        var now = AskFixture.Now;
+        RocketLeagueMetrics Game(int i, bool win)
+        {
+            var g = AskFixture.Game(now.AddHours(-i - 1), win, win ? "2-0" : "0-2", win ? 1 : 6, missed: 1, boost: 10);
+            var has = win || i < 2 * losses;
+            return g with { Players = new Dictionary<string, IReadOnlyDictionary<string, double>>(g.Players) { [g.Me] = g.Players[g.Me].Where(p => p.Key != "dc_behind" && (has || p.Key != "double_commits")).ToDictionary() } };
+        }
+        var stats = Dashboard.Build([.. Enumerable.Range(0, 10).Select(i => Game(i, i % 2 == 1))], [], DashboardPeriod.Week, now);
+        Assert.Equal((5, 5, losses), (stats.Wins, stats.Losses, stats.WinsVsLosses.Single(s => s.Key == "double_commits").LossGames));
+        Assert.Equal(found ? "double_commits" : null, stats.BiggestGap?.Key);
     }
 }

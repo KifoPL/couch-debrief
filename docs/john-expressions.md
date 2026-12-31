@@ -122,39 +122,18 @@ cap = (dx, dy, scale). upper/lower = (yl, yr, sag). brow = (dx, dy, rotation deg
 
 `john-icon-256.svg` is the vector art. `john-icon-32.svg` and `john-icon-16.svg` are hand-placed 1px rect grids (a few 50%-opacity corner pixels); render them at exactly 32 and 16 px, never scaled. The shell colour holds on both light and dark taskbars, so there are no `-dark` variants.
 
-## Coach tone tints
+## The face in the save reminder band
 
-The coach tone (Settings) recolours John wherever he appears in the app windows: the animated dashboard John (`JohnRig` draws shell and shade in the tone's two hexes) and the Settings header engineer. `JohnTint` swaps the two shell hexes in the SVG markup before it renders, so every element that uses them (shell, lids, lowlids, brows, rims, d-pad, cable, mouth shadow) follows. Every other colour stays. The tone portraits below keep their own drawn colours; the tray and window icons are not tinted.
+`john-face.svg`: a bust portrait without the couch, 108 px in the band. Same 512 viewBox, everything clipped to a rounded tile (rx 116). John looks through a gold monocle on a `#2E9CA3` tile: right cap enlarged, left brow raised, flat mouth; `honest-john` is the `john.svg` geometry with `translate(256,256) scale(1.25) translate(-256,-243)`, and the monocle is `honest-monocle` > `-cord`, `-glass`, `-glint`, `-frame`, `-frame-detail`, `-loop`.
 
-| tone | shell `#FF5B3A` becomes | shade `#D43D22` becomes | effect |
-|---|---|---|---|
-| Gentle | `#FF8468` | `#E25C48` | lighter, a touch pinker |
-| Honest | `#FF5B3A` | `#D43D22` | unchanged (the drawn look) |
-| Savage | `#EE3D2A` | `#BC2618` | redder, darker |
+| eye | cap | upper lid | lower lid | lidline width | brow |
+|---|---|---|---|---|---|
+| left | (10, 0, 1) | (-46, -40, 0) | (60, 60, 0) | 7 | (0, -16, 8) |
+| right | (-4, 3, 1.16) | (-26, -34, 0) | (47, 47, -6) | 9 | (0, 6, -3) |
 
-## Coach tone portraits
+## Animation rig
 
-`john-tone-gentle.svg`, `john-tone-honest.svg`, `john-tone-savage.svg`: bust portraits for the three tone rows in Settings (64 px), no couch. Same 512 viewBox, everything clipped to a rounded tile (`<tone>-clip`, rx 116) filled by `<tone>-bg`; `<tone>-john` is the `john.svg` geometry with `translate(256,256) scale(1.25) translate(-256,-243)`. Ids follow the parts above, prefixed with the tone.
-
-| tone | face | extra parts |
-|---|---|---|
-| Gentle (adoring) | eyes closed in happy arcs, soft smile; shell `#FF8468` / `#E25C48` on a `#FFD6DE` tile | `gentle-blush-left/right` (`#FFB3C6`), `gentle-hearts` > `gentle-heart-1/2/3` (`#E3122F`, cream outline) |
-| Honest (scrutinising) | right cap enlarged behind a gold monocle, left brow raised, flat mouth; `#2E9CA3` tile | `honest-monocle` > `-cord`, `-glass`, `-glint`, `-frame`, `-frame-detail`, `-loop` |
-| Savage (furious) | slanted angry lids and brows, snarl; hotter shell `#EA2A1F` / `#A31612` on a `#4A0F1B` tile | `savage-censor` > `-shadow`, `-bar`, `-symbols` (stroked `# $ % !`), `savage-anger` |
-
-| tone | eye | cap | upper lid | lower lid | lidline width | brow |
-|---|---|---|---|---|---|---|
-| gentle | both | (0, 4, 1) | (10, 10, -34) | (10, 10, -34) | 13 | (0, -8, +5 left / -5 right) |
-| honest | left | (10, 0, 1) | (-46, -40, 0) | (60, 60, 0) | 7 | (0, -16, 8) |
-| honest | right | (-4, 3, 1.16) | (-26, -34, 0) | (47, 47, -6) | 9 | (0, 6, -3) |
-| savage | left | (8, 8, 0.82) | (-40, 4, 0) | (44, 44, -6) | 12 | (0, -4, 14) |
-| savage | right | (-8, 8, 0.82) | (4, -40, 0) | (44, 44, -6) | 12 | (0, -4, -14) |
-
-The Savage portrait is hotter than the Savage tint on purpose: the portrait is the caricature, the tint is the everyday version.
-
-## Animation rig (dashboard header)
-
-The dashboard header John is animated, not a set of SVGs: `src/CouchDebrief.App/John/` ports the rig and clips of the issue #12 prototype (`john-anim.html`, `clips.json`; prototypes are not kept in the repo, the approved GIFs the tests compare against are in `tests/CouchDebrief.Tests/Fixtures/john-gifs/`). `JohnRig` draws this document's parts every frame from numbers (lids with the lid model above, mouths from the 26 mouth numbers plus 26 teeth numbers and the dimple opacity), on the couch scene of `john-couch.svg`. Stage: viewBox `-42 40 596 447` (4:3, 168 x 126 in the header); John sits at `translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)`, so every John part below is still in the 512 frame.
+John beside the conversation is animated, not a set of SVGs, and so is every other coach: `src/CouchDebrief.App/John/` ports the rig and clips of the issue #12 prototype (`john-anim.html`, `clips.json`; prototypes are not kept in the repo, the approved GIFs the tests compare against are in `tests/CouchDebrief.Tests/Fixtures/john-gifs/`). `JohnRig` draws this document's parts every frame from numbers (lids with the lid model above, mouths from the 26 mouth numbers plus 26 teeth numbers and the dimple opacity), on the couch scene of `john-couch.svg`. Stage: viewBox `-42 40 596 447` (4:3, 168 x 126 beside the conversation); John sits at `translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)`, so every John part below is still in the 512 frame.
 
 New parts on top of the ones above (draw order: `couch`, `cushion-pivot`, `seat-shadow`, `john` > `john-pivot` > `cable`, brows, `body`, sticks, `mouth`, `prop-notepad` > `prop-pen`, `hand-left`, `hand-right`; then `zzz`):
 
@@ -166,41 +145,36 @@ New parts on top of the ones above (draw order: `couch`, `cushion-pivot`, `seat-
 | `couch` (`couch-seat`), `cushion-pivot`, `seat-shadow` | seat top edge; pillow centre (378, 330) | the seat dips under him, the pillow hops, the shadow narrows and fades while he is in the air |
 | `z-1..3` | glyph centre, stage coordinates | x, y, scale, opacity, deg; teal `#2E9CA3`, stroke 8, round caps; drift up while he sleeps |
 
-The cable tip, the face and mouth drag and the cursor-following caps are springs (see the anim README); the caps follow the cursor up to the rim (radius 23) and go cross-eyed when it is between them. Extra lid, brow and mouth shapes (`alert`, `wide`, `heavy`, `happyShut`, `squint`, `sly`, `skeptic`, `flat`; `up`, `angry`, `oneUp`, `worry`; `laughOpen`, `laughShut`, `smirk`, `chuckle`, `softSmile`, `yawn`, `tense`, `concentrate`, `sleepFlat`) keep this document's node counts; their numbers are inlined in `clips.json`. Props keep their own colours (the pencil eraser stays `#D43D22`); everything in shell and shade follows the tone. The tray keeps the hand-pixelled 16 and 32 px icons per face (`Assets/john/tray/`), swapped on state changes and never tinted.
+The cable tip, the face and mouth drag and the cursor-following caps are springs (see the anim README); the caps follow the cursor up to the rim (radius 23) and go cross-eyed when it is between them. Extra lid, brow and mouth shapes (`alert`, `wide`, `heavy`, `happyShut`, `squint`, `sly`, `skeptic`, `flat`; `up`, `angry`, `oneUp`, `worry`; `laughOpen`, `laughShut`, `smirk`, `chuckle`, `softSmile`, `yawn`, `tense`, `concentrate`, `sleepFlat`) keep this document's node counts; their numbers are inlined in `clips.json`. Props keep their own colours (the pencil eraser stays `#D43D22`); everything in shell and shade follows the coach. The tray keeps the hand-pixelled 16 and 32 px icons per face (`Assets/john/tray/`), swapped on state changes.
 
-## Settings header: engineer John
+## The six coaches
 
-`john-settings-engineer.svg` replaces `john.svg` in the Settings header (72 x 72), because Settings is the tinkering screen. Same frame as `john.svg`, ids prefixed `engineer-`, tinted by the tone being picked. Content mood: caps (0, 3, 1), upper lids (-32, -32, -4), lower lids open, brows at rest, small smile.
+The player picks the coach in Settings. All six use this frame, these pivots and one rig (`JohnRig`). What differs is data: `Assets/john/anim/<coach>.json` holds the look and the clips of a coach, John's clips are in `clips.json`. `CoachLook` reads the look; `JohnClips.Of(coach)` gives both. Names, pronouns and the words on the tiles are in `Coaches` (`CouchDebrief.Core`).
 
-| extra part | ids | where |
+| coach | shell | parts of their own |
 |---|---|---|
-| hard hat | `engineer-helmet` > `-dome`, `-ridge`, `-shine`, `-brim` | after `mouth`, origin (256, 96); `#FFC531` with `#E59F12` ridge and brim |
-| wrench | `engineer-wrench` > `-handle`, `-handle-shade`, `-hole`, `-head` | last, origin = handle foot (86, 444), rotated -10; steel `#B4BACE`, shade `#7F86A3` |
+| John | `#FF5B3A` | none |
+| Marzipan | pink | a heart on the end of the cable, a heart for the d-pad, blush |
+| Jason | green | ear defenders, heavy lids; music notes |
+| Vanessa | purple | blond curls instead of the cable, lashes, pink lids, lips, a beauty spot, long nails |
+| Yuki | ice blue | two ponytails that swing with the cable's spring, tall eyes with a flick, blush lines |
+| Tm8 | dark red | horns, a tail with an arrow, a sharp shell with an outline, yellow wells, fangs, a flame on the finger |
 
-## Coach variants: Jane (she) and Jules (they)
+The look in the file:
 
-The player picks the coach in Settings. All three are this drawing with one added part each; nothing else moves (same geometry, pivots, ids, palette and node counts), so the rig, the clips and the tone tint work for every coach. Jane and Jules have their own copies of the app's John files with the same names in `Assets/john/she/` and `Assets/john/they/` (base pose, couch, engineer, tone portraits, icons, `tray/`); a file a coach lacks falls back to John's (`CoachArt`). Default first names and pronouns live in `Coaches` (`CouchDebrief.Core`).
+| key | what |
+|---|---|
+| `shell`, `shade`, `lid`, `ink`, `well`, `line`, `lineW`, `outline`, `mouthLine`, `mouthShadow`, `lips` | colours and pens |
+| `body`, `brow`, `cable`, `cableW` | the shapes; `cableW` 0 hides the cable |
+| `rest`, `lidRest`, `capMax` | where the eyes rest and how far a cap may go |
+| `back`, `tailL`, `tailR`, `tip`, `details`, `cap`, `front`, `finger`, `nails`, `thumb` | drawings the rig puts on the body, in draw order from the back |
+| `hat`, `tool`, `torch` | the hard hat and the tool, only in the portrait over the section list in Settings |
+| `fx` | small effects a clip can place: heart, spark, puff, note, flame |
 
-| coach | added part | ids |
-|---|---|---|
-| John (he/him) | none | |
-| Jane (she/her) | three eyelashes per eye on the outer half of the upper lid | `lash-left`, `lash-right` (prefixed like every part: `smug-lash-left`, `engineer-lash-left`) |
-| Jules (they/them) | three freckles per cheek | `freckles-left`, `freckles-right` |
+**Clips.** Each coach has its own `win`, `laugh`, `loss` and `idle` clip. `watching`, `notes`, `doze`, `sleep` and `wake` are John's, on each coach's rig. A clip's `hold` is the time of the still picture that stands for it when nothing may move. A clip's `fx` lists effects with a start, a length and a place in stage units; a place `tip` follows the right hand's finger.
 
-**Lashes**: one path per eye, drawn last inside the stick group, after the rim. Ink `#1D1B38`, stroke 6, round caps, never tinted. Generated from the upper lid triplet like the lids (stick-local, R = 54, `s` = -1 left eye, +1 right eye):
+**Scenes.** `Couch` is the conversation. `Tile` shows the coach upright and bigger, without the couch, for the tiles in Settings. `Crew` is `Tile` with the hat and the tool, for the portrait in Settings.
 
-```
-for (X, deg, L) in (20, 8, 17), (34, 30, 20), (47, 52, 18):
-  bx   = s * X
-  by   = y of the upper lid edge (the lidline cubic) at x = bx;
-         past the lid's end: max(-sqrt(R^2 - bx^2), the lid's end height)   (the well's top edge, or the lid where it covers the well)
-  ctrl = (bx + s*sin(0.3*deg)*0.55*L, by - cos(0.3*deg)*0.55*L)
-  tip  = (bx + s*sin(deg)*L,          by - cos(deg)*L)
-  d   += M bx,by Q ctrl tip
-```
-
-`JohnRig` applies it every frame to the animated lid (gaze and blink included), so the lashes ride every clip. Pixel icons: an ink `lash` group at the end of `john` (32 px: two 2-pixel ticks per eye; 16 px: one pixel per eye).
-
-**Freckles**: two static groups between `body` (and the Gentle blush) and `stick-left`, three circles r 5.5 each in the shade colour, so the tone tint recolours them. 512 frame centres: left (136, 282), (154, 291), (172, 282); right (340, 282), (358, 291), (376, 282). They move with the body only. Pixel icons: a shade `freckles` group at the end of `john` (32 px: two pixels per cheek on row 21; 16 px: two per cheek on rows 8 and 9).
+**Still pictures.** Every coach has John's file names in `Assets/john/<coach>/`: `john.svg`, `john-couch.svg`, `john-face.svg`, `john-icon-{16,32,256}.svg` and `tray/john-tray-<mood>-{16,32}.svg` for the eight moods. A file a coach lacks falls back to John's (`CoachArt`). The tray mood `roast` is the coach's own face at a loss: Marzipan is sorry, Jason sighs, Vanessa looks from the side, Yuki looks away, Tm8 cackles. John's is a grin, so at a loss he shows `unimpressed`.
 
 `header.svg` and `footer.svg` exist for John only and are website and README art; the app has no footer.

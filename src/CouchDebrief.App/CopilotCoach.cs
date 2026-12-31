@@ -1,7 +1,6 @@
 using CouchDebrief.App.ViewModels;
 using Microsoft.Copilot;
 using Microsoft.Copilot.Rpc;
-using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App;
 
@@ -24,17 +23,19 @@ public static class CopilotCoach
     public static bool Loaded { get; private set; }
 
     /// <summary>
-    /// Asks Copilot with the system and user prompt and returns the reply. <paramref name="token"/> gives the token to use,
+    /// Asks Copilot with the system and user prompt and returns the reply as it came (<see cref="CoachClient"/> cleans it). <paramref name="token"/> gives the token to use,
     /// already refreshed when it was running low (each take is one short session, well inside the token's life). Throws
     /// <see cref="CoachTakeException"/>: a sign-in GitHub turned down is BadKey, a used-up allowance UsedUp, a rate limit RateLimited.
     /// This holds for every step, starting the runtime and opening the session as much as the call itself.
+    /// <paramref name="soFar"/> gets the raw text so far with every piece, on any thread.
     /// </summary>
-    public static async Task<string> AskAsync(CopilotToken token, string system, string user, CancellationToken ct, CopilotConnect? connect = null)
+    public static async Task<string> AskAsync(CopilotToken token, string system, string user, CancellationToken ct, CopilotConnect? connect = null,
+        Action<string>? soFar = null)
     {
         try
         {
             await using var chat = await (connect ?? ConnectAsync)(token.Access, ct);
-            return CoachPrompt.Clean(await chat.AskAsync(system, user, ct) ?? "") is { Length: > 0 } take ? take : throw new CoachTakeException(TakeState.Failed);
+            return await chat.AskAsync(system, user, soFar, ct) ?? "";
         }
         catch (Exception e) when (Unclassified(e)) { throw Classify(null, null, null, e.Message); }
     }
@@ -49,7 +50,7 @@ public static class CopilotCoach
             await using var chat = await (connect ?? ConnectAsync)(token.Access, ct);
             login = await chat.LoginAsync(ct);
             if (login is not { Length: > 0 }) throw new CopilotSignInException(CopilotState.Failed);
-            try { await chat.AskAsync("Reply with the single word OK.", "OK?", ct); }
+            try { await chat.AskAsync("Reply with the single word OK.", "OK?", null, ct); }
             catch (Exception e) when (AsTake(e)?.Kind == TakeState.UsedUp) { } // a spent allowance still is a plan
             return new CopilotAccount(login);
         }
@@ -73,10 +74,10 @@ public static class CopilotCoach
         public async Task<string?> LoginAsync(CancellationToken ct) =>
             await client.GetAuthStatusAsync(ct) is { IsAuthenticated: true, Login: { Length: > 0 } login } ? login : null;
 
-        public async Task<string?> AskAsync(string system, string prompt, CancellationToken ct)
+        public async Task<string?> AskAsync(string system, string prompt, Action<string>? soFar, CancellationToken ct)
         {
-            await using var session = await OpenAsync(client, system, ct);
-            return await SendAsync(session, prompt, ct);
+            await using var session = await OpenAsync(client, system, streams: soFar is not null, ct);
+            return await SendAsync(session, prompt, soFar, ct);
         }
 
         public ValueTask DisposeAsync() => client.DisposeAsync();
@@ -99,11 +100,12 @@ public static class CopilotCoach
         return client;
     }
 
-    static Task<CopilotSession> OpenAsync(CopilotClient client, string system, CancellationToken ct) =>
+    static Task<CopilotSession> OpenAsync(CopilotClient client, string system, bool streams, CancellationToken ct) =>
         client.CreateSessionAsync(new CreateSessionOptions
         {
             Model = "auto",
             SystemMessage = new SystemMessageConfig { Mode = SystemMessageMode.Replace, Content = system },
+            Events = new SessionEventOptions { Streaming = streams },
             Tools = new SessionToolOptions { AvailableTools = [] },
             Permissions = new SessionPermissionOptions { OnRequest = DenyAll },
         }, ct);
@@ -114,15 +116,61 @@ public static class CopilotCoach
         Task.FromResult(PermissionDecision.Reject("Couch Debrief allows no tools."));
 #pragma warning restore MCPSDK001
 
-    static async Task<string?> SendAsync(CopilotSession session, string prompt, CancellationToken ct)
+    /// <summary>Puts the pieces of a message together. The runtime names the message each one belongs to: another one starts the text again.</summary>
+    internal static Action<string?, string?> Pieces(Action<string> soFar)
+    {
+        var (message, text) = ((string?)null, "");
+        return (id, piece) =>
+        {
+            if (id != message) (message, text) = (id, "");
+            if (piece is { Length: > 0 }) soFar(text += piece);
+        };
+    }
+
+    /// <summary>
+    /// Leaves out text that is surely not the answer: a sub-agent's (an agent id), a message whose start names another phase than the response, and output
+    /// that Copilot's Fusion may still throw away (Fusion without a commit id). A model without phases names none: its text is the answer.
+    /// The complete text decides at the end anyway. A message that starts, also the same one again, starts the text again.
+    /// </summary>
+#pragma warning disable MCPSDK001 // Fusion is marked as evaluation-only: a package update that changes it breaks the build here
+    internal static Action<SessionEvent> OnlyTheAnswer(Action<string?, string?> heard)
+    {
+        var hidden = new HashSet<string>(); // the messages that may not show; one without an id is ""
+        return e =>
+        {
+            if (e.AgentId is not null) return;
+            if (e is AssistantMessageStartEvent { Data: { } start }) // the SDK also reads an event whose data is null
+            {
+                if (start is { Phase: null or "response", Fusion: null or { CommitId: not null } })
+                {
+                    hidden.Remove(start.MessageId ?? "");
+                    heard(null, null);
+                }
+                else hidden.Add(start.MessageId ?? "");
+            }
+            else if (e is AssistantMessageDeltaEvent { Data: { } piece } && !hidden.Contains(piece.MessageId ?? ""))
+            {
+                if (piece.Fusion is null or { CommitId: not null }) heard(piece.MessageId, piece.DeltaContent);
+                else hidden.Add(piece.MessageId ?? ""); // the rest of it would have a hole
+            }
+        };
+    }
+#pragma warning restore MCPSDK001
+
+    /// <summary>An error that says nothing about itself is still an error.</summary>
+    internal static SessionErrorData ErrorOf(SessionErrorEvent e) => e.Data ?? new SessionErrorData { ErrorType = "", Message = "" };
+
+    static async Task<string?> SendAsync(CopilotSession session, string prompt, Action<string>? soFar, CancellationToken ct)
     {
         SessionErrorData? error = null;
-        using var _ = session.On<SessionErrorEvent>(e => error = e.Data);
+        using var errors = session.On<SessionErrorEvent>(e => error = ErrorOf(e));
+        using var pieces = soFar is null ? null : session.On(OnlyTheAnswer(Pieces(soFar)));
         try
         {
-            var reply = await session.SendAndWaitAsync(new MessageOptions { Prompt = prompt }, TimeSpan.FromSeconds(60), ct);
+            // A streamed reply is timed by the caller, piece by piece; this must not cut it earlier.
+            var reply = await session.SendAndWaitAsync(new MessageOptions { Prompt = prompt }, soFar is null ? TimeSpan.FromSeconds(60) : MainViewModel.LongestReply, ct);
             if (error is not null) throw Classify(error.ErrorType, error.ErrorCode, error.RetryAfterSeconds, error.Message);
-            return reply?.Data.Content;
+            return reply?.Data?.Content;
         }
         catch (Exception e) when (e is not (OperationCanceledException or CoachTakeException))
         {
@@ -159,6 +207,6 @@ public interface ICopilotChat : IAsyncDisposable
     /// <summary>The signed-in GitHub login, or null when the token isn't signed in.</summary>
     Task<string?> LoginAsync(CancellationToken ct);
 
-    /// <summary>Opens a session with the system prompt and sends one prompt; returns the reply.</summary>
-    Task<string?> AskAsync(string system, string prompt, CancellationToken ct);
+    /// <summary>Opens a session with the system prompt and sends one prompt; returns the reply. <paramref name="soFar"/> gets the text so far with every piece, on any thread.</summary>
+    Task<string?> AskAsync(string system, string prompt, Action<string>? soFar, CancellationToken ct);
 }

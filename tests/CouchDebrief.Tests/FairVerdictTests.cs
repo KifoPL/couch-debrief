@@ -27,9 +27,9 @@ public class FairVerdictTests
 
     static readonly string[] Advice = ["one concrete thing", "with the advice", "one thing to fix", "piece of advice", "the stat named in fix", "to the advice"];
 
-    /// <summary>The prompt in every tone, and in every shape and joke (the game's length picks those).</summary>
-    static IEnumerable<(string System, string User)> Prompts(Func<CoachTone, int, (string, string)> build) =>
-        from tone in Enum.GetValues<CoachTone>() from i in Enumerable.Range(0, 24) select build(tone, i);
+    /// <summary>The prompt of every coach, and in every shape and joke (the game's length picks those).</summary>
+    static IEnumerable<(string System, string User)> Prompts(Func<CoachId, int, (string, string)> build) =>
+        from coach in Enum.GetValues<CoachId>() from i in Enumerable.Range(0, 24) select build(coach, i);
 
     static void NoAdvice(string system)
     {
@@ -301,6 +301,9 @@ public class FairVerdictTests
         public required MainViewModel Vm;
     }
 
+    /// <summary>The Next game sentence is up: in its own strip, or on top of the 15-game goal offer that takes its place.</summary>
+    static bool NamesAFix(MainViewModel vm) => vm.ShowNextGame || vm.GoalKeepsFix;
+
     /// <summary>The app with the past above, Rocket League running, and <paramref name="games"/> saved one after another.</summary>
     static Task<Night> Play(params RocketLeagueMetrics[] games) => Play(null, games);
 
@@ -318,8 +321,8 @@ public class FairVerdictTests
             {
                 History = history, Clock = () => night.Clock, Debriefs = new InMemoryDebriefStore(),
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games.Single(g => g.File == path)),
-                AskCoach = (_, _) => Task.FromResult("Take."),
-                AskSession = (s, _) => { night.Asked.Add(s); return Task.FromResult("Summary."); },
+                AskCoach = (_, _, _) => Task.FromResult("Take."),
+                AskSession = (s, _, _) => { night.Asked.Add(s); return Task.FromResult("Summary."); },
             },
         };
         if (pinned is { } mode) { night.Vm.Refresh(); night.Vm.PickModeCommand.Execute(mode); }
@@ -341,23 +344,24 @@ public class FairVerdictTests
         var n = await Play(Game(Now.AddMinutes(-6), win: true, shots: 8, missed: 0));
         Assert.True(n.Vm.HeroTakes);
         Assert.False(n.Vm.ShowsFix);
-        Assert.False(n.Vm.ShowNextGame);
-        Assert.Equal(("proud", "proud"), (n.Vm.JohnReaction, n.Vm.HeroPose));
+        Assert.False(NamesAFix(n.Vm));
+        Assert.Equal(("win", "proud"), (n.Vm.JohnReaction, n.Vm.HeroPose));
 
         n.Clock = Now.AddMinutes(-6) + MainViewModel.TakeHold;
         var told = new List<string?>();
         n.Vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
         n.Vm.Refresh();
-        Assert.True(n.Vm.ShowNextGame);
-        Assert.Contains(nameof(MainViewModel.ShowNextGame), told);
+        Assert.True(NamesAFix(n.Vm));
+        Assert.Contains(nameof(MainViewModel.ShowNextGame), told); // the strip on its own, under ten games
+        Assert.Contains(nameof(MainViewModel.GoalKeepsFix), told);
         Assert.Contains(nameof(MainViewModel.ShowsFix), told);
 
         var fix = await Play(Game(Now.AddMinutes(-6), win: true, shots: 3, missed: 5));
-        Assert.True(fix.Vm.HeroTakes && fix.Vm.ShowNextGame);
+        Assert.True(fix.Vm.HeroTakes && NamesAFix(fix.Vm));
     }
 
     [Fact]
-    public async Task After_a_loss_with_nothing_to_fix_john_watches_and_is_shocked_instead_of_roasting()
+    public async Task After_a_loss_with_nothing_to_fix_john_watches_and_is_shocked_instead_of_disappointed()
     {
         foreach (var game in new[] { Game(Now.AddMinutes(-6), win: false, missed: 0), Game(Now.AddMinutes(-6), win: false, mateMinutes: 1) })
         {
@@ -365,7 +369,7 @@ public class FairVerdictTests
             Assert.Equal(("watching", "shocked"), (n.Vm.JohnReaction, n.Vm.HeroPose));
         }
         var fix = await Play(Game(Now.AddMinutes(-6), win: false, dc: 9));
-        Assert.Equal(("roast-honest", "roast"), (fix.Vm.JohnReaction, fix.Vm.HeroPose));
+        Assert.Equal(("loss", "unimpressed"), (fix.Vm.JohnReaction, fix.Vm.HeroPose));
     }
 
     [Fact]
@@ -467,11 +471,11 @@ public class FairVerdictTests
     {
         var s = Session(T(40, false, dc: 9), T(30, false, dc: 9), T(20, false, dc: 5, missed: 6, shots: 2));
         Assert.Equal((false, "double_commits"), (s.Fix!.Win, s.Fix.Stat.Key));
-        foreach (var tone in Enum.GetValues<CoachTone>())
+        foreach (var coach in Enum.GetValues<CoachId>())
         {
-            var (system, user) = CoachPrompt.BuildSession(s, "John", tone);
+            var (system, user) = CoachPrompt.BuildSession(s, "John", coach);
             Assert.Contains("give one concrete thing to work on", system);
-            Assert.EndsWith(CoachPrompt.ToneBlock(tone), system);
+            Assert.EndsWith(CoachPrompt.Manner(coach, CoachPrompt.Moment.Fix), system);
             var fix = Json(user).GetProperty("fix");
             Assert.Equal(("double_commits", "tonights_losses"), (fix.GetProperty("stat").GetString(), fix.GetProperty("games").GetString()));
             Assert.False(Json(user).TryGetProperty("went_well", out _));
@@ -546,7 +550,7 @@ public class FairVerdictTests
         Assert.Equal("double_commits", Assert.Single(fix.Asked).Fix!.Stat.Key); // missed shots moved further, the good way
         Assert.StartsWith("Double commits in tonight's losses: 9 a game, your usual loss has 5", fix.Vm.SummaryLine);
         Assert.Equal("unimpressed", fix.Vm.SessionMood);
-        Assert.True(fix.Vm.ShowNextGame);
+        Assert.True(NamesAFix(fix.Vm));
 
         var well = await Play(T(30, false, dc: 5, missed: 0));
         well.Vm.GameRunning = false;
@@ -558,9 +562,9 @@ public class FairVerdictTests
 
     /// <summary>Regression: under the summary the window showed the smug idle face, even after a lost session, while the tray had the right one.</summary>
     [Theory]
-    [InlineData("W", "proud", "proud")]
+    [InlineData("W", "proud", "win")]
     [InlineData("L", "shocked", "watching")]
-    [InlineData("bad L", "unimpressed", "roast-honest")]
+    [InlineData("bad L", "unimpressed", "loss")]
     [InlineData("W L", "smug", null)]
     public async Task Under_a_summary_the_window_and_the_tray_wear_the_same_mood_for_45_minutes(string games, string tray, string? window)
     {
@@ -586,7 +590,8 @@ public class FairVerdictTests
         Assert.Equal(n.Vm.Mood.ToString().ToLowerInvariant(), n.Vm.HeroPose);
         Assert.Contains(nameof(MainViewModel.JohnReaction), told);
         Assert.Contains(nameof(MainViewModel.HeroPose), told);
-        Assert.Equal("Summary.", n.Vm.HeroLine); // only his face lets go
+        Assert.Single(n.Vm.Talk, t => t is TalkSummary { Ready: true, Text: "Summary." }); // it stays where it was said
+        Assert.Equal(n.Vm.Coach, Assert.IsType<TalkNow>(n.Vm.Newest()).Text); // and his usual line comes under it
     }
 
     /// <summary>What the app asks with: the card's own comparison and call, and the focus of the game's mode, not the pinned one.</summary>
@@ -600,7 +605,7 @@ public class FairVerdictTests
         {
             (string, string) sent = default;
             using var http = new HttpClient();
-            await CoachClient.AskAsync(http, n.Vm, entry.Game!, default, copilot: (system, user, _) => { sent = (system, user); return Task.FromResult("ok"); });
+            await CoachClient.AskAsync(http, n.Vm, entry.Game!, default, copilot: (system, user, _, _) => { sent = (system, user); return Task.FromResult("ok"); });
             return sent;
         }
         var focus = n.Vm.FocusFor(entry.Game!);
@@ -642,11 +647,11 @@ public class FairVerdictTests
         n.Vm.GameRunning = false;
         Assert.True(n.Vm.HeroSession && n.Vm.HeroSpeaks);
         Assert.False(n.Vm.ShowsFix);
-        Assert.False(n.Vm.ShowNextGame);
+        Assert.False(NamesAFix(n.Vm));
 
         n.Clock = Now + MainViewModel.TakeHold;
         n.Vm.Refresh();
-        Assert.True(n.Vm.ShowNextGame);
+        Assert.True(NamesAFix(n.Vm));
     }
 
     [Fact]
@@ -655,10 +660,10 @@ public class FairVerdictTests
         var n = await Play(T(10, true, missed: 0));
         n.Vm.Settings = new Settings();
         n.Vm.Latest!.TakeState = TakeState.NoKey;
-        Assert.True(n.Vm.ShowNextGame);
+        Assert.True(NamesAFix(n.Vm));
         n.Vm.GameRunning = false;
         Assert.Equal(TakeState.NoKey, n.Vm.SummaryState);
-        Assert.True(n.Vm.ShowNextGame);
+        Assert.True(NamesAFix(n.Vm));
     }
 
     [Fact]
@@ -670,7 +675,7 @@ public class FairVerdictTests
         var again = new MainViewModel(n.Vm.Settings)
         {
             History = n.Vm.History, Debriefs = n.Vm.Debriefs, Clock = () => Now,
-            AskCoach = (_, _) => { asked++; return Task.FromResult(""); }, AskSession = (_, _) => { asked++; return Task.FromResult(""); },
+            AskCoach = (_, _, _) => { asked++; return Task.FromResult(""); }, AskSession = (_, _, _) => { asked++; return Task.FromResult(""); },
         };
         again.Refresh();
         again.Restore();

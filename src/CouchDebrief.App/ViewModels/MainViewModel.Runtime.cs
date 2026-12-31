@@ -1,6 +1,6 @@
 namespace CouchDebrief.App.ViewModels;
 
-/// <summary>A Copilot player whose runtime isn't here (just updated, cancelled, failed): the line under John says so, and the
+/// <summary>A Copilot player whose runtime isn't here (just updated, cancelled, failed): his line in the conversation says so, and the
 /// newest game's take waits for it instead of failing.</summary>
 public partial class MainViewModel
 {
@@ -19,17 +19,21 @@ public partial class MainViewModel
             field = value;
             value.PropertyChanged += (_, e) =>
             {
+                using var held = Together();
                 switch (e.PropertyName)
                 {
                     case nameof(CopilotRuntime.Percent): // up to four a second while a game may run: only what shows it
                         OnPropertyChanged(nameof(HeroNote));
-                        OnPropertyChanged(nameof(HeroBarValue));
+                        if (Turn is { State: TakeState.NoRuntime } t) t.Note = RuntimeNote;
+                        CountInTalk();
                         break;
                     case nameof(CopilotRuntime.Stage):
                         if (value.IsReady) AskWaiting();
+                        ShowAskRuntime();
                         NotifyHero();
                         break;
                     case nameof(CopilotRuntime.RemovedInUse) or nameof(CopilotRuntime.Problem):
+                        ShowAskRuntime();
                         NotifyHero();
                         break;
                     case nameof(CopilotRuntime.Declined):
@@ -59,6 +63,7 @@ public partial class MainViewModel
     {
         if (Latest is { TakeState: TakeState.NoRuntime } l) _ = AskTake(l);
         if (SummaryState == TakeState.NoRuntime && !_summaryWaits) _ = AskSummary();
+        if (_late is { State: TakeState.NoRuntime } late) _ = AskSummary(late);
     }
 
     string RuntimeNote
@@ -85,7 +90,4 @@ public partial class MainViewModel
     }
 
     string RuntimeAction => Runtime.CanDownload ? Runtime.DownloadLabel : "";
-    /// <summary>The bar loops while the AI is asked, and follows the percent of a download.</summary>
-    public bool HeroBarMoves => !HeroRuntime && !JohnUpdates;
-    public int HeroBarValue => HeroRuntime ? Runtime.Percent : UpdateProgress;
 }

@@ -55,32 +55,20 @@ public class CopilotSigninScreenshotTests
     [Fact]
     public Task Every_stage_renders() => ScreenshotTests.Session.Dispatch(() =>
     {
-        SettingsWindow.Motion = false; // a frame never catches a card mid-fade
-        try
+        foreach (var (stage, start, act) in Stages)
         {
-            foreach (var (stage, start, act) in Stages)
+            var gh = new CopilotSigninTests.FakeGitHub();
+            var vm = gh.Wire(new SettingsViewModel(start) { PendingLabelDelay = TimeSpan.Zero, Section = SettingsSection.Ai });
+            act(vm, gh);
+            foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
             {
-                var gh = new CopilotSigninTests.FakeGitHub();
-                var vm = gh.Wire(new SettingsViewModel(start) { PendingLabelDelay = TimeSpan.Zero });
-                act(vm, gh);
-                foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
-                {
-                    var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"{stage} {size}");
-                    gh.Wire(vm); // the window wires the real clipboard; keep the fake
-                    Check(w, vm, stage);
-                    if (!full)
-                    {
-                        // The AI section is the last one: scroll it into view, as the player would.
-                        var sv = w.GetVisualDescendants().OfType<ScrollViewer>().First();
-                        sv.Offset = new Vector(0, sv.Extent.Height);
-                        w.UpdateLayout();
-                    }
-                    ScreenshotTests.Keep(w, $"copilot-{stage}-{size}");
-                    w.Close();
-                }
+                var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"{stage} {size}");
+                gh.Wire(vm); // the window wires the real clipboard; keep the fake
+                Check(w, vm, stage);
+                ScreenshotTests.Keep(w, $"copilot-{stage}-{size}");
+                w.Close();
             }
         }
-        finally { SettingsWindow.Motion = true; }
     }, CancellationToken.None);
 
     [Fact]

@@ -21,12 +21,17 @@ public sealed record StatVsUsual(string Key, string Label, double This, double? 
         && (Percent || PerfectShots > 0 || Math.Round(Usual!.Value - This, 6) >= 1); // rounded: averages one apart can differ by 0.9999999
     /// <summary>On missed shots: how many shots were taken when every one was on target, from <see cref="Baseline.MinPerfectShots"/> a game; else 0.</summary>
     public int PerfectShots { get; init; }
+    /// <summary>How many games the usual comes from, when some of them lack the stat; null when all have it.</summary>
+    public int? UsualGames { get; init; }
     /// <summary>The stat with its numbers, to end a sentence with.</summary>
     public string Fact => Praise && PerfectShots > 0 ? $"{PerfectShots} of {PerfectShots} shots on target" : $"{Label.ToLowerInvariant()} {ThisText}, you average {UsualText}";
 
     public string ThisText => Baseline.Format(this, This);
     public string UsualText => Usual is { } u ? Baseline.Format(this, u) : "–";
 }
+
+/// <summary>Something unusual about how the team lined up in a game, against games with the same result. Never a verdict: only something the coach may bring up.</summary>
+public sealed record TeamNote(string Key, double This, double Usual);
 
 /// <summary>A game against your usual win (if it was a win) or your usual loss (if it was a loss).</summary>
 public sealed record GameVsUsual(bool Win, int UsualCount, IReadOnlyList<StatVsUsual> Stats)
@@ -40,6 +45,8 @@ public sealed record GameVsUsual(bool Win, int UsualCount, IReadOnlyList<StatVsU
     public string Kind => Win ? "win" : "loss";
     /// <summary>"3v3 " or "1v1 " so a first game in a new mode says which; empty for 2v2, which reads as before.</summary>
     public string Mode { get; init; } = "";
+    /// <summary>The team's spacing or rotation, only when it was far from usual; null in most games.</summary>
+    public TeamNote? Team { get; init; }
 }
 
 /// <summary>One stat of the session's wins or of its losses.</summary>
@@ -80,14 +87,34 @@ public static class Baseline
     public const double Notable = 0.15;
     /// <summary>The key of double commits while behind: something to fix, never to praise.</summary>
     public const string WhileBehind = "dc_behind";
+    /// <summary>Car lengths to the nearest teammate, and percent of play with the whole team ahead of the ball (see ReplayAnalyzer's TeamMin).</summary>
+    public const string TeamDistance = "teammate_distance_cars", TeamAhead = "pct_team_ahead";
     /// <summary>Fewer shots a game than this, all on target, is luck.</summary>
     public const int MinPerfectShots = 3;
 
     /// <summary>
     /// <paramref name="game"/> against the games in <paramref name="history"/> with the same result, the game itself left out.
     /// </summary>
-    public static GameVsUsual Compare(RocketLeagueMetrics game, IReadOnlyList<RocketLeagueMetrics> history) =>
-        Average([game], game.Result == "W", history.Where(h => h.File != game.File && SameMode(h, game)).ToList());
+    public static GameVsUsual Compare(RocketLeagueMetrics game, IReadOnlyList<RocketLeagueMetrics> history)
+    {
+        var before = history.Where(h => h.File != game.File && SameMode(h, game)).ToList();
+        return Average([game], game.Result == "W", before) with { Team = Unusual(game, before) };
+    }
+
+    /// <summary>The stat furthest from usual when it is far: a quarter for distance; for time ahead of the ball half as much again and 10 points.</summary>
+    static TeamNote? Unusual(RocketLeagueMetrics game, IReadOnlyList<RocketLeagueMetrics> before)
+    {
+        static double? Of(RocketLeagueMetrics g, string key) => g.Players.TryGetValue(g.Me, out var m) && m.TryGetValue(key, out var v) ? v : null;
+        (TeamNote Note, double Far)? Check(string key, Func<double, double> far)
+        {
+            var past = before.Where(h => h.Result == game.Result).Select(h => Of(h, key)).OfType<double>().ToList(); // older games lack it: they don't count as 0
+            if (Of(game, key) is not { } v || past.Count < GameCall.MinUsual) return null;
+            var usual = past.Average();
+            return (new(key, v, usual), Math.Abs(v - usual) / far(usual));
+        }
+        return new[] { Check(TeamDistance, u => u / 4), Check(TeamAhead, u => Math.Max(10, u / 2)) }
+            .OfType<(TeamNote Note, double Far)>().Where(x => x.Far >= 1).OrderByDescending(x => x.Far).Select(x => x.Note).FirstOrDefault();
+    }
 
     /// <summary>A 3v3 game is only ever measured against 3v3 games, a 1v1 against 1v1.</summary>
     static bool SameMode(RocketLeagueMetrics a, RocketLeagueMetrics b) => (a.TeamSize ?? 2) == (b.TeamSize ?? 2);
@@ -125,14 +152,19 @@ public static class Baseline
     static GameVsUsual Average(IReadOnlyList<RocketLeagueMetrics> games, bool win, IReadOnlyList<RocketLeagueMetrics> before)
     {
         var same = before.Where(h => (h.Result == "W") == win).ToList();
-        static double Avg(IEnumerable<RocketLeagueMetrics> sel, string key) =>
-            sel.Select(g => g.Players.TryGetValue(g.Me, out var m) ? m.GetValueOrDefault(key) : 0).DefaultIfEmpty(0).Average();
-        var perfect = Avg(games, "missed_shots") == 0 && Avg(games, "shot_attempts") is var attempts && attempts >= MinPerfectShots
-            ? (int)Math.Round(attempts * games.Count) : 0;
+        // Like with like: games whose replay is gone keep their old counting, so they step aside once enough others are counted as these are.
+        if (games.Count > 0 && same.Where(h => h.Counting == games[^1].Counting).ToList() is var alike && alike.Count >= GameCall.MinUsual) same = alike;
+        // A game without the stat is left out: it is not a 0.
+        static List<double> Known(IEnumerable<RocketLeagueMetrics> sel, string key) =>
+            [.. sel.Select(g => g.Players.TryGetValue(g.Me, out var m) && m.TryGetValue(key, out var v) ? v : (double?)null).OfType<double>()];
+        var (missed, attempts) = (Known(games, "missed_shots"), Known(games, "shot_attempts"));
+        var perfect = missed.Count == games.Count && attempts.Count == games.Count && missed.Sum() == 0 && attempts.Sum() >= MinPerfectShots * games.Count
+            ? (int)Math.Round(attempts.Sum()) : 0;
         var teammates = games.Count == 0 || ReplaySet.HasTeammates(games[0].TeamSize);
-        return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key)).Select(s =>
-            new StatVsUsual(s.Key, s.Label, Avg(games, s.Key), same.Count > 0 ? Avg(same, s.Key) : null, s.LowerIsBetter, s.Percent)
-            { PerfectShots = s.Key == "missed_shots" ? perfect : 0 })])
+        return new(win, same.Count, [.. Stats.Where(s => teammates || !ReplaySet.TeammateKeys.Contains(s.Key))
+            .Select(s => (Stat: s, This: Known(games, s.Key), Usual: Known(same, s.Key))).Where(x => x.This.Count > 0).Select(x =>
+            new StatVsUsual(x.Stat.Key, x.Stat.Label, x.This.Average(), x.Usual.Count > 0 ? x.Usual.Average() : null, x.Stat.LowerIsBetter, x.Stat.Percent)
+            { PerfectShots = x.Stat.Key == "missed_shots" ? perfect : 0, UsualGames = x.Usual.Count < same.Count ? x.Usual.Count : null })])
         { Mode = games.Count > 0 && games[0].TeamSize is 1 or 3 ? ReplaySet.ModeName(games[0].TeamSize) + " " : "" };
     }
 

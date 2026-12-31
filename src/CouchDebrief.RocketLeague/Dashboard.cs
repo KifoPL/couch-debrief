@@ -6,20 +6,24 @@ namespace CouchDebrief.RocketLeague;
 public enum DashboardPeriod { Week, Month, All }
 
 /// <summary>
-/// One metric per match, averaged over the wins and over the losses of a period.
+/// One metric per match, averaged over the wins and over the losses of a period; null when no such game has it (older games lack some).
 /// Outcome stats (goals, shots, saves) follow from winning, so they never count as the thing to fix.
 /// </summary>
-public sealed record WinLossStat(string Key, string Label, double Wins, double Losses, bool LowerIsBetter, bool Percent = false, bool Outcome = false)
+public sealed record WinLossStat(string Key, string Label, double? Wins, double? Losses, bool LowerIsBetter, bool Percent = false, bool Outcome = false)
 {
-    /// <summary>How much worse losses look than wins, relative to the bigger of the two; 0 when losses are not worse.</summary>
+    /// <summary>How much worse losses look than wins, relative to the bigger of the two; 0 when losses are not worse or a side is unknown.</summary>
     public double LossGap
     {
         get
         {
-            var worse = LowerIsBetter ? Losses - Wins : Wins - Losses;
-            return worse <= 0 ? 0 : worse / Math.Max(Math.Max(Wins, Losses), Percent ? 5 : 0.5);
+            if (Wins is not { } wins || Losses is not { } losses) return 0;
+            var worse = LowerIsBetter ? losses - wins : wins - losses;
+            return worse <= 0 ? 0 : worse / Math.Max(Math.Max(wins, losses), Percent ? 5 : 0.5);
         }
     }
+    /// <summary>The games each average comes from.</summary>
+    public int WinGames { get; init; }
+    public int LossGames { get; init; }
 }
 
 public sealed record DashboardStats
@@ -30,10 +34,11 @@ public sealed record DashboardStats
     public required int Losses { get; init; }
     public double? WinRatePct => Games > 0 ? 100.0 * Wins / Games : null;
 
-    public required double GoalsPerMatch { get; init; }
-    public required double ShotsPerMatch { get; init; }
-    public required double SavesPerMatch { get; init; }
-    public required double AssistsPerMatch { get; init; }
+    /// <summary>Averages over the games that have the number; null when none does.</summary>
+    public required double? GoalsPerMatch { get; init; }
+    public required double? ShotsPerMatch { get; init; }
+    public required double? SavesPerMatch { get; init; }
+    public required double? AssistsPerMatch { get; init; }
     public required double? ShotAccuracyPct { get; init; }
 
     /// <summary>Average time in game per week over the period.</summary>
@@ -46,8 +51,8 @@ public sealed record DashboardStats
     /// <summary>Losses where a teammate stopped playing well before the end (left, or disconnected).</summary>
     public required int LossesMateLeft { get; init; }
     /// <summary>The behaviour stat where losses look worst against wins, when there are enough of both to say so.</summary>
-    public WinLossStat? BiggestGap => Wins >= MinEach && Losses >= MinEach
-        ? WinsVsLosses.Where(s => !s.Outcome && s.LossGap >= 0.15).MaxBy(s => s.LossGap) : null;
+    public WinLossStat? BiggestGap =>
+        WinsVsLosses.Where(s => !s.Outcome && s.WinGames >= MinEach && s.LossGames >= MinEach && s.LossGap >= 0.15).MaxBy(s => s.LossGap);
 
     public const int MinEach = 3;
 
@@ -96,14 +101,14 @@ public static class Dashboard
         var wins = inPeriod.Where(g => g.Result == "W").ToList();
         var losses = inPeriod.Where(g => g.Result == "L").ToList();
 
-        double Avg(IEnumerable<RocketLeagueMetrics> sel, string key)
-        {
-            var values = sel.Select(g => g.Players[g.Me].GetValueOrDefault(key)).ToList();
-            return values.Count > 0 ? values.Average() : 0;
-        }
+        // A game without the number is left out: it is not a 0.
+        static double? Avg(IEnumerable<RocketLeagueMetrics> sel, string key) => sel.Select(g => g.Players[g.Me].TryGetValue(key, out var v) ? v : (double?)null).Average();
 
-        var attempts = mine.Sum(m => m.GetValueOrDefault("shot_attempts"));
-        var onTarget = mine.Sum(m => m.GetValueOrDefault("shots"));
+        static int Having(IEnumerable<RocketLeagueMetrics> sel, string key) => sel.Count(g => g.Players[g.Me].ContainsKey(key));
+
+        var shooting = mine.Where(m => m.ContainsKey("shot_attempts") && m.ContainsKey("shots")).ToList();
+        var attempts = shooting.Sum(m => m["shot_attempts"]);
+        var onTarget = shooting.Sum(m => m["shots"]);
 
         var all = Sessions(sessions, playtimeGames ?? games); // time played is every mode
         var logged = sessions.Any(s => from is null || s.End >= from);
@@ -120,7 +125,7 @@ public static class Dashboard
             PerWeek = TimeSpan.FromTicks((long)(Overlap(all, periodStart, now).Ticks / weeks)),
             Today = Overlap(all, now.Date, now),
             PlaytimeFromReplays = !logged,
-            WinsVsLosses = [.. Compared.Where(c => teammates || !ReplaySet.TeammateKeys.Contains(c.Key)).Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent, c.Outcome))],
+            WinsVsLosses = [.. Compared.Where(c => teammates || !ReplaySet.TeammateKeys.Contains(c.Key)).Select(c => new WinLossStat(c.Key, c.Label, Avg(wins, c.Key), Avg(losses, c.Key), c.LowerIsBetter, c.Percent, c.Outcome) { WinGames = Having(wins, c.Key), LossGames = Having(losses, c.Key) })],
             LossesMateLeft = losses.Count(MateLeft),
             LastDays = [.. Enumerable.Range(0, 7).Select(i => now.Date.AddDays(i - 6)).Select(d => Overlap(all, d, d.AddDays(1) < now ? d.AddDays(1) : now))],
             RecentWins = [.. games.Select(g => (g, At: PlayedAt(g))).Where(x => x.At is not null && x.At <= now).OrderBy(x => x.At)

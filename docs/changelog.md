@@ -9,6 +9,43 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.6.0] - 2026-12-31
+
+You can talk to your coach now, and there are six of them to pick from.
+
+### Added
+- Ask your coach about your games and get an answer in the conversation. Follow-up questions work too (#116).
+- Six coaches in Settings: John, Marzipan, Jason, Vanessa, Yuki and Tm8. Each looks, moves and talks in their own
+  way (#129).
+- The window opens on the conversation, with the dashboard one click away. Each game is labelled with your team's
+  colour, the score and overtime (#122).
+- Your coach's words appear as the AI writes them (#127).
+- See every goal against: when it went in, where you and your teammate were, and your boost. No AI needed (#105).
+- "Show me" opens the replay in Rocket League a few seconds before that goal. The app asks before it turns this on
+  (#114, #115).
+- Pick one thing to improve over your next 15 games. After them the app tells you: improved, worse or no change (#103).
+- A reminder to save the replay when an online match ends: a short sound and a band in the coach's window. It is off
+  until you say yes (#106, #118).
+- Your coach can mention spacing and rotation when a game was far from your usual (#108).
+- "Your pronouns" in Settings, if you want the coach to use them (#129).
+
+### Changed
+- The coaches replace the tones: Gentle is now Marzipan, Honest is John and Savage is Tm8. Your choice moves over by
+  itself, and a name you gave your coach stays (#129).
+- Jane and Jules are gone; the new coaches take their place (#129).
+- John looks disappointed after a loss with something to fix. He no longer laughs at one (#129).
+- Settings has five sections, so things are easier to find (#128).
+- Nothing in the window moves while Rocket League runs, to leave the CPU to the game (#118).
+- The time between a goal and the next kickoff no longer counts. Your saved games are counted again from the replays
+  still on your PC, so some numbers can move (#108).
+
+### Fixed
+- Two demolitions by the same car now both count, so the whiffs of new games can be lower (#105).
+- A game that lacks a stat is left out of your averages. Before, it counted as 0 (#116).
+- A saved API key can no longer end up with the address and model of another AI (#128).
+- Two saves at the same moment can no longer lose a game from your history (#103).
+- Polish letters in your coach's words and in player names no longer mix two fonts (#116).
+
 ## [0.5.1] - 2026-12-28
 
 John only praises you for something that really stood out.

@@ -50,57 +50,52 @@ public class PlayerPickerScreenshotTests
     [Fact]
     public Task Every_stage_renders() => ScreenshotTests.Session.Dispatch(() =>
     {
-        SettingsWindow.Motion = false; // a frame never catches the list mid-reveal
-        try
-        {
-            // detect: Settings opened while detection still runs, then detection lands with the window open.
-            var app = Base;
-            var vm = new SettingsViewModel(Base, () => app);
-            vm.SetPlayers([], null, stillLooking: true);
-            Shoot(vm, "detect-01-looking");
-            app = app with { PlayerId = Kestrel, PlayerName = "Kestrel", DetectedPlayerId = Kestrel };
-            vm.SetPlayers(Found, Kestrel);
-            Shoot(vm, "detect-02-found");
-            // ...the user changes the tone and saves: the detected player stays; reopening shows them.
-            vm.IsSavage = true;
-            Settings? saved = null;
-            vm.Saved += s => saved = s;
-            vm.SaveCommand.Execute(null);
-            Assert.Equal(Kestrel, saved?.PlayerId);
-            Assert.False(saved!.PlayerPicked);
-            vm = new SettingsViewModel(saved);
-            vm.SetPlayers(Found, saved.Detected);
-            Shoot(vm, "detect-03-reopened-after-save");
+        // detect: Settings opened while detection still runs, then detection lands with the window open.
+        var app = Base;
+        var vm = new SettingsViewModel(Base, () => app);
+        vm.SetPlayers([], null, stillLooking: true);
+        Shoot(vm, "detect-01-looking");
+        app = app with { PlayerId = Kestrel, PlayerName = "Kestrel", DetectedPlayerId = Kestrel };
+        vm.SetPlayers(Found, Kestrel);
+        Shoot(vm, "detect-02-found");
+        // ...the user changes the tone and saves: the detected player stays; reopening shows them.
+        vm.Coach = CoachId.Tm8;
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SaveCommand.Execute(null);
+        Assert.Equal(Kestrel, saved?.PlayerId);
+        Assert.False(saved!.PlayerPicked);
+        vm = new SettingsViewModel(saved);
+        vm.SetPlayers(Found, saved.Detected);
+        Shoot(vm, "detect-03-reopened-after-save");
 
-            // notme: detection picked the duo partner; "That's not me", pick yourself, reopen after Save.
-            vm = new SettingsViewModel(Base with { PlayerId = Nightowl, PlayerName = "nightowl_rl" });
-            vm.SetPlayers(Wrong, Nightowl);
-            Shoot(vm, "notme-01-found-wrong");
-            vm.NotMeCommand.Execute(null);
-            Shoot(vm, "notme-02-picker-open");
-            vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
-            Shoot(vm, "notme-03-picked");
-            var picked = Base with { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true, DetectedPlayerId = Nightowl };
-            vm = new SettingsViewModel(picked);
-            vm.SetPlayers(Wrong, picked.Detected);
-            Shoot(vm, "notme-04-reopened");
-            vm.NotMeCommand.Execute(null);
-            Assert.Equal("nightowl_rl", vm.Players.Single(p => p.IsDetected).Name);
-            Shoot(vm, "notme-05-reopened-list");
+        // notme: detection picked the duo partner; "That's not me", pick yourself, reopen after Save.
+        vm = new SettingsViewModel(Base with { PlayerId = Nightowl, PlayerName = "nightowl_rl" });
+        vm.SetPlayers(Wrong, Nightowl);
+        Shoot(vm, "notme-01-found-wrong");
+        vm.NotMeCommand.Execute(null);
+        Shoot(vm, "notme-02-picker-open");
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+        Shoot(vm, "notme-03-picked");
+        var picked = Base with { PlayerId = Kestrel, PlayerName = "Kestrel", PlayerPicked = true, DetectedPlayerId = Nightowl };
+        vm = new SettingsViewModel(picked);
+        vm.SetPlayers(Wrong, picked.Detected);
+        Shoot(vm, "notme-04-reopened");
+        vm.NotMeCommand.Execute(null);
+        Assert.Equal("nightowl_rl", vm.Players.Single(p => p.IsDetected).Name);
+        Shoot(vm, "notme-05-reopened-list");
 
-            // unsure: a fixed duo; the list opens by itself.
-            vm = new SettingsViewModel(Base);
-            vm.SetPlayers(Unsure, null);
-            Shoot(vm, "unsure-01-which-one");
-            vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
-            Shoot(vm, "unsure-02-picked");
+        // unsure: a fixed duo; the list opens by itself.
+        vm = new SettingsViewModel(Base);
+        vm.SetPlayers(Unsure, null);
+        Shoot(vm, "unsure-01-which-one");
+        vm.ChooseCommand.Execute(vm.Players.Single(p => p.Name == "Kestrel"));
+        Shoot(vm, "unsure-02-picked");
 
-            // empty: no replays in the folder yet.
-            vm = new SettingsViewModel(Base);
-            vm.SetPlayers([], null);
-            Shoot(vm, "empty-01-no-replays");
-        }
-        finally { SettingsWindow.Motion = true; }
+        // empty: no replays in the folder yet.
+        vm = new SettingsViewModel(Base);
+        vm.SetPlayers([], null);
+        Shoot(vm, "empty-01-no-replays");
     }, CancellationToken.None);
 
     [Fact]

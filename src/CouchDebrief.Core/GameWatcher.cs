@@ -16,11 +16,14 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
     readonly TimeSpan _settle = settle ?? TimeSpan.FromSeconds(5);
     readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
     readonly HashSet<string> _pending = new(StringComparer.OrdinalIgnoreCase); // touched, not yet settled; locked
+    readonly HashSet<string> _appeared = new(StringComparer.OrdinalIgnoreCase); // under the lock of _pending
     readonly SemaphoreSlim _nudge = new(0);
     DateTime _sinceUtc = DateTime.MaxValue; // replays made before the game started are not news
 
     public event Action<bool>? GameRunningChanged;
     public event Action<string>? ReplaySaved;
+    /// <summary>A new replay file is there, maybe still being written, last written at this time (UTC). <see cref="ReplaySaved"/> follows once it stops growing.</summary>
+    public event Action<string, DateTime>? ReplayAppeared;
 
     public async Task RunAsync(TimeSpan interval, CancellationToken ct)
     {
@@ -60,12 +63,31 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
     /// <summary>A file in the replay folder was made or written to.</summary>
     public void Notice(string path)
     {
-        lock (_pending) _pending.Add(path);
+        var written = WrittenIfNew(path);
+        bool appeared;
+        lock (_pending)
+        {
+            _pending.Add(path);
+            appeared = written is not null && _appeared.Add(path);
+        }
         _nudge.Release();
+        if (appeared) ReplayAppeared?.Invoke(path, written!.Value);
+    }
+
+    /// <summary>When the file was last written; null when it is not there or was made before the game started.</summary>
+    DateTime? WrittenIfNew(string path)
+    {
+        try { return new FileInfo(path) is { Exists: true } f && f.CreationTimeUtc >= _sinceUtc ? f.LastWriteTimeUtc : null; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>Reports the touched replays that stopped growing; the rest wait for the next change or check.</summary>
     public void Flush(DateTime nowUtc)
+    {
+        lock (_seen) FlushLocked(nowUtc); // one at a time: two at once would report a replay twice, or break the set
+    }
+
+    void FlushLocked(DateTime nowUtc)
     {
         string[] touched;
         lock (_pending) touched = [.. _pending];
