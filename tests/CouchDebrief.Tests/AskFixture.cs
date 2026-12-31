@@ -83,9 +83,9 @@ static class AskFixture
             History = games ? History() : GameHistory.InMemory(), HistoryRead = true, Clock = () => ready && then is not null ? then() : clock, Debriefs = words ?? new InMemoryDebriefStore(), OpenSettings = openSettings, Runtime = runtime ?? new(), TakeTimeout = timeout ?? TimeSpan.FromSeconds(20), Log = log ?? (_ => { }),
             PlaySessions = games ? [new(Now.AddMinutes(-49), Now.AddMinutes(-2))] : [],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path, CultureInfo.InvariantCulture)]),
-            AskCoach = (g, _) => Task.FromResult(g.Result == "W" ? "You two hardly ever went for the same ball in this one. Keep calling it that early." : "6 double commits is a lot of you two going for the same ball. Call it before you go."),
-            AskSession = (_, _) => Task.FromResult(take ?? "Two wins, then 6 double commits in the loss. Call the ball before you go for it."),
-            AskQuestion = (q, _, _) => Task.FromResult(Answer(q)),
+            AskCoach = (g, _, _) => Task.FromResult(g.Result == "W" ? "You two hardly ever went for the same ball in this one. Keep calling it that early." : "6 double commits is a lot of you two going for the same ball. Call it before you go."),
+            AskSession = (_, _, _) => Task.FromResult(take ?? "Two wins, then 6 double commits in the loss. Call the ball before you go for it."),
+            AskQuestion = (q, _, _, _) => Task.FromResult(Answer(q)),
         };
         vm.Refresh();
         if (!games || !saved) { ready = true; return vm; }

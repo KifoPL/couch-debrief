@@ -30,7 +30,7 @@ public class ConcededScreenshotTests
             History = history, SavedGoal = store, HistoryRead = true, Clock = () => GoalFixture.Now, GameRunning = true,
             PlaySessions = [new(GoalFixture.Now.AddMinutes(-41), GoalFixture.Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games.Single(g => g.File == path)),
-            AskCoach = (g, _) => Task.FromResult(g.Result == "W" ? "One double commit all game. Keep calling it that early."
+            AskCoach = (g, _, _) => Task.FromResult(g.Result == "W" ? "One double commit all game. Keep calling it that early."
                 : g.TeamSize == 1 ? "Two shots on target and one wide. Line the next one up before you hit it."
                 : "5 double commits, 2 of them while you were behind. Call it before you go."),
         };

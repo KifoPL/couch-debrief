@@ -19,7 +19,19 @@ public static class JohnText
     public static string? GetText(TextBlock t) => t.GetValue(TextProperty);
     public static void SetText(TextBlock t, string? value) => t.SetValue(TextProperty, value);
 
-    static JohnText() => TextProperty.Changed.AddClassHandler<TextBlock>((t, e) => Show(t, e.GetNewValue<string?>() ?? ""));
+    /// <summary>What a screen reader gets while the words are still coming; null for the words themselves.</summary>
+    public static readonly AttachedProperty<string?> SpokenProperty = AvaloniaProperty.RegisterAttached<TextBlock, string?>("Spoken", typeof(JohnText));
+
+    public static string? GetSpoken(TextBlock t) => t.GetValue(SpokenProperty);
+    public static void SetSpoken(TextBlock t, string? value) => t.SetValue(SpokenProperty, value);
+
+    static JohnText()
+    {
+        TextProperty.Changed.AddClassHandler<TextBlock>((t, e) => Show(t, e.GetNewValue<string?>() ?? ""));
+        SpokenProperty.Changed.AddClassHandler<TextBlock>((t, _) => Name(t));
+    }
+
+    static void Name(TextBlock t) => AutomationProperties.SetName(t, GetSpoken(t) ?? CoachPrompt.Whole(GetText(t) ?? "")); // whole letters
 
     /// <summary>The app's text font by name, for what is drawn outside a window and so gets no font from the theme.</summary>
     internal static readonly FontFamily Inter = new("fonts:Inter#Inter");
@@ -34,7 +46,7 @@ public static class JohnText
         t.FontWeight = his ? FontWeight.SemiBold : FontWeight.Medium;
         t.ClipToBounds = false; // the dot on a capital Ż reaches just over the first line
         t.Text = his ? apart : text;
-        AutomationProperties.SetName(t, text); // a screen reader gets whole letters
+        Name(t);
     }
 
     static bool Draws(FontFamily font, string text)

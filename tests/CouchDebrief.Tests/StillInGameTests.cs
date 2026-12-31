@@ -70,7 +70,7 @@ public class StillInGameTests
                     "take" => new MainViewModel(WithKey)
                     {
                         Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
-                        AskCoach = (_, _) => new TaskCompletionSource<string>().Task,
+                        AskCoach = (_, _, _) => new TaskCompletionSource<string>().Task,
                     },
                     "goal" => GoalFixture.Running(played: 15, ask: (_, _) => new TaskCompletionSource<string>().Task),
                     _ => new MainViewModel(WithKey) { Scan = (3, 40) },
@@ -182,7 +182,7 @@ public class StillInGameTests
                     "error" => new MainViewModel(WithKey)
                     {
                         Clock = () => AskFixture.Now, Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
-                        AskCoach = (_, _) => Task.FromException<string>(new CoachTakeException(TakeState.Failed)),
+                        AskCoach = (_, _, _) => Task.FromException<string>(new CoachTakeException(TakeState.Failed)),
                     },
                     _ => AskFixture.Vm(running: running, settings: WithKey with { SaveReminder = true }, pump: () => Dispatcher.UIThread.RunJobs()),
                 };

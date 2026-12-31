@@ -63,7 +63,7 @@ public sealed class TwoViewsTests : IDisposable
         var vm = new MainViewModel(settings ?? WithKey)
         {
             History = history ?? GameHistory.InMemory(), Clock = () => at.AddMinutes(1), GameStartedAt = () => at.AddMinutes(-20), GameRunning = true, Debriefs = words ?? new InMemoryDebriefStore(),
-            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(path == game.File ? game : Game(at.AddMinutes(int.Parse(path)), true, "2-1")), AskCoach = (_, _) => Task.FromResult("Call it before you go."), AskQuestion = (q, _, _) => Task.FromResult(Answer(q)),
+            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(path == game.File ? game : Game(at.AddMinutes(int.Parse(path)), true, "2-1")), AskCoach = (_, _, _) => Task.FromResult("Call it before you go."), AskQuestion = (q, _, _, _) => Task.FromResult(Answer(q)),
         };
         vm.Refresh();
         Save(vm, game.File);
@@ -229,7 +229,7 @@ public sealed class TwoViewsTests : IDisposable
 
     static MainViewModel Again(IDebriefStore words, GameHistory history, DateTime now)
     {
-        var vm = new MainViewModel(WithKey) { Clock = () => now, Debriefs = words, History = history, HistoryRead = true, AskQuestion = (q, _, _) => Task.FromResult(Answer(q)) };
+        var vm = new MainViewModel(WithKey) { Clock = () => now, Debriefs = words, History = history, HistoryRead = true, AskQuestion = (q, _, _, _) => Task.FromResult(Answer(q)) };
         vm.Refresh();
         vm.Restore();
         return vm;
@@ -258,7 +258,7 @@ public sealed class TwoViewsTests : IDisposable
         words.Save(new QuestionDebrief(Now.AddDays(-1), "An old one?", "An old answer."));
         var asked = new List<int>();
         var vm = Shown(words: words);
-        vm.AskQuestion = (_, earlier, _) => { asked.Add(earlier.Count); return Task.FromResult("ok"); };
+        vm.AskQuestion = (_, earlier, _, _) => { asked.Add(earlier.Count); return Task.FromResult("ok"); };
         Ask(vm, "one");
         Ask(vm, "two");
         Assert.Equal([0, 1], asked);
@@ -366,7 +366,7 @@ public sealed class TwoViewsTests : IDisposable
         var vm = Shown();
         var w = Open(vm);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        vm.AskQuestion = (_, _, _) => new TaskCompletionSource<string>().Task;
+        vm.AskQuestion = (_, _, _, _) => new TaskCompletionSource<string>().Task;
         vm.Question = Week;
         vm.SendQuestionCommand.Execute(null);
         Settle(w);
@@ -492,7 +492,7 @@ public sealed class TwoViewsTests : IDisposable
         var vm = new MainViewModel(error switch { TakeState.Failed => WithKey, TakeState.NoKey => new Settings { SaveReminderAsked = true }, _ => new Settings { UseCopilot = true, CopilotTokenProtected = "x", SaveReminderAsked = true } })
         {
             History = GameHistory.InMemory(), Clock = () => Now, GameStartedAt = () => Now.AddMinutes(-20), GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(goals),
-            AskCoach = (_, _) => throw new CoachTakeException(error), AskSession = (_, _) => Task.FromResult("A loss."),
+            AskCoach = (_, _, _) => throw new CoachTakeException(error), AskSession = (_, _, _) => Task.FromResult("A loss."),
         };
         vm.Refresh();
         Save(vm, "a");
@@ -586,7 +586,7 @@ public sealed class TwoViewsTests : IDisposable
         var vm = new MainViewModel(WithKey)
         {
             Clock = () => Now, GameStartedAt = () => at.AddMinutes(-20), GameRunning = running, Wait = (_, _) => Task.CompletedTask,
-            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Game(at.AddMinutes(int.Parse(path)), true, "2-1")), AskCoach = (_, _) => { asked.Add(new()); return asked[^1].Task; },
+            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Game(at.AddMinutes(int.Parse(path)), true, "2-1")), AskCoach = (_, _, _) => { asked.Add(new()); return asked[^1].Task; },
         };
         vm.Refresh();
         void Until(Func<bool> done) { for (var i = 0; i < 500 && !done(); i++) { Pump(); Thread.Sleep(1); } Assert.True(done()); }
@@ -713,7 +713,7 @@ public sealed class TwoViewsTests : IDisposable
             foreach (var open in new[] { false, true })
             {
                 vm.DashboardOpen = open;
-                vm.AskQuestion = (_, _, _) => new TaskCompletionSource<string>().Task;
+                vm.AskQuestion = (_, _, _, _) => new TaskCompletionSource<string>().Task;
                 if (!open && vm.CanAsk) { vm.Question = "q"; vm.SendQuestionCommand.Execute(null); }
                 Settle(w);
                 var all = Texts(w).Concat(w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).SelectMany(c => new[] { AutomationProperties.GetName(c), AutomationProperties.GetHelpText(c), (c as TextBox)?.PlaceholderText })).OfType<string>().ToList();
@@ -752,7 +752,7 @@ public sealed class TwoViewsTests : IDisposable
     {
         var vm = Shown();
         var wait = new TaskCompletionSource<string>();
-        vm.AskQuestion = (_, _, _) => wait.Task;
+        vm.AskQuestion = (_, _, _, _) => wait.Task;
         vm.Question = OnMe;
         vm.SendQuestionCommand.Execute(null);
         vm.Update = UpdateStage.Available;

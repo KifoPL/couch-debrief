@@ -26,7 +26,7 @@ public partial class ScreenshotTests
         {
             History = history, Clock = () => clock, GameRunning = true, PlaySessions = [new(Now.AddMinutes(-40), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games[int.Parse(path)]),
-            AskSession = (_, _) => Task.FromResult("One win, two losses across two modes. The 3v3 losses were the double commits again."),
+            AskSession = (_, _, _) => Task.FromResult("One win, two losses across two modes. The 3v3 losses were the double commits again."),
         };
         for (var i = 0; i < games.Count; i++)
         {

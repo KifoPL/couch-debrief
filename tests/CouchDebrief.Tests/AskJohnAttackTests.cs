@@ -52,7 +52,7 @@ public class AskJohnAttackTests
     {
         var calls = 0;
         var vm = Vm();
-        vm.AskQuestion = (q, e, ct) => CoachClient.AskQuestionAsync(null!, new Settings { UseCopilot = true }, null, vm.Facts(), e, q, ct, (_, _, _) => { calls++; return Task.FromResult("ok"); });
+        vm.AskQuestion = (q, e, _, ct) => CoachClient.AskQuestionAsync(null!, new Settings { UseCopilot = true }, null, vm.Facts(), e, q, ct, (_, _, _, _) => { calls++; return Task.FromResult("ok"); });
         Send(vm, new string('a', 299) + "\ud83d");
         Assert.True(SpinWait.SpinUntil(() => !vm.Turn!.Pending, 5000));
         if (vm.Turn!.Problem) vm.Press();
@@ -88,7 +88,7 @@ public class AskJohnAttackTests
         var wait = new TaskCompletionSource<string>();
         var asked = new List<(string Q, int Earlier)>();
         var vm = Vm();
-        vm.AskQuestion = (q, e, _) => { asked.Add((q, e.Count)); return asked.Count == 1 ? wait.Task : Task.FromResult("second"); };
+        vm.AskQuestion = (q, e, _, _) => { asked.Add((q, e.Count)); return asked.Count == 1 ? wait.Task : Task.FromResult("second"); };
         Send(vm, "one");
         Send(vm, "two");
         Assert.Single(asked); // one at a time
@@ -107,7 +107,7 @@ public class AskJohnAttackTests
     {
         var wait = new TaskCompletionSource<string>();
         var vm = Shown();
-        vm.AskQuestion = (_, _, _) => wait.Task;
+        vm.AskQuestion = (_, _, _, _) => wait.Task;
         var w = Open(vm);
         Send(vm, "one"); Settle(w);
         vm.DashboardOpen = true; Settle(w);
@@ -126,7 +126,7 @@ public class AskJohnAttackTests
         var first = new TaskCompletionSource<string>(); var second = new TaskCompletionSource<string>();
         var n = 0;
         var vm = Vm();
-        vm.AskQuestion = (_, _, _) => ++n == 1 ? first.Task : second.Task;
+        vm.AskQuestion = (_, _, _, _) => ++n == 1 ? first.Task : second.Task;
         Send(vm, "one");
         var old = vm.Turn!;
         await vm.OnPlayerChanged();
@@ -146,7 +146,7 @@ public class AskJohnAttackTests
     {
         var wait = new TaskCompletionSource<string>();
         var vm = Vm();
-        vm.AskQuestion = (_, _, _) => wait.Task;
+        vm.AskQuestion = (_, _, _, _) => wait.Task;
         Send(vm, "q");
         vm.Settings = vm.Settings with { AiKeyProtected = "new" };
         wait.SetException(new CoachTakeException(TakeState.BadKey));
@@ -262,7 +262,7 @@ public class AskJohnAttackTests
     {
         var vm = Shown(running);
         var wait = new TaskCompletionSource<string>();
-        vm.AskQuestion = (_, _, _) => wait.Task;
+        vm.AskQuestion = (_, _, _, _) => wait.Task;
         var w = Open(vm, 720);
         Send(vm, "one"); Settle(w);
         Box(w).Focus(); w.KeyTextInput("next"); Settle(w);

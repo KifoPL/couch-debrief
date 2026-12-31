@@ -161,7 +161,7 @@ public partial class ScreenshotTests
                     PlaySessions = [new(now.AddMinutes(-41), now)],
                     // Tonight's three games, oldest first; each saved one gets John's take, the newest one ends in this stage.
                     Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
-                    AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+                    AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
                 };
                 for (var i = 0; i < Tonight.Length; i++)
                 {
@@ -448,7 +448,7 @@ public partial class ScreenshotTests
                 History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
                 PlaySessions = [new(now.AddMinutes(-41), now)],
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
-                AskCoach = (game, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
+                AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),
             };
             for (var i = 0; i < Tonight.Length; i++)
             {

@@ -40,8 +40,8 @@ public class CopilotRuntimeTests
                 Runtime = Runtime, DownloadsDuringGame = duringGame, SaveSettings = () => Written = Main!.Settings, Clock = () => Now, GameRunning = playing,
                 History = history ?? GameHistory.InMemory(), PlaySessions = [new(Now.AddMinutes(-41), Now)],
                 Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(Now.AddMinutes(-6 + saved++), win: false, dc: 4)),
-                AskCoach = (g, _) => { Asked.Add(g.File); return Answer?.Invoke() ?? Task.FromResult("Four double commits, two while already behind. Down a goal, let your teammate go first and sit back."); },
-                AskSession = (_, _) => { Asked.Add("session"); return Answer?.Invoke() ?? Task.FromResult("Sat back late."); },
+                AskCoach = (g, _, _) => { Asked.Add(g.File); return Answer?.Invoke() ?? Task.FromResult("Four double commits, two while already behind. Down a goal, let your teammate go first and sit back."); },
+                AskSession = (_, _, _) => { Asked.Add("session"); return Answer?.Invoke() ?? Task.FromResult("Sat back late."); },
             };
             Main.Refresh();
         }

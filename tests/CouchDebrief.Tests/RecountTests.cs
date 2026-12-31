@@ -306,7 +306,7 @@ public sealed class RecountTests : IDisposable
             App._vm = Vm = new MainViewModel(new Settings { PlayerId = "epic:k", AiModel = "x", AiKeyProtected = "x", Unread = true })
             {
                 History = h, SavedGoal = store, Clock = () => Now, Rescan = App.Scan, Analyze = (path, ct) => Task.Run(() => App.AnalyzeAsync(path, ct), ct),
-                AskCoach = (_, _) => Task.FromResult("Call it."), AskGoal = (_, _) => { Verdicts++; return Task.FromResult("Good."); },
+                AskCoach = (_, _, _) => Task.FromResult("Call it."), AskGoal = (_, _) => { Verdicts++; return Task.FromResult("Good."); },
             };
             Vm.Refresh();
             Vm.GameRunning = running;
@@ -762,7 +762,7 @@ public sealed class RecountTests : IDisposable
             app._vm = vm = new MainViewModel(new Settings { PlayerId = "epic:k", AiModel = "x", AiKeyProtected = "x", Unread = true })
             {
                 History = h, SavedGoal = store, Clock = () => Now, Debriefs = words ?? new InMemoryDebriefStore(), GameStartedAt = () => gameStarted, Rescan = app.Scan, Analyze = (path, ct) => Task.Run(() => app.AnalyzeAsync(path, ct), ct),
-                AskCoach = (_, _) => { takes++; return Task.FromResult("Call it."); }, AskGoal = (_, _) => { verdicts++; return Task.FromResult("Good."); },
+                AskCoach = (_, _, _) => { takes++; return Task.FromResult("Call it."); }, AskGoal = (_, _) => { verdicts++; return Task.FromResult("Good."); },
             };
             vm.Refresh();
             vm.Restore();

@@ -36,6 +36,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     [ObservableProperty] public partial string Take { get; set; } = "";
     /// <summary>The pending or error line in place of the take.</summary>
     [ObservableProperty] public partial string TakeNote { get; set; } = "";
+    /// <summary>The words of a take that is still coming. Only the conversation shows them.</summary>
+    internal string SoFar = "";
     public bool HasTake => TakeState == TakeState.Ready;
     /// <summary>Bumped on every ask, so a rate-limit countdown stops once something else asked again.</summary>
     internal int Asks;
@@ -66,8 +68,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 public enum JohnState { Idle, Watching, Notes, Roasting }
 
 /// <summary>UsedUp: the plan's allowance is spent (Copilot's comes back on the 1st; ChatGPT names no reset time), so nothing retries.
-/// NoRuntime: waits for the Copilot download, then asks by itself.</summary>
-public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, RateLimited, UsedUp, Failed, NoRuntime }
+/// NoRuntime: waits for the Copilot download, then asks by itself. Timeout: the AI was silent; TooLong: it kept sending and never came to an end.</summary>
+public enum TakeState { None, NoKey, Pending, Ready, BadKey, Timeout, TooLong, RateLimited, UsedUp, Failed, NoRuntime }
 
 /// <summary>Why the coach could not answer: a bad key, rate limited (with the server's wait, if it gave one), or failed.</summary>
 public sealed class CoachTakeException(TakeState kind, TimeSpan? retryAfter = null) : Exception(kind.ToString())
@@ -107,13 +109,15 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>Turns a saved replay into metrics; null when the player could not be found in it.</summary>
     public Func<string, CancellationToken, Task<RocketLeagueMetrics?>>? Analyze { get; init; }
 
-    /// <summary>Asks the coach for his take on one game; throws <see cref="CoachTakeException"/> when the endpoint says no.</summary>
-    public Func<RocketLeagueMetrics, CancellationToken, Task<string>>? AskCoach { get; init; }
+    /// <summary>Asks the coach for his take on one game; throws <see cref="CoachTakeException"/> when the endpoint says no.
+    /// The callback gets the raw text so far, on any thread.</summary>
+    public Func<RocketLeagueMetrics, Action<string>, CancellationToken, Task<string>>? AskCoach { get; init; }
     /// <summary>The dashboard's "Fix this next" stat, passed to the coach so his take and the dashboard agree.</summary>
     public WinLossStat? Focus { get; private set; }
     /// <summary>The "Fix this next" stat of the mode <paramref name="game"/> was played in, also when the dashboard shows another one.</summary>
     public WinLossStat? FocusFor(RocketLeagueMetrics game) => (game.TeamSize ?? 2) == Mode ? Focus
         : FocusOf(Dashboard.Build(History.Games(game.TeamSize ?? 2), PlaySessions, Period, Clock()));
+    /// <summary>How long the AI may be silent: before its first word, and between two pieces of a reply.</summary>
     public TimeSpan TakeTimeout { get; init; } = TimeSpan.FromSeconds(20);
     /// <summary>The rate-limit countdown's one-second tick.</summary>
     public Func<TimeSpan, CancellationToken, Task> Wait { get; init; } = Task.Delay;
@@ -140,6 +144,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         // A key was just added or fixed in Settings: the newest game gets its take now.
         if (Latest is { TakeState: TakeState.NoKey or TakeState.BadKey } l && !NeedsKey) _ = AskTake(l);
         if (SummaryState is TakeState.NoKey or TakeState.BadKey && !NeedsKey && !_summaryWaits) _ = AskSummary();
+        if (_late is { State: TakeState.NoKey or TakeState.BadKey } late && !NeedsKey) _ = AskSummary(late);
         OfferQuestionAgain();
         if (RuntimeBlocks) FetchRuntimeIfNeeded(); // back on Copilot, still signed in, without its files
         else AskWaiting(); // another provider picked while Copilot was downloading
@@ -458,7 +463,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         TakeState.NoKey when PlanUsageOff => "Turn on plan usage",
         TakeState.NoKey => "Set up the coach",
         TakeState.BadKey => Settings.UseCopilot || Settings.UseChatGpt ? "Sign in again" : "Check it in Settings",
-        TakeState.Timeout or TakeState.Failed => "Try again",
+        TakeState.Timeout or TakeState.TooLong or TakeState.Failed => "Try again",
         TakeState.RateLimited => "Try now",
         TakeState.UsedUp when Settings.UseChatGpt => "Manage usage",
         _ => "",
@@ -481,6 +486,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     {
         if (entry.Game is not { } game) return;
         var ask = ++entry.Asks;
+        entry.SoFar = "";
         if (Settings.UseCopilot) Runtime.CheckStillThere();
         if (NeedsKey)
         {
@@ -495,11 +501,14 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         }
         if (AskCoach is null) return;
         SetTake(entry, TakeState.Pending);
+        Grow(entry, "", entry.TakeNote); // asked again while it was pending: no state changed, but the old words go
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TakeTimeout);
-            var take = await AskCoach(game, timeout.Token);
+            var take = await Listen((soFar, stop) => AskCoach(game, soFar, stop), text =>
+            {
+                if (GameRunning || ask != entry.Asks) return; // nobody asked for it, and he may be in a match: then it comes whole
+                Grow(entry, entry.SoFar = CoachPrompt.SoFar(text), entry.TakeNote);
+            }, ct);
             if (ask != entry.Asks) return;
             using (Together()) // on file before the conversation is built: a game that left the list meanwhile is found only there
             {
@@ -558,9 +567,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             TakeState.Pending => $"{john} is watching the replay…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,
-            TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
             TakeState.RateLimited => retryIn is { } n ? $"The AI says too many requests. Trying again in {n} s." : "The AI says too many requests.",
-            TakeState.Failed => "Couldn't reach the AI.",
+            TakeState.Timeout or TakeState.TooLong or TakeState.Failed => NoReplyLine(state, e.SoFar),
             _ => "",
         };
         e.TakeState = state;
@@ -584,7 +592,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         ClearTalk();
         List<ReplayEntry> tonight = restored ? [] : [.. Replays.Reverse().Where(r => r.Path is not null)]; // oldest first
         foreach (var r in Replays) r.Asks++;
-        _summaryAsks++;
+        _summing = _late = null;
         Summary = null;
         SummaryTake = "";
         SetSummary(TakeState.None);
@@ -703,7 +711,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     // ---- The session: games saved since Rocket League started, summed up when it closes ----
 
     /// <summary>Asks the coach to sum up a session; throws <see cref="CoachTakeException"/> like <see cref="AskCoach"/>.</summary>
-    public Func<SessionVsUsual, CancellationToken, Task<string>>? AskSession { get; init; }
+    public Func<SessionVsUsual, Action<string>, CancellationToken, Task<string>>? AskSession { get; init; }
 
     /// <summary>The coach's words per game and per session; in memory now, file-backed in issue #4.</summary>
     public IDebriefStore Debriefs { get; init; } = new InMemoryDebriefStore();
@@ -723,7 +731,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     partial void OnSummaryStateChanged(TakeState value) => NotifyHero();
     partial void OnSummaryTakeChanged(string value) => NotifyHero();
     partial void OnSummaryNoteChanged(string value) => NotifyHero();
-    int _summaryAsks;
+    /// <summary>The summary asked for last, and one whose first words were on screen when the next session started.</summary>
+    SummaryAsk? _summing, _late;
     DateTime _sessionEnd;
     /// <summary>Replays still being read, and whether the closed session's summary waits for them.</summary>
     int _analysing;
@@ -731,7 +740,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     bool _summaryWaits;
 
     public bool HasSummary => Summary is not null && !GameRunning;
-    public string SummaryTitle => Summary is { Games: 1 } ? $"{When}'s game" : When;
+    public string SummaryTitle => Summary is { } s ? TitleOf(s, When) : When;
+    static string TitleOf(SessionVsUsual s, string when) => s.Games == 1 ? $"{when}'s game" : when;
 
     /// <summary>The session in time words: Tonight (it started today), Last night (yesterday), else the weekday.</summary>
     public string When => WhenWas(SessionStart ?? Clock());
@@ -750,7 +760,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// <summary>After a restart John's summary is also in the strip as a quote, and he says his usual line.</summary>
     public string StripTake => Restored && SummaryState == TakeState.Ready ? $"“{SummaryTake}”" : "";
     public bool HasStripTake => StripTake.Length > 0;
-    public string SummaryRecord => Summary is { } s ? $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}" : "";
+    public string SummaryRecord => Summary is { } s ? RecordOf(s) : "";
+    static string RecordOf(SessionVsUsual s) => $"{s.Wins} W · {s.Losses} L in {Played(s.Played)}";
     public IReadOnlyList<ResultDot> SummaryDots => [.. SessionGames().Select(g => new ResultDot(g.Result == "W"))];
     /// <summary>John's face for the summary: proud with more wins, smug when even; with more losses unimpressed, or shocked when nothing
     /// needs fixing.</summary>
@@ -787,9 +798,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void StartSession()
     {
         Restored = false;
-        ClearTalk();
+        ClearTalk(gameStarts: true);
         SessionStart = GameStartedAt() ?? Clock();
-        _summaryAsks++;
+        (_late, _summing) = (_summing is { State: TakeState.Pending, SoFar.Length: > 0 } growing ? growing : null, null);
         Summary = null;
         SummaryTake = "";
         SetSummary(TakeState.None);
@@ -920,7 +931,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             Restored = LastSession = false;
             Replays.Clear();
-            _summaryAsks++;
+            _summing = null;
             Summary = null;
             SummaryTake = "";
             SetSummary(TakeState.None);
@@ -990,6 +1001,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 : TimeSpan.FromSeconds(games.Sum(g => g.LengthSeconds));
             using (Together())
             {
+                if (_late?.Session.Start == SessionStart) _late = null; // the same session, closed once more: only the new summary counts
                 Summary = Baseline.Session(games, History.AllGames(), played, CallOf);
                 SaveSession(null);
             }
@@ -1000,63 +1012,90 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     /// <summary>Asks the coach for the summary and tracks the answer. Never throws but for cancellation.</summary>
-    public async Task AskSummary(CancellationToken ct = default, bool autoRetry = true)
+    public Task AskSummary(CancellationToken ct = default) =>
+        Summary is { } s ? AskSummary(_summing = new(s, Session(s, null)), ct) : Task.CompletedTask;
+
+    async Task AskSummary(SummaryAsk asked, CancellationToken ct = default, bool autoRetry = true)
     {
-        if (Summary is not { } s) return;
-        var ask = ++_summaryAsks;
+        asked.SoFar = "";
         if (Settings.UseCopilot) Runtime.CheckStillThere();
-        if (NeedsKey) { SetSummary(TakeState.NoKey); return; }
-        if (RuntimeBlocks) { SetSummary(TakeState.NoRuntime); FetchRuntimeIfNeeded(); return; }
+        if (NeedsKey) { SetSummary(asked, TakeState.NoKey); return; }
+        if (RuntimeBlocks) { SetSummary(asked, TakeState.NoRuntime); FetchRuntimeIfNeeded(); return; }
         if (AskSession is null) return;
-        SetSummary(TakeState.Pending);
+        SetSummary(asked, TakeState.Pending);
+        Grow(asked.Session.Start, "", SummaryLineFor(TakeState.Pending, "")); // as in AskTake
         try
         {
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            timeout.CancelAfter(TakeTimeout);
-            var take = await AskSession(s, timeout.Token);
-            if (ask != _summaryAsks) return;
-            using (Together())
+            var take = await Listen((soFar, stop) => AskSession(asked.Numbers, soFar, stop), text =>
             {
-                SummaryTake = take;
-                SetSummary(TakeState.Ready);
-                SaveSession(take);
-            }
+                if (GameRunning || asked != _summing && asked != _late) return; // as in AskTake
+                Grow(asked.Session.Start, asked.SoFar = CoachPrompt.SoFar(text), SummaryLineFor(TakeState.Pending, ""));
+            }, ct);
+            SetSummary(asked, TakeState.Ready, take);
         }
-        catch (CoachTakeException e) when (e.Kind == TakeState.NoRuntime && ask == _summaryAsks) // as in AskTake
+        catch (CoachTakeException e) when (e.Kind == TakeState.NoRuntime && (asked == _summing || asked == _late)) // as in AskTake
         {
             Runtime.CheckStillThere();
-            if (RuntimeBlocks || autoRetry) await AskSummary(ct, autoRetry: false);
-            else SetSummary(TakeState.Failed);
+            if (RuntimeBlocks || autoRetry) await AskSummary(asked, ct, autoRetry: false);
+            else SetSummary(asked, TakeState.Failed);
         }
         // No countdown here: a rate-limited summary waits for "Try now".
-        catch (CoachTakeException e) when (ask == _summaryAsks) { SetSummary(e.Kind); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested && ask == _summaryAsks) { SetSummary(TakeState.Timeout); }
-        catch (Exception e) when (e is not OperationCanceledException && ask == _summaryAsks) { SetSummary(TakeState.Failed); }
+        catch (CoachTakeException e) { SetSummary(asked, e.Kind); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { SetSummary(asked, TakeState.Timeout); }
+        catch (Exception e) when (e is not OperationCanceledException) { SetSummary(asked, TakeState.Failed); }
+    }
+
+    /// <summary>What came of asking: for the session on screen, or for the one before it that still had words to come. Any other is dropped.</summary>
+    void SetSummary(SummaryAsk asked, TakeState state, string? take = null)
+    {
+        using var held = Together();
+        asked.State = state;
+        if (asked == _summing)
+        {
+            if (take is not null) SummaryTake = take;
+            SetSummary(state);
+            if (take is not null) SaveSession(take);
+        }
+        else if (asked == _late)
+        {
+            if (take is not null)
+            {
+                Store("session", () => Debriefs.Save(asked.Session with { Summary = take }));
+                _late = null;
+            }
+            SyncTalk();
+        }
     }
 
     /// <summary>Sets the summary's state with its line, in the coach's name.</summary>
     public void SetSummary(TakeState state)
     {
         using var held = Together();
+        SummaryNote = SummaryLineFor(state, _summing?.SoFar ?? "");
+        SummaryState = state;
+    }
+
+    string SummaryLineFor(TakeState state, string soFar)
+    {
         var john = Settings.CoachFirst;
-        SummaryNote = state switch
+        return state switch
         {
             TakeState.NoKey when PlanUsageOff => $"Turn on plan usage in Settings and {john} sums up every session.",
             TakeState.NoKey => $"Set up the coach in Settings and {john} sums up every session.",
             TakeState.Pending => $"{john} is going over tonight…",
             TakeState.BadKey => BadKeyNote,
             TakeState.UsedUp => UsedUpNote,
-            TakeState.Timeout => $"No answer from the AI in {TakeTimeout.TotalSeconds:0} seconds.",
             TakeState.RateLimited => "The AI says too many requests.",
-            TakeState.Failed => "Couldn't reach the AI.",
+            TakeState.Timeout or TakeState.TooLong or TakeState.Failed => NoReplyLine(state, soFar),
             _ => "",
         };
-        SummaryState = state;
     }
 
     void SaveSession(string? take)
     {
-        if (Summary is not { } s) return;
-        Store("session", () => Debriefs.Save(new SessionDebrief(SessionStart ?? _sessionEnd - s.Played, _sessionEnd, [.. SessionGames().Select(g => g.File)], s.Wins, s.Losses, take)));
+        if (Summary is { } s) Store("session", () => Debriefs.Save(Session(s, take)));
     }
+
+    SessionDebrief Session(SessionVsUsual s, string? take) =>
+        new(SessionStart ?? _sessionEnd - s.Played, _sessionEnd, [.. SessionGames().Select(g => g.File)], s.Wins, s.Losses, take);
 }

@@ -321,8 +321,8 @@ public class FairVerdictTests
             {
                 History = history, Clock = () => night.Clock, Debriefs = new InMemoryDebriefStore(),
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games.Single(g => g.File == path)),
-                AskCoach = (_, _) => Task.FromResult("Take."),
-                AskSession = (s, _) => { night.Asked.Add(s); return Task.FromResult("Summary."); },
+                AskCoach = (_, _, _) => Task.FromResult("Take."),
+                AskSession = (s, _, _) => { night.Asked.Add(s); return Task.FromResult("Summary."); },
             },
         };
         if (pinned is { } mode) { night.Vm.Refresh(); night.Vm.PickModeCommand.Execute(mode); }
@@ -605,7 +605,7 @@ public class FairVerdictTests
         {
             (string, string) sent = default;
             using var http = new HttpClient();
-            await CoachClient.AskAsync(http, n.Vm, entry.Game!, default, copilot: (system, user, _) => { sent = (system, user); return Task.FromResult("ok"); });
+            await CoachClient.AskAsync(http, n.Vm, entry.Game!, default, copilot: (system, user, _, _) => { sent = (system, user); return Task.FromResult("ok"); });
             return sent;
         }
         var focus = n.Vm.FocusFor(entry.Game!);
@@ -675,7 +675,7 @@ public class FairVerdictTests
         var again = new MainViewModel(n.Vm.Settings)
         {
             History = n.Vm.History, Debriefs = n.Vm.Debriefs, Clock = () => Now,
-            AskCoach = (_, _) => { asked++; return Task.FromResult(""); }, AskSession = (_, _) => { asked++; return Task.FromResult(""); },
+            AskCoach = (_, _, _) => { asked++; return Task.FromResult(""); }, AskSession = (_, _, _) => { asked++; return Task.FromResult(""); },
         };
         again.Refresh();
         again.Restore();

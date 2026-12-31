@@ -243,7 +243,7 @@ public class JohnTests
         {
             Clock = clock ?? (() => Now),
             Analyze = (_, _) => read.Task,
-            AskCoach = (_, _) => answer.Task,
+            AskCoach = (_, _, _) => answer.Task,
             TakeTimeout = TimeSpan.FromSeconds(30),
         };
         vm.Refresh();
