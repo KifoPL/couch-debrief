@@ -17,7 +17,7 @@ public partial class SettingsViewModel
     void OnRuntimeChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(CopilotRuntime.Percent) or nameof(CopilotRuntime.Line)) return; // the view binds to those itself
-        if (e.PropertyName == nameof(CopilotRuntime.Stage)) Error = null;
+        if (e.PropertyName == nameof(CopilotRuntime.Stage)) ClearError(SettingsSection.Ai);
         RaiseRuntime();
     }
 

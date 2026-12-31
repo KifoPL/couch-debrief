@@ -46,7 +46,7 @@ public partial class MainViewModel
         : Explain(_reminderProblem) ?? $"If you forget, you hear a short sound on the score screen and {Settings.CoachFirst} says so in this window. This changes one of Rocket League's settings files and keeps the rest of it.";
 
     /// <summary>What went wrong and what to do about it; null when nothing did.</summary>
-    static string? Explain(StatsApiSetupResult result) => result switch
+    internal static string? Explain(StatsApiSetupResult result) => result switch
     {
         StatsApiSetupResult.NoFolder => "Rocket League's settings folder isn't here yet. Start the game once, then try again.",
         StatsApiSetupResult.Locked => "Couldn't change TAStatsAPI.ini. Close Rocket League, then try again.",
@@ -68,11 +68,11 @@ public partial class MainViewModel
     }
 
     /// <summary>For the Settings window. Null when it worked, with the settings to use; else what to tell the player.</summary>
-    public string? TrySave(ref Settings wanted)
+    internal StatsApiSetupResult TrySave(ref Settings wanted)
     {
         (var result, wanted) = ApplySettings(wanted);
         if (result != StatsApiSetupResult.Ok) Settings = wanted;
-        return Explain(result);
+        return result;
     }
 
     void NotifyReminder()

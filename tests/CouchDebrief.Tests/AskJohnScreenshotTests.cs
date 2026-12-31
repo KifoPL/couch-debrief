@@ -261,14 +261,17 @@ public class AskJohnScreenshotTests
         var s = new SettingsWindow { DataContext = settings };
         s.Show(); Settle(s);
         One(s, "Śnieżek");
+        settings.Section = SettingsSection.Coach;
+        Settle(s);
         One(s, "Łucję");
+        settings.Section = SettingsSection.You;
         settings.NotMeCommand.Execute(null);
         Settle(s);
         One(s, "Żądło");
         s.Close();
         foreach (var other in new[] { CoachVariant.She, CoachVariant.They })
         {
-            s = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachVariant = other, CoachFirstName = "Łucję" }) };
+            s = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachVariant = other, CoachFirstName = "Łucję" }) { Section = SettingsSection.Coach } };
             s.Show(); Settle(s);
             One(s, "Łucję");
             s.Close();

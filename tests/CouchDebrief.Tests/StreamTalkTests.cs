@@ -761,7 +761,7 @@ public class StreamTalkTests
         var n = new Night(running: false);
         n.Sums[0].Ends(name);
         var w = Open(n.Vm);
-        var settings = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachFirstName = name }) };
+        var settings = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachFirstName = name }) { Section = SettingsSection.Coach } };
         settings.Show(); Settle(settings);
         foreach (var root in new Window[] { w, settings })
         {

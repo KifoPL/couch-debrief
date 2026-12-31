@@ -883,7 +883,7 @@ public sealed class ShowMeTests : IDisposable
     {
         foreach (var on in new[] { true, false })
         {
-            var w = new SettingsWindow { DataContext = new SettingsViewModel(new() { ShowMe = on, ReplayFolderOverride = ScreenshotTests.FakeReplayFolder }), Width = 600, Height = 720 };
+            var w = new SettingsWindow { DataContext = new SettingsViewModel(new() { ShowMe = on, ReplayFolderOverride = ScreenshotTests.FakeReplayFolder }) { Section = SettingsSection.RocketLeague }, Width = 600, Height = 720 };
             w.Show();
             Settle(w);
             var toggle = w.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.OffContent as string == "Let Show me open goals in Rocket League");

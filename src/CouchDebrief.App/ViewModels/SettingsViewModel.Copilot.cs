@@ -82,8 +82,8 @@ public partial class SettingsViewModel
     [NotifyPropertyChangedFor(nameof(SignOutLine), nameof(HasPendingSignOut), nameof(CopilotHint), nameof(ShowCopilotHint))]
     public partial bool PendingSignOut { get; set; }
 
-    partial void OnPendingSignOutChanged(bool value) => Error = null;
-    partial void OnStateChanged(CopilotState value) { Error = null; ConfirmingRemove = false; RaiseRuntime(); }
+    partial void OnPendingSignOutChanged(bool value) => ClearError(SettingsSection.Ai);
+    partial void OnStateChanged(CopilotState value) { ClearError(SettingsSection.Ai); ConfirmingRemove = false; RaiseRuntime(); }
 
     public bool IsCopilotProvider { get => Provider is { IsCopilot: true }; set { if (value) Provider = AiProvider.Copilot; } }
     public bool ShowKeyFields => Provider is { IsPlan: false };

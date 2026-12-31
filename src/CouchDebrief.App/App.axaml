@@ -185,6 +185,7 @@
             <Setter Property="Spacing" Value="4" />
         </Style>
         <Style Selector="RadioButton.segment">
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- it draws its own ring -->
             <Setter Property="Template">
                 <ControlTemplate>
                     <Border Name="pill" Background="Transparent" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1"
@@ -211,8 +212,11 @@
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>
+        <!-- The goal choices and the send button draw their own ring too. -->
+        <Style Selector="RadioButton.goal, Button.send"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style>
         <!-- Quiet pill button (Settings, secondary actions): same shape as the period pills. -->
         <Style Selector="Button.quiet">
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- it draws its own ring -->
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <ControlTemplate>

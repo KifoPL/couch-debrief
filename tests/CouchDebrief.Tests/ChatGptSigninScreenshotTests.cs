@@ -56,32 +56,20 @@ public class ChatGptSigninScreenshotTests
     [Fact]
     public Task Every_stage_renders() => ScreenshotTests.Session.Dispatch(() =>
     {
-        SettingsWindow.Motion = false; // a frame never catches a line mid-fade
-        try
+        foreach (var (stage, start, act) in Stages)
         {
-            foreach (var (stage, start, act) in Stages)
+            var ai = new ChatGptSigninTests.FakeChatGpt();
+            var vm = ai.Wire(new SettingsViewModel(start) { Section = SettingsSection.Ai });
+            act(vm, ai);
+            foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
             {
-                var ai = new ChatGptSigninTests.FakeChatGpt();
-                var vm = ai.Wire(new SettingsViewModel(start));
-                act(vm, ai);
-                foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
-                {
-                    var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"{stage} {size}");
-                    ai.Wire(vm);
-                    Check(w, vm, stage);
-                    if (!full)
-                    {
-                        // The AI section sits near the end: scroll it into view, as the player would.
-                        var sv = w.GetVisualDescendants().OfType<ScrollViewer>().First();
-                        sv.Offset = new Vector(0, sv.Extent.Height);
-                        w.UpdateLayout();
-                    }
-                    ScreenshotTests.Keep(w, $"chatgpt-{stage}-{size}");
-                    w.Close();
-                }
+                var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"{stage} {size}");
+                ai.Wire(vm);
+                Check(w, vm, stage);
+                ScreenshotTests.Keep(w, $"chatgpt-{stage}-{size}");
+                w.Close();
             }
         }
-        finally { SettingsWindow.Motion = true; }
     }, CancellationToken.None);
 
     [Fact]
