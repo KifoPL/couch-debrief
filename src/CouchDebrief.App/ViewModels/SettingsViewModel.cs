@@ -102,8 +102,8 @@ public partial class SettingsViewModel : ViewModelBase
     {
         if (BlockSave()) { Blocked(SettingsSection.Ai); return; }
         // Plain http only to this PC (Ollama, LM Studio): anywhere else the key would cross the network readable.
-        var usable = Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) && (url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback);
-        if (!usable && ShowKeyFields)
+        Uri? url = null;
+        if (ShowKeyFields && !(Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out url) && (url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback)))
         {
             Error = "The AI endpoint needs to be a full URL, like https://openrouter.ai/api/v1.";
             Blocked(SettingsSection.Ai);
@@ -129,12 +129,12 @@ public partial class SettingsViewModel : ViewModelBase
             StartWithWindows = StartWithWindows,
             StartupAsked = true, // the toggle was right there: saving Settings answers the question
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
-            // A plan is picked and the endpoint left behind is no URL: the saved endpoint stays, with its own model and key.
-            AiBaseUrl = usable ? url!.ToString().TrimEnd('/') : now.AiBaseUrl,
-            AiModel = usable ? AiModel.Trim() : now.AiModel,
+            // Endpoint, model and key belong together. With a plan picked their fields are hidden and may hold another provider's: all three stay as saved.
+            AiBaseUrl = url?.ToString().TrimEnd('/') ?? now.AiBaseUrl,
+            AiModel = url is null ? now.AiModel : AiModel.Trim(),
             CoachTone = Tone,
             CoachVariant = Variant,
-            AiKeyProtected = usable && NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
+            AiKeyProtected = url is not null && NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
                 : HasStoredKey ? _original.AiKeyProtected : null,
             UseCopilot = copilot.Use,
             CopilotTokenProtected = copilot.Token,
