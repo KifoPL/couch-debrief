@@ -99,12 +99,12 @@ public class PlayerPickerTests
         var main = new Settings();                              // first start: nobody detected yet
         var settings = new SettingsViewModel(main, () => main); // App.ShowSettings: the user opens Settings right away
         main = main with { PlayerId = Steam, PlayerName = "nightowl_rl" }; // detection lands, saved to disk
-        settings.IsSavage = true;                               // the user changes something unrelated
+        settings.Coach = CoachId.Tm8;                            // the user changes something unrelated
         settings.Saved += s => main = s;                        // App: _vm.Settings = saved
         settings.SaveCommand.Execute(null);
 
         Assert.Equal((Steam, "nightowl_rl", false), (main.PlayerId, main.PlayerName, main.PlayerPicked));
-        Assert.Equal(CoachTone.Savage, main.CoachTone);
+        Assert.Equal(CoachId.Tm8, main.Coach);
     }
 
     // ---- the "You" section ----

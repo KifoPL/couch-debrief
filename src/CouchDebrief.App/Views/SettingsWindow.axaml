@@ -4,6 +4,7 @@
         xmlns:v="using:CouchDebrief.App.Views"
         xmlns:svg="using:Avalonia.Svg.Skia"
         xmlns:app="using:CouchDebrief.App"
+        xmlns:john="using:CouchDebrief.App.John"
         xmlns:core="using:CouchDebrief.Core"
         x:Class="CouchDebrief.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
@@ -13,7 +14,7 @@
         Title="Couch Debrief settings">
 
     <Window.Styles>
-        <!-- Coach tone rows: one radio group; coral border and filled dot mark the pick, switched at once. -->
+        <!-- Rows to pick from: one radio group; coral border and filled dot mark the pick, switched at once. -->
         <Style Selector="RadioButton.persona">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
@@ -30,22 +31,57 @@
                 </ControlTemplate>
             </Setter>
         </Style>
-        <!-- Coach tiles ("Your coach"): the tone rows' seams stood up, face over name over pronouns; the dot sits top right. -->
+        <!-- Coach tiles ("Your coach"): the coach moves, over the name and what they are like. The picked one is filled, with a coral edge and dot. -->
         <Style Selector="RadioButton.coach">
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="VerticalAlignment" Value="Stretch" />
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- the card draws its own ring -->
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border Name="card" Background="{StaticResource CushionBrush}" BorderBrush="{StaticResource SeamBrush}"
-                            BorderThickness="1" CornerRadius="14" Padding="8,12">
-                        <Grid>
-                            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" />
-                            <Ellipse Name="mark" Width="14" Height="14" StrokeThickness="2" Stroke="{StaticResource SeamBrush}"
-                                     HorizontalAlignment="Right" VerticalAlignment="Top" />
-                        </Grid>
-                    </Border>
+                    <Panel>
+                        <Border Name="card" Background="{StaticResource CushionBrush}" BorderBrush="{StaticResource SeamBrush}"
+                                BorderThickness="1" CornerRadius="14" Padding="10,12,10,13">
+                            <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                        </Border>
+                        <Ellipse Name="mark" Width="14" Height="14" Margin="0,13,12,0" Fill="{StaticResource ShellBrush}" IsVisible="False"
+                                 HorizontalAlignment="Right" VerticalAlignment="Top" />
+                    </Panel>
                 </ControlTemplate>
             </Setter>
+        </Style>
+        <Style Selector="RadioButton.coach:checked /template/ Border#card">
+            <Setter Property="Background" Value="{StaticResource PlayerBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Padding" Value="9,11,9,12" />
+        </Style>
+        <Style Selector="RadioButton.coach:checked /template/ Ellipse#mark"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="RadioButton.coach john|JohnView"><Setter Property="Width" Value="124" /><Setter Property="Height" Value="124" /><Setter Property="Margin" Value="0,-6,0,-16" /></Style>
+        <Style Selector="RadioButton.coach TextBlock.desc"><Setter Property="LineHeight" Value="17" /></Style>
+        <!-- Under 760 px: smaller art, and room for two lines on every tile so the names stay in line. -->
+        <Style Selector="TabControl.small RadioButton.coach /template/ Border#card"><Setter Property="Padding" Value="6,10,6,11" /></Style>
+        <Style Selector="TabControl.small RadioButton.coach:checked /template/ Border#card"><Setter Property="Padding" Value="5,9,5,10" /></Style>
+        <Style Selector="TabControl.small RadioButton.coach /template/ Ellipse#mark"><Setter Property="Width" Value="10" /><Setter Property="Height" Value="10" /><Setter Property="Margin" Value="0,8,8,0" /></Style>
+        <Style Selector="TabControl.small RadioButton.coach john|JohnView"><Setter Property="Width" Value="84" /><Setter Property="Height" Value="84" /><Setter Property="Margin" Value="0,-2,0,-9" /></Style>
+        <Style Selector="TabControl.small RadioButton.coach TextBlock.desc"><Setter Property="MinHeight" Value="34" /></Style>
+        <!-- One Tab stop for each group, on the pick; the arrow keys move it (SettingsWindow.MovePick). -->
+        <Style Selector="RadioButton.coach, RadioButton.pronoun"><Setter Property="IsTabStop" Value="False" /></Style>
+        <Style Selector="RadioButton.coach:checked, RadioButton.pronoun:checked"><Setter Property="IsTabStop" Value="True" /></Style>
+        <!-- "Your pronouns": the pills of the app, with the pick as quiet as on the tiles. -->
+        <Style Selector="RadioButton.segment.pronoun /template/ Border#pill">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="CornerRadius" Value="16" />
+            <Setter Property="Padding" Value="14,6" />
+        </Style>
+        <Style Selector="RadioButton.segment.pronoun:pointerover /template/ Border#pill"><Setter Property="BorderBrush" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="RadioButton.segment.pronoun:checked /template/ Border#pill">
+            <Setter Property="Background" Value="{StaticResource CushionBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
+        </Style>
+        <Style Selector="RadioButton.segment.pronoun:checked /template/ ContentPresenter"><Setter Property="Foreground" Value="{StaticResource PaperBrush}" /></Style>
+        <Style Selector="RadioButton.segment.pronoun:focus-visible /template/ Border#pill">
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+            <Setter Property="Padding" Value="13,5" />
         </Style>
         <Style Selector="RadioButton.persona:pointerover /template/ Border#card, RadioButton.coach:pointerover /template/ Border#card">
             <Setter Property="BorderBrush" Value="{StaticResource MutedTextBrush}" />
@@ -53,12 +89,12 @@
         <Style Selector="RadioButton.persona:checked /template/ Border#card, RadioButton.coach:checked /template/ Border#card">
             <Setter Property="BorderBrush" Value="{StaticResource ShellBrush}" />
         </Style>
-        <Style Selector="RadioButton.persona:checked /template/ Ellipse#mark, RadioButton.coach:checked /template/ Ellipse#mark">
+        <Style Selector="RadioButton.persona:checked /template/ Ellipse#mark">
             <Setter Property="Stroke" Value="{StaticResource ShellBrush}" />
             <Setter Property="Fill" Value="{StaticResource ShellBrush}" />
         </Style>
         <!-- Focus is the 2 px Paper ring used on every custom control; padding shrinks so the row doesn't move. -->
-        <Style Selector="RadioButton.persona, RadioButton.coach"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style> <!-- not the theme's ring as well -->
+        <Style Selector="RadioButton.persona"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style> <!-- not the theme's ring as well -->
         <Style Selector="RadioButton.persona:focus-visible /template/ Border#card">
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
             <Setter Property="BorderThickness" Value="2" />
@@ -67,12 +103,12 @@
         <Style Selector="RadioButton.coach:focus-visible /template/ Border#card">
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
             <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="Padding" Value="7,11" />
+            <Setter Property="Padding" Value="9,11,9,12" />
         </Style>
         <Style Selector="RadioButton.persona TextBlock.desc, RadioButton.coach TextBlock.desc">
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" />
         </Style>
-        <!-- Player rows ("Which one is you?") reuse the tone rows' shape; a slimmer row without a portrait. -->
+        <!-- Player rows ("Which one is you?"). -->
         <Style Selector="RadioButton.persona.player /template/ Border#card">
             <Setter Property="Padding" Value="16,10,14,10" />
         </Style>
@@ -205,17 +241,10 @@
     <Grid RowDefinitions="*,Auto">
         <TabControl Name="Sections" Classes="sections" SelectedIndex="{Binding SectionIndex}" AutomationProperties.Name="Settings sections">
             <TabControl.Tag>
-                <!-- The coach as engineer: this is the tinkering screen. The picked coach, in the colours of the tone being picked. -->
-                <StackPanel Spacing="6">
-                    <svg:Svg Name="EngineerJohn" Width="72" Height="72">
-                        <svg:Svg.Source>
-                            <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                <Binding Source="john-settings-engineer.svg" />
-                                <Binding Path="Variant" />
-                                <Binding Path="Tone" />
-                            </MultiBinding>
-                        </svg:Svg.Source>
-                    </svg:Svg>
+                <!-- The coach as a mechanic: this is the tinkering screen. Always the picked one, never the pick itself. -->
+                <StackPanel Spacing="8">
+                    <john:JohnView Name="Mechanic" Width="72" Height="72" Scene="Crew" StartAt="2000" Coach="{Binding Coach}"
+                                   GameRunning="{Binding Updates.GameRunning, FallbackValue=False}" AutomationProperties.AccessibilityView="Raw" />
                     <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
                 </StackPanel>
             </TabControl.Tag>
@@ -272,6 +301,15 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </StackPanel>
+                        </StackPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Your pronouns" />
+                            <WrapPanel Name="PronounPills" ItemSpacing="8" LineSpacing="8" AutomationProperties.Name="Your pronouns">
+                                <RadioButton GroupName="pronouns" Classes="segment pronoun" Content="Not set" IsChecked="{Binding IsNotSet}" />
+                                <RadioButton GroupName="pronouns" Classes="segment pronoun" Content="he/him" IsChecked="{Binding IsHe}" />
+                                <RadioButton GroupName="pronouns" Classes="segment pronoun" Content="she/her" IsChecked="{Binding IsShe}" />
+                                <RadioButton GroupName="pronouns" Classes="segment pronoun" Content="they/them" IsChecked="{Binding IsThey}" />
+                            </WrapPanel>
                         </StackPanel>
                         <StackPanel Spacing="8">
                             <TextBlock Classes="label" Text="Replay folder" />
@@ -338,119 +376,35 @@
                 <ScrollViewer>
                     <StackPanel Classes="page">
                         <TextBlock Classes="display" FontSize="22" Text="{Binding CoachTab.Title}" AutomationProperties.HeadingLevel="1" />
-                        <StackPanel Spacing="8">
-                            <!-- Three coaches, the same John drawn three ways; the name field below renames the picked one. Picks switch at once. -->
-                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,6" AutomationProperties.Name="Which coach">
-                                <RadioButton Grid.Column="0" GroupName="coach" Classes="coach" IsChecked="{Binding IsHe}"
-                                             AutomationProperties.Name="{Binding HeName, StringFormat='{}{0}, he/him'}">
-                                    <StackPanel Spacing="6">
-                                        <svg:Svg Width="64" Height="64">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john.svg" />
-                                                    <Binding Source="{x:Static core:CoachVariant.He}" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
+                        <!-- Six coaches, always three in a row. Picks switch at once; the name field below renames the picked one. -->
+                        <ItemsControl Name="CoachGrid" ItemsSource="{Binding CoachTiles}" Margin="0,-8,0,0" AutomationProperties.Name="Which coach">
+                            <ItemsControl.ItemsPanel>
+                                <!-- The spare pixel: thirds round up to whole pixels, and without it the last column's edge is cut off. -->
+                                <ItemsPanelTemplate><UniformGrid Columns="3" ColumnSpacing="8" RowSpacing="8" Margin="0,0,1,0" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CoachTile">
+                                    <RadioButton GroupName="coach" Classes="coach" IsChecked="{Binding IsPicked}"
+                                                 AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Says}">
                                         <StackPanel>
-                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding HeName}" />
-                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
+                                            <john:JohnView Scene="Tile" Coach="{Binding Coach}" Picked="{Binding IsPicked}" StartAt="{Binding StartAt}"
+                                                           GameRunning="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).Updates.GameRunning, FallbackValue=False}"
+                                                           AutomationProperties.AccessibilityView="Raw" />
+                                            <v:JohnWords Classes="display" FontSize="17" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding Name}" />
+                                            <TextBlock Classes="desc" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding Says}" />
                                         </StackPanel>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton Grid.Column="1" GroupName="coach" Classes="coach" IsChecked="{Binding IsShe}"
-                                             AutomationProperties.Name="{Binding SheName, StringFormat='{}{0}, she/her'}">
-                                    <StackPanel Spacing="6">
-                                        <svg:Svg Width="64" Height="64">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john.svg" />
-                                                    <Binding Source="{x:Static core:CoachVariant.She}" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
-                                        <StackPanel>
-                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding SheName}" />
-                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </RadioButton>
-                                <RadioButton Grid.Column="2" GroupName="coach" Classes="coach" IsChecked="{Binding IsThey}"
-                                             AutomationProperties.Name="{Binding TheyName, StringFormat='{}{0}, they/them'}">
-                                    <StackPanel Spacing="6">
-                                        <svg:Svg Width="64" Height="64">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john.svg" />
-                                                    <Binding Source="{x:Static core:CoachVariant.They}" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
-                                        <StackPanel>
-                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding TheyName}" />
-                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </RadioButton>
+                                    </RadioButton>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <StackPanel Spacing="6" Margin="0,-8,0,0">
+                            <TextBlock Classes="label" Text="Coach's name" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="280" /></Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Coach's name" />
                             </Grid>
-                            <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                            <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
                                        Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
-
-                            <!-- How hard the coach goes: the picked coach's face, the tone's name and what it is like. Save keeps it; the next game's take uses it. -->
-                            <StackPanel Spacing="8" Margin="0,14,0,0" AutomationProperties.Name="How hard your coach goes">
-                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsGentle}" AutomationProperties.Name="Gentle"
-                                             AutomationProperties.HelpText="{Binding GentleAttitude}">
-                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john-tone-gentle.svg" />
-                                                    <Binding Path="Variant" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
-                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Classes="display" FontSize="17" Text="Gentle" />
-                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding GentleAttitude}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </RadioButton>
-                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsHonest}" AutomationProperties.Name="Honest"
-                                             AutomationProperties.HelpText="{Binding HonestAttitude}">
-                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john-tone-honest.svg" />
-                                                    <Binding Path="Variant" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
-                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Classes="display" FontSize="17" Text="Honest" />
-                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding HonestAttitude}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </RadioButton>
-                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsSavage}" AutomationProperties.Name="Savage"
-                                             AutomationProperties.HelpText="{Binding SavageAttitude}">
-                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                            <svg:Svg.Source>
-                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                                    <Binding Source="john-tone-savage.svg" />
-                                                    <Binding Path="Variant" />
-                                                </MultiBinding>
-                                            </svg:Svg.Source>
-                                        </svg:Svg>
-                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                            <TextBlock Classes="display" FontSize="17" Text="Savage" />
-                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding SavageAttitude}" />
-                                        </StackPanel>
-                                    </Grid>
-                                </RadioButton>
-                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

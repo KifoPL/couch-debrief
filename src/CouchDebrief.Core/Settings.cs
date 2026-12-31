@@ -11,7 +11,7 @@ public sealed record Settings
 {
     /// <summary>
     /// The coach is always "&lt;first name&gt; Debrief"; the user only picks the first name. Empty (the default) means the
-    /// picked coach's own name (<see cref="Coaches.DefaultFirst"/>), so a file without a name follows its coach.
+    /// picked coach's own name (<see cref="Coaches.Of"/>), so a file without a name follows its coach.
     /// </summary>
     public string CoachFirstName { get; set; } = "";
     public string? ReplayFolderOverride { get; init; }
@@ -53,10 +53,10 @@ public sealed record Settings
     public string? ChatGptEmail { get; init; }
     /// <summary>The granted scopes include chatgpt.tokens.use.direct: the plan may pay for takes.</summary>
     public bool ChatGptPlanUsage { get; init; }
-    /// <summary>How hard the coach goes on you; changes the wording of his take, never the numbers.</summary>
-    public CoachTone CoachTone { get; set; } = CoachTone.Honest;
-    /// <summary>Which coach: he, she or they. Swaps the art, the default first name and the pronouns, never the numbers.</summary>
-    public CoachVariant CoachVariant { get; set; } = CoachVariant.He;
+    /// <summary>Which of the six coaches: the look, the voice, the default first name and the pronouns, never the numbers.</summary>
+    public CoachId Coach { get; init; }
+    /// <summary>The player's own pronouns, for the coach's words.</summary>
+    public PlayerPronouns PlayerPronouns { get; init; }
 
     /// <summary>The coach speaks up on the score screen when no replay was saved.</summary>
     public bool SaveReminder { get; init; }
@@ -74,8 +74,8 @@ public sealed record Settings
     public string? StatsApiPreviousRate { get; init; }
 
     public string CoachName => $"{CoachFirst} Debrief";
-    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? Coaches.DefaultFirst(CoachVariant) : CoachFirstName.Trim();
-    [JsonIgnore] public Pronouns CoachPronouns => Coaches.PronounsOf(CoachVariant);
+    public string CoachFirst => string.IsNullOrWhiteSpace(CoachFirstName) ? Coaches.Of(Coach).Name : CoachFirstName.Trim();
+    [JsonIgnore] public Pronouns CoachPronouns => Coaches.Of(Coach).Pronouns;
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "CouchDebrief", "settings.json");
@@ -83,10 +83,26 @@ public sealed record Settings
     public static Settings Load(string? path = null)
     {
         path ??= DefaultPath;
-        try { return File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), CoreJson.Default.Settings) ?? new() : FirstRun; }
+        try { return File.Exists(path) ? Read(File.ReadAllText(path)) : FirstRun; }
         catch (JsonException) { return new(); } // shortcut: a corrupt file resets settings, add a backup once there's more in here
         // Held by an antivirus or a sync tool: defaults for this run, the file itself is left as it is.
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new() { Unread = true }; }
+    }
+
+    static Settings Read(string json)
+    {
+        if (JsonSerializer.Deserialize(json, CoreJson.Default.Settings) is not { } s) return new();
+        // A file from before the six coaches has a tone instead: the coach who talks like it takes over, and a default name goes.
+        using var file = JsonDocument.Parse(json);
+        if (file.RootElement.TryGetProperty(nameof(Coach), out _)) return s;
+        var tone = file.RootElement.TryGetProperty("CoachTone", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString()!.ToLowerInvariant() : "";
+        // Only the names of that version: a Jason or a Vanessa in an old file was typed by the player and stays.
+        var untyped = string.IsNullOrWhiteSpace(s.CoachFirstName) || s.CoachFirstName.Trim().ToLowerInvariant() is "john" or "jane" or "jules";
+        return s with
+        {
+            Coach = tone switch { "gentle" => CoachId.Marzipan, "savage" => CoachId.Tm8, _ => CoachId.John },
+            CoachFirstName = untyped ? "" : s.CoachFirstName,
+        };
     }
 
     /// <summary>No settings file yet: nothing is written to the Run key until the player says yes to starting with Windows.</summary>
@@ -141,5 +157,5 @@ sealed class VolumeConverter : JsonConverter<int>
     public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
 }
 
-sealed class ToneConverter() : WordConverter<CoachTone>(CoachTone.Honest);
-sealed class VariantConverter() : WordConverter<CoachVariant>(CoachVariant.He);
+sealed class CoachConverter() : WordConverter<CoachId>(CoachId.John);
+sealed class PronounsConverter() : WordConverter<PlayerPronouns>(PlayerPronouns.NotSet);

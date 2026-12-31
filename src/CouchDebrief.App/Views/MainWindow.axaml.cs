@@ -48,6 +48,8 @@ public partial class MainWindow : Window
         base.OnDataContextChanged(e);
         if (DataContext is not MainViewModel vm) return;
         SetMotion(vm.GameRunning);
+        Icon = CoachArt.Icon(vm.Settings.Coach);
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.Settings)) Icon = CoachArt.Icon(vm.Settings.Coach); };
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.GameRunning)) SetMotion(vm.GameRunning); };
         // After the layout pass that shows the dashboard and opens the list, so the whole card counts.
         vm.ConcededShown += entry =>
@@ -66,7 +68,7 @@ public partial class MainWindow : Window
                 FileTypeChoices = [FilePickerFileTypes.ImagePng],
             });
             if (file is null) return;
-            using var card = ShareCard.Render(take, vm.Settings.CoachVariant, vm.Settings.CoachTone, vm.CoachName);
+            using var card = ShareCard.Render(take, vm.Settings.Coach, vm.CoachName);
             await using var stream = await file.OpenWriteAsync();
             card.Save(stream, new PngBitmapEncoderOptions());
         };

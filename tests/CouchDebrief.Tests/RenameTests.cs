@@ -33,8 +33,8 @@ public class RenameTests
         vm.Settings = vm.Settings with { CoachFirstName = "Jan" };
         Assert.All(says, s => Assert.Contains(string.Format(s, "Jan"), Lines(vm)));
         Assert.DoesNotContain(Lines(vm), l => l.Contains("John"));
-        vm.Settings = vm.Settings with { CoachFirstName = "", CoachVariant = CoachVariant.She }; // the picked coach's own name
-        Assert.All(says, s => Assert.Contains(string.Format(s, "Jane"), Lines(vm)));
+        vm.Settings = vm.Settings with { CoachFirstName = "", Coach = CoachId.Vanessa }; // the picked coach's own name
+        Assert.All(says, s => Assert.Contains(string.Format(s, "Vanessa"), Lines(vm)));
         Assert.DoesNotContain(Lines(vm), l => l.Contains("Jan "));
     }
 
@@ -44,7 +44,7 @@ public class RenameTests
         var vm = Vm(plan ? new Settings { UseChatGpt = true, ChatGptTokenProtected = "x" } : new Settings());
         await vm.OnReplaySaved("6");
         Follows(vm, start + " has a take on every game.");
-        vm.Settings = vm.Settings with { CoachVariant = CoachVariant.He };
+        vm.Settings = vm.Settings with { Coach = CoachId.John };
         vm.GameRunning = false;
         Follows(vm, start + " sums up every session.");
     }
@@ -58,7 +58,7 @@ public class RenameTests
         vm.Question = "Why?";
         vm.SendQuestionCommand.Execute(null);
         Follows(vm, "{0} is watching the replay…", "{0} is going over your games…");
-        vm.Settings = vm.Settings with { CoachVariant = CoachVariant.He };
+        vm.Settings = vm.Settings with { Coach = CoachId.John };
         vm.GameRunning = false;
         Follows(vm, "{0} is going over tonight…");
         Assert.False(saving.IsCompleted);
@@ -74,7 +74,7 @@ public class RenameTests
         vm.SendQuestionCommand.Execute(null);
         await Task.Yield();
         Follows(vm, "Copilot isn't downloaded, so {0} has no takes.");
-        Assert.Contains("Jane", vm.Turn!.Note);
+        Assert.Contains("Vanessa", vm.Turn!.Note);
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public class RenameTests
         told.Clear();
         vm.CoachFirstName = "";
         told.Clear();
-        vm.Variant = CoachVariant.She;
+        vm.Coach = CoachId.Vanessa;
         Assert.Contains(nameof(vm.ReminderStatus), told);
     }
 }

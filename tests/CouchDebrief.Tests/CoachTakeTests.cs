@@ -189,7 +189,7 @@ public class CoachTakeTests
 
     [Theory]
     [InlineData(true, "proud", "On your 20:24 win, 3–1.")]
-    [InlineData(false, "roast", "On your 20:24 loss, 1–3.")]
+    [InlineData(false, "unimpressed", "On your 20:24 loss, 1–3.")]
     public async Task The_take_holds_johns_bubble_for_45_minutes(bool win, string pose, string note)
     {
         var now = Now;
@@ -202,7 +202,7 @@ public class CoachTakeTests
         Assert.Equal(pose, vm.HeroPose);
         Assert.Equal(note, vm.HeroNote);
         Assert.Equal(JohnState.Roasting, vm.JohnState);
-        Assert.Equal(win ? "proud" : "roast-honest", vm.JohnReaction);
+        Assert.Equal(win ? "win" : "loss", vm.JohnReaction);
 
         now = Now.AddMinutes(44);
         vm.Refresh();
@@ -218,6 +218,24 @@ public class CoachTakeTests
         Assert.NotEqual(JohnState.Roasting, vm.JohnState);
         Assert.Equal(vm.Status, vm.HeroNote);
         Assert.Equal("Four double commits. Sit back.", vm.Latest!.Take); // still on the session card
+    }
+
+    /// <summary>"roast" is each coach's own face at a loss. John's is a grin, and he never laughs at one.</summary>
+    [Theory]
+    [InlineData(CoachId.John, "unimpressed")]
+    [InlineData(CoachId.Marzipan, "roast")]
+    [InlineData(CoachId.Jason, "roast")]
+    [InlineData(CoachId.Vanessa, "roast")]
+    [InlineData(CoachId.Yuki, "roast")]
+    [InlineData(CoachId.Tm8, "roast")]
+    public async Task The_tray_shows_the_coachs_own_face_at_a_loss(CoachId coach, string pose)
+    {
+        foreach (var win in new[] { true, false })
+        {
+            var vm = Vm(new Coach { Answer = (_, _) => Task.FromResult("Sit back.") }, WithKey with { Coach = coach }, win: win);
+            await vm.OnReplaySaved("a.replay");
+            Assert.Equal(win ? "proud" : pose, vm.HeroPose);
+        }
     }
 
     [Fact]
@@ -252,21 +270,21 @@ public class CoachTakeTests
     }
 
     [Fact]
-    public async Task A_new_tone_applies_from_the_next_game_and_leaves_the_current_take()
+    public async Task A_new_coach_applies_from_the_next_game_and_leaves_the_current_take()
     {
         MainViewModel vm = null!;
-        var coach = new Coach { Answer = (n, _) => Task.FromResult($"Take {n} in {vm.Settings.CoachTone}.") };
+        var coach = new Coach { Answer = (n, _) => Task.FromResult($"Take {n} in {vm.Settings.Coach}.") };
         vm = Vm(coach);
         await vm.OnReplaySaved("a.replay");
-        var pose = vm.HeroPose;
+        var pose = vm.JohnReaction;
 
-        vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage };
+        vm.Settings = vm.Settings with { Coach = CoachId.Tm8 };
 
         Assert.Equal(1, coach.Calls); // not redone
-        Assert.Equal("Take 1 in Honest.", vm.Newest().Text);
-        Assert.Equal(pose, vm.HeroPose); // his face follows the result, not the tone
+        Assert.Equal("Take 1 in John.", vm.Newest().Text);
+        Assert.Equal(pose, vm.JohnReaction); // his face follows the result, not the pick
         await vm.OnReplaySaved("b.replay");
-        Assert.Equal("Take 2 in Savage.", vm.Newest().Text);
+        Assert.Equal("Take 2 in Tm8.", vm.Newest().Text);
     }
 
     static readonly Settings WithCopilot = new() { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "t" };

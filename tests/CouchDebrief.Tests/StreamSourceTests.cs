@@ -132,7 +132,7 @@ public class StreamSourceTests
         var picky = Configured with { AiModel = "picky" };
         Assert.Equal("stream whole", await Asks(picky));
         Assert.Equal("whole", await Asks(picky));
-        Assert.Equal("whole", await Asks(picky with { CoachTone = CoachTone.Savage })); // not the AI's setup
+        Assert.Equal("whole", await Asks(picky with { Coach = CoachId.Tm8 })); // not the AI's setup
         Assert.Equal("stream", await Asks(picky with { AiModel = "other" }));
         Assert.Equal("stream", await Asks(picky, "another key"));
         Assert.Equal("stream", await Asks(picky with { AiBaseUrl = "https://other.test/v1" }));

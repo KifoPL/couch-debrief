@@ -154,7 +154,7 @@
         </ScrollViewer>
 
         <john:JohnView Name="John" IsVisible="{Binding TalkShows}" VerticalAlignment="Bottom" Width="168" Height="126" AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
-                       Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Tone="{Binding Settings.CoachTone}" Variant="{Binding Settings.CoachVariant}" />
+                       Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Coach="{Binding Settings.Coach}" />
 
         <!-- What the app asks or needs, then the question field: the bottom of the conversation. -->
         <StackPanel Name="Bottom" Grid.Row="2" Grid.Column="1" Spacing="12" Margin="14,14,12,20">

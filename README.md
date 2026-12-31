@@ -7,7 +7,7 @@ Your AI coach, roasting your replays from the couch.
 **[Download for Windows](https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe)** · [couchdebrief.com](https://couchdebrief.com)
 
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
-Each game gets a short debrief from your coach: **John Debrief** (he/him), **Jane Debrief** (she/her) or **Jules Debrief** (they/them). Pick one in Settings and rename them to whatever you like; the surname stays.
+Each game gets a short debrief from your coach. Pick one of six in Settings, each with a voice of its own: **John** (honest and funny), **Marzipan** (soft and kind), **Jason** (calm and quiet), **Vanessa** (sassy and a diva), **Yuki** (acts like she doesn't care) or **Tm8** (your average teammate). Rename them to whatever you like; the surname, Debrief, stays. Your own pronouns are optional.
 
 Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), John has a take on each game you save, and you can ask him about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers are behind the *Dashboard* button.
 
@@ -110,7 +110,8 @@ signed under this policy: free code signing provided by [SignPath.io](https://si
   [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) for Copilot, or
   the provider of your API key. With the coach off, no game data is sent.
 - When you ask the coach a question, the question, your last four questions with their answers, and stats from your
-  games go to the same AI. The app adds no player names and no file names. Nothing is sent before you press Enter or the
+  games go to the same AI. The app adds no player names and no file names. If you set your pronouns, they go with it so the
+  coach gets them right. Nothing is sent before you press Enter or the
   arrow. The app keeps your last 200 answered questions with their answers on this PC, so the conversation is still there
   after a restart; the AI only gets the ones from the current session.
 
@@ -174,3 +175,4 @@ Rendered headlessly by the test suite (`SCREENSHOT_DIR=out dotnet test`).
 ![John answers a question about the goals against](docs/screenshots/ask-john.png)
 ![Dashboard](docs/screenshots/dashboard.png)
 ![Settings](docs/screenshots/settings.png)
+![The six coaches in Settings](docs/screenshots/settings-coach.png)

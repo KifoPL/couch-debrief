@@ -17,12 +17,11 @@ public partial class MainViewModel
 
     /// <summary>What the band above the dashboard says. The band shows first, so a screen reader hears its words change.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowsReminder), nameof(ReminderDone), nameof(ReminderFace), nameof(ReminderSays))]
+    [NotifyPropertyChangedFor(nameof(ShowsReminder), nameof(ReminderDone), nameof(ReminderSays))]
     public partial ReminderShows Reminder { get; set; }
     public bool ShowsReminder => Reminder != ReminderShows.Nothing;
     public bool ReminderDone => Reminder == ReminderShows.GotIt;
-    public string ReminderFace => $"john-tone-{Settings.CoachTone.ToString().ToLowerInvariant()}.svg";
-    public string ReminderSays => SaveReminder.Line(Reminder, Settings.CoachTone);
+    public string ReminderSays => SaveReminder.Line(Reminder, Settings.Coach, Settings.PlayerPronouns);
 
     [ObservableProperty] public partial StatsApiStage StatsApi { get; set; }
     partial void OnStatsApiChanged(StatsApiStage value)

@@ -409,7 +409,7 @@ public class HistoryRestartsTests
 
     /// <summary>
     /// John's animated state agrees with the restored session: within the take's hold he is still on his newest take (the
-    /// line in the conversation, his roast in the header and tray), later he is back on the couch, never stuck taking notes.
+    /// line in the conversation, his face in the header and tray), later he is back on the couch, never stuck taking notes.
     /// </summary>
     [Fact]
     public Task Restart_keeps_John_in_step_with_the_restored_session() => Stage(() =>
@@ -421,8 +421,8 @@ public class HistoryRestartsTests
         Assert.True(same.Restored);
         Assert.Equal([Tonight[2].Take, SummaryText], same.Talk.TakeLast(2).Select(t => t.Text)); // the 20:24 loss's take, then the evening
         Assert.Equal(JohnState.Roasting, same.JohnState);
-        Assert.StartsWith("roast-", same.JohnReaction);
-        Assert.Equal("roast", same.HeroPose);
+        Assert.Equal("loss", same.JohnReaction);
+        Assert.Equal("unimpressed", same.HeroPose);
         Assert.Equal("John is on the couch until Rocket League starts.", same.Status);
 
         run.Clock = Now.Date.AddDays(1).AddHours(9);

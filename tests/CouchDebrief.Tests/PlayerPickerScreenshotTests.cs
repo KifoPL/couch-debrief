@@ -59,7 +59,7 @@ public class PlayerPickerScreenshotTests
         vm.SetPlayers(Found, Kestrel);
         Shoot(vm, "detect-02-found");
         // ...the user changes the tone and saves: the detected player stays; reopening shows them.
-        vm.IsSavage = true;
+        vm.Coach = CoachId.Tm8;
         Settings? saved = null;
         vm.Saved += s => saved = s;
         vm.SaveCommand.Execute(null);

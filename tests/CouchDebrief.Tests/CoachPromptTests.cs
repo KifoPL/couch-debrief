@@ -16,8 +16,8 @@ public class CoachPromptTests
 
         Assert.Contains("You are Agnes Debrief", system);
         Assert.Contains("under 220 characters", system);
-        Assert.EndsWith(CoachPrompt.PlainToneBlock(CoachTone.Honest), system); // the teammate left: nothing to correct
-        Assert.EndsWith(CoachPrompt.ToneBlock(CoachTone.Honest), CoachPrompt.Build(DashboardFixture.Game(At, win: false, dc: 4), "Agnes").System);
+        Assert.EndsWith(CoachPrompt.Manner(CoachId.John, CoachPrompt.Moment.Plain), system); // the teammate left: nothing to correct
+        Assert.EndsWith(CoachPrompt.Manner(CoachId.John, CoachPrompt.Moment.Fix), CoachPrompt.Build(DashboardFixture.Game(At, win: false, dc: 4), "Agnes").System);
 
         using var stats = JsonDocument.Parse(user);
         Assert.Equal("loss", stats.RootElement.GetProperty("result").GetString());
@@ -29,35 +29,26 @@ public class CoachPromptTests
     }
 
     [Theory]
-    [InlineData(6, true)] // a win with something to fix
-    [InlineData(3, false)] // and one without
-    public void Only_the_tone_block_depends_on_the_tone(double dc, bool fix)
+    [InlineData(6, CoachPrompt.Moment.Fix)] // a win with something to fix
+    [InlineData(3, CoachPrompt.Moment.Plain)] // and one without
+    public void Only_who_speaks_and_how_depends_on_the_coach(double dc, CoachPrompt.Moment moment)
     {
-        Func<CoachTone, string> block = fix ? CoachPrompt.ToneBlock : CoachPrompt.PlainToneBlock;
-        // Every tone shares the persona, the rules and the numbers; only the last block changes.
+        // Every coach shares the rules and the numbers; only the first line and the last block change.
         var game = DashboardFixture.Game(At, win: true, dc: dc);
-        var (system, _) = CoachPrompt.Build(game, "John", CoachTone.Honest);
-        Assert.EndsWith(block(CoachTone.Honest), system);
-        var rest = system[..^block(CoachTone.Honest).Length];
-        var user = CoachPrompt.Build(game, "John", CoachTone.Honest).User;
-        foreach (var tone in Enum.GetValues<CoachTone>())
+        string Rules(string system, CoachId coach)
         {
-            var prompt = CoachPrompt.Build(game, "John", tone);
-            Assert.Equal(rest + block(tone), prompt.System);
-            Assert.Equal(user, prompt.User); // the tone never touches the numbers
+            Assert.EndsWith("\n\n" + CoachPrompt.Manner(coach, moment), system);
+            return system[system.IndexOf("\n\n", StringComparison.Ordinal)..^CoachPrompt.Manner(coach, moment).Length];
         }
-        Assert.Contains("You are John Debrief", rest);
-    }
-
-    [Fact]
-    public void Tones_differ_and_none_swears_or_hands_the_model_a_line()
-    {
-        var blocks = Enum.GetValues<CoachTone>().SelectMany(t => new[] { CoachPrompt.ToneBlock(t), CoachPrompt.PlainToneBlock(t) }).ToList();
-        Assert.Equal(6, blocks.Distinct().Count());
-        foreach (var tone in Enum.GetValues<CoachTone>())
-            Assert.Contains("No swearing", CoachPrompt.Build(DashboardFixture.Game(At, win: false), "John", tone).System);
-        // Attitude only: a quoted example would come back word for word.
-        Assert.All(blocks, b => Assert.DoesNotContain('"', b));
+        var (system, user) = CoachPrompt.Build(game, "John");
+        foreach (var coach in Enum.GetValues<CoachId>())
+        {
+            var prompt = CoachPrompt.Build(game, "John", coach);
+            Assert.Equal(Rules(system, CoachId.John), Rules(prompt.System, coach));
+            Assert.Equal(user, prompt.User); // the coach never touches the numbers
+            Assert.StartsWith($"You are John Debrief ({Coaches.Of(coach).Pronouns.Label}), ", prompt.System);
+            Assert.Contains("No swearing, no slurs, nothing about the player's looks, family or life", prompt.System);
+        }
     }
 
     /// <summary>Issue 84: both prompts describe how the coach talks and what the stats mean, and quote no line a model would repeat.</summary>
@@ -71,9 +62,9 @@ public class CoachPromptTests
                      DashboardFixture.Game(At, win: false, mateMinutes: 1), DashboardFixture.Game(At, win: false, mateIdle: 30),
                      DashboardFixture.Game(At, win: false, mateMissed: 5),
                  })
-        foreach (var tone in Enum.GetValues<CoachTone>())
-            foreach (var system in new[] { CoachPrompt.Build(game, "John", tone).System,
-                         CoachPrompt.BuildSession(Baseline.Session([game], [], TimeSpan.FromMinutes(6)), "John", tone).System })
+        foreach (var coach in Enum.GetValues<CoachId>())
+            foreach (var system in new[] { CoachPrompt.Build(game, "John", coach).System,
+                         CoachPrompt.BuildSession(Baseline.Session([game], [], TimeSpan.FromMinutes(6)), "John", coach).System })
             {
                 Assert.Contains("saying this out loud", system);
                 Assert.Contains("both went for the same ball", system);
@@ -158,11 +149,11 @@ public class CoachPromptTests
         var game = DashboardFixture.Game(At, win: false, dc: 4);
         var usual = Usual(game);
         var call = GameCall.For(game, usual); // the same call, so only the numbers can differ
-        var plain = CoachPrompt.Build(game, "John", CoachTone.Savage, call: call);
-        var with = CoachPrompt.Build(game, "John", CoachTone.Savage, usual, call: call);
+        var plain = CoachPrompt.Build(game, "John", CoachId.Tm8, call: call);
+        var with = CoachPrompt.Build(game, "John", CoachId.Tm8, usual, call: call);
 
         Assert.Equal(plain.System, with.System);
-        Assert.Equal(plain, CoachPrompt.Build(game, "John", CoachTone.Savage, null, call: call));
+        Assert.Equal(plain, CoachPrompt.Build(game, "John", CoachId.Tm8, null, call: call));
         using var json = JsonDocument.Parse(with.User);
         Assert.Equal(usual.UsualCount, json.RootElement.GetProperty("usual_games").GetInt32());
         Assert.Equal(Math.Round(usual.Stats.Single(s => s.Key == "double_commits").Usual!.Value, 1),
@@ -183,21 +174,21 @@ public class CoachPromptTests
         Assert.False(json.RootElement.TryGetProperty("usual_double_commits", out _));
     }
 
-    /// <summary>B10: the session request ends with the saved tone's block and carries tonight against the usual win and loss.</summary>
+    /// <summary>B10: the session request ends with the saved coach's manner and carries tonight against the usual win and loss.</summary>
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Savage)]
-    public void The_session_prompt_uses_the_tone_and_tonights_numbers(CoachTone tone)
+    [InlineData(CoachId.John)]
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.Tm8)]
+    public void The_session_prompt_uses_the_coach_and_tonights_numbers(CoachId coach)
     {
         RocketLeagueMetrics[] tonight = [DashboardFixture.Game(At.AddMinutes(-20), win: false, dc: 4), DashboardFixture.Game(At, win: true, dc: 6)];
         var session = Baseline.Session(tonight, DashboardFixture.History(At.AddDays(-1)).Games(), TimeSpan.FromMinutes(41));
-        var (system, user) = CoachPrompt.BuildSession(session, "Agnes", tone);
+        var (system, user) = CoachPrompt.BuildSession(session, "Agnes", coach);
 
         Assert.Contains("You are Agnes Debrief", system);
         Assert.Contains("No swearing", system);
         Assert.Contains("under 220 characters", system);
-        Assert.EndsWith(CoachPrompt.ToneBlock(tone), system);
+        Assert.EndsWith(CoachPrompt.Manner(coach, CoachPrompt.Moment.Fix), system);
         using var json = JsonDocument.Parse(user);
         var root = json.RootElement;
         Assert.Equal((1, 1, 41), (root.GetProperty("wins").GetInt32(), root.GetProperty("losses").GetInt32(), root.GetProperty("minutes_played").GetInt32()));

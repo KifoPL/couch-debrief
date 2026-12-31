@@ -44,17 +44,9 @@ public static partial class CoachPrompt
         + "usual_win and usual_loss: this player's averages in all saved games of the mode. fix_this_next: the stat the app says to fix. goal_running: the stat of the 15-game goal they are on. "
         + "pct_team_ahead: percent of play when the player and every teammate were ahead of the ball. teammate_distance_cars: average distance to the nearest teammate, in car lengths; neither closer nor further is better by itself.";
 
-    static string AskTone(CoachTone tone) => tone switch
-    {
-        CoachTone.Gentle => "Tone: gentle. Warm, on their side, never sarcastic.",
-        CoachTone.Honest => "Tone: honest. Straight, the way a friend who plays with them would say it. Dry is fine.",
-        CoachTone.Savage => "Tone: savage. Blunt and cocky about the play, never about the person. The answer still comes first.",
-        _ => throw new ArgumentOutOfRangeException(nameof(tone)),
-    };
-
     /// <summary>The player's question with everything needed to answer it. No player names and no file names go in.</summary>
     public static (string System, string User) BuildAsk(AskFacts f, IReadOnlyList<(string Question, string Answer)> earlier, string question,
-        string coachFirst, CoachTone tone = CoachTone.Honest, CoachVariant variant = CoachVariant.He)
+        string coachFirst, CoachId coach = CoachId.John, PlayerPronouns player = PlayerPronouns.NotSet)
     {
         var onScreen = f.Session.Select(g => g.File).ToHashSet();
         var data = new JsonObject
@@ -79,7 +71,7 @@ public static partial class CoachPrompt
             ["earlier"] = new JsonArray([.. earlier.TakeLast(MaxTalk).Select(t => new JsonObject { ["player"] = Whole(t.Question), ["you"] = Whole(t.Answer) })]),
             ["question"] = Whole(question),
         };
-        return ($"{Persona(coachFirst, variant)}\n\n{AskRules}\n\n{Voice.Replace(RoundRule, "")}\n\n{Stats}{AskStats}\n\n{AskTone(tone)}", Plain(user));
+        return ($"{Persona(coachFirst, coach, player)}\n\n{AskRules}\n\n{Voice.Replace(RoundRule, "")}\n\n{Stats}{AskStats}\n\n{Manner(coach, Moment.Ask, player)}", Plain(user));
     }
 
     /// <summary>As JSON with "ż" as one letter, not six characters.</summary>

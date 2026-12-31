@@ -27,9 +27,9 @@ public class FairVerdictTests
 
     static readonly string[] Advice = ["one concrete thing", "with the advice", "one thing to fix", "piece of advice", "the stat named in fix", "to the advice"];
 
-    /// <summary>The prompt in every tone, and in every shape and joke (the game's length picks those).</summary>
-    static IEnumerable<(string System, string User)> Prompts(Func<CoachTone, int, (string, string)> build) =>
-        from tone in Enum.GetValues<CoachTone>() from i in Enumerable.Range(0, 24) select build(tone, i);
+    /// <summary>The prompt of every coach, and in every shape and joke (the game's length picks those).</summary>
+    static IEnumerable<(string System, string User)> Prompts(Func<CoachId, int, (string, string)> build) =>
+        from coach in Enum.GetValues<CoachId>() from i in Enumerable.Range(0, 24) select build(coach, i);
 
     static void NoAdvice(string system)
     {
@@ -345,7 +345,7 @@ public class FairVerdictTests
         Assert.True(n.Vm.HeroTakes);
         Assert.False(n.Vm.ShowsFix);
         Assert.False(NamesAFix(n.Vm));
-        Assert.Equal(("proud", "proud"), (n.Vm.JohnReaction, n.Vm.HeroPose));
+        Assert.Equal(("win", "proud"), (n.Vm.JohnReaction, n.Vm.HeroPose));
 
         n.Clock = Now.AddMinutes(-6) + MainViewModel.TakeHold;
         var told = new List<string?>();
@@ -361,7 +361,7 @@ public class FairVerdictTests
     }
 
     [Fact]
-    public async Task After_a_loss_with_nothing_to_fix_john_watches_and_is_shocked_instead_of_roasting()
+    public async Task After_a_loss_with_nothing_to_fix_john_watches_and_is_shocked_instead_of_disappointed()
     {
         foreach (var game in new[] { Game(Now.AddMinutes(-6), win: false, missed: 0), Game(Now.AddMinutes(-6), win: false, mateMinutes: 1) })
         {
@@ -369,7 +369,7 @@ public class FairVerdictTests
             Assert.Equal(("watching", "shocked"), (n.Vm.JohnReaction, n.Vm.HeroPose));
         }
         var fix = await Play(Game(Now.AddMinutes(-6), win: false, dc: 9));
-        Assert.Equal(("roast-honest", "roast"), (fix.Vm.JohnReaction, fix.Vm.HeroPose));
+        Assert.Equal(("loss", "unimpressed"), (fix.Vm.JohnReaction, fix.Vm.HeroPose));
     }
 
     [Fact]
@@ -471,11 +471,11 @@ public class FairVerdictTests
     {
         var s = Session(T(40, false, dc: 9), T(30, false, dc: 9), T(20, false, dc: 5, missed: 6, shots: 2));
         Assert.Equal((false, "double_commits"), (s.Fix!.Win, s.Fix.Stat.Key));
-        foreach (var tone in Enum.GetValues<CoachTone>())
+        foreach (var coach in Enum.GetValues<CoachId>())
         {
-            var (system, user) = CoachPrompt.BuildSession(s, "John", tone);
+            var (system, user) = CoachPrompt.BuildSession(s, "John", coach);
             Assert.Contains("give one concrete thing to work on", system);
-            Assert.EndsWith(CoachPrompt.ToneBlock(tone), system);
+            Assert.EndsWith(CoachPrompt.Manner(coach, CoachPrompt.Moment.Fix), system);
             var fix = Json(user).GetProperty("fix");
             Assert.Equal(("double_commits", "tonights_losses"), (fix.GetProperty("stat").GetString(), fix.GetProperty("games").GetString()));
             Assert.False(Json(user).TryGetProperty("went_well", out _));
@@ -562,9 +562,9 @@ public class FairVerdictTests
 
     /// <summary>Regression: under the summary the window showed the smug idle face, even after a lost session, while the tray had the right one.</summary>
     [Theory]
-    [InlineData("W", "proud", "proud")]
+    [InlineData("W", "proud", "win")]
     [InlineData("L", "shocked", "watching")]
-    [InlineData("bad L", "unimpressed", "roast-honest")]
+    [InlineData("bad L", "unimpressed", "loss")]
     [InlineData("W L", "smug", null)]
     public async Task Under_a_summary_the_window_and_the_tray_wear_the_same_mood_for_45_minutes(string games, string tray, string? window)
     {

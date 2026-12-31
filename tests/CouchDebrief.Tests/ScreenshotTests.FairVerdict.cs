@@ -83,7 +83,7 @@ public partial class ScreenshotTests
                 Keep(w, $"call-{stage}-{size}");
                 w.Close();
             }
-            using var card = ShareCard.Render(vm.HeroShare!, CoachVariant.He, CoachTone.Honest, "John Debrief");
+            using var card = ShareCard.Render(vm.HeroShare!, CoachId.John, "John Debrief");
             if (Environment.GetEnvironmentVariable("SCREENSHOT_DIR") is { Length: > 0 } dir)
                 card.Save(Path.Combine(dir, $"share-call-{stage}.png"), new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
         }
@@ -123,7 +123,7 @@ public partial class ScreenshotTests
             vm.GameRunning = false;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
-            Assert.Equal(stage.StartsWith("04") ? "watching" : "proud", vm.JohnReaction);
+            Assert.Equal(stage.StartsWith("04") ? "watching" : "win", vm.JohnReaction);
             vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {

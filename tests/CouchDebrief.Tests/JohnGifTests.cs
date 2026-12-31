@@ -36,7 +36,7 @@ public class JohnGifTests(ITestOutputHelper output)
     }
 
     /// <summary>A frame of the port at the GIF's size on its background.</summary>
-    internal static SKBitmap Render(JohnFrame frame, CoachTone tone, int w = 336, int h = 252)
+    internal static SKBitmap Render(JohnFrame frame, CoachLook look, int w = 336, int h = 252)
     {
         using var rtb = new RenderTargetBitmap(new PixelSize(w, h));
         using (var ctx = rtb.CreateDrawingContext())
@@ -44,7 +44,7 @@ public class JohnGifTests(ITestOutputHelper output)
             ctx.FillRectangle(new SolidColorBrush(Color.Parse("#FFF9F2")), new Rect(0, 0, w, h));
             var k = w / JohnRig.Stage.Width;
             using (ctx.PushTransform(Matrix.CreateTranslation(-JohnRig.Stage.X, -JohnRig.Stage.Y) * Matrix.CreateScale(k, k)))
-                JohnRig.Draw(ctx, frame, tone);
+                JohnRig.Draw(ctx, frame, look);
         }
         using var ms = new MemoryStream();
         rtb.Save(ms, PngBitmapEncoderOptions.Default);
@@ -79,15 +79,18 @@ public class JohnGifTests(ITestOutputHelper output)
         pair.Encode(f, SKEncodedImageFormat.Png, 100);
     }
 
-    public static TheoryData<string> Clips => ["idle-sit", "idle-sleep", "idle-doze-to-sleep", "idle-cursor-follow", "watching", "notes", "roast-gentle", "roast-honest", "roast-savage", "proud"];
+    public static TheoryData<string> Clips => ["idle-sit", "idle-sleep", "idle-doze-to-sleep", "idle-cursor-follow", "watching", "notes", "roast-gentle", "proud"];
 
     /// <summary>Every 15th frame (half a second apart) of every clip matches the approved GIF, springs included.</summary>
     [Theory]
     [MemberData(nameof(Clips))]
     public Task Port_matches_the_approved_gif(string name) => ScreenshotTests.Session.Dispatch(() =>
     {
-        var clip = JohnClips.Get(name);
-        var tone = Enum.Parse<CoachTone>(clip.Tone ?? "honest", ignoreCase: true);
+        var clip = JohnClips.Of(CoachId.John).Get(name);
+        // this one was filmed in the lighter coral of a setting that is gone
+        var look = name != "roast-gentle" ? CoachLook.Of(CoachId.John) : CoachLook.Of(CoachId.John) with
+        { Shell = Brush("#FF8468"), Shade = Brush("#E25C48"), Lid = Brush("#E25C48"), MouthShadow = Brush("#E25C48") };
+        static IBrush Brush(string hex) => new SolidColorBrush(Color.Parse(hex));
         var gif = GifFrames(name);
         var play = new ClipPlayback(clip);
         var worst = (Mean: 0.0, Off: 0.0, Frame: 0);
@@ -95,7 +98,7 @@ public class JohnGifTests(ITestOutputHelper output)
         {
             var frame = play.Frame(i * 1000.0 / 30); // step every frame, as the GIF capture did
             if (i % 15 != 0) continue;
-            using var port = Render(frame, tone);
+            using var port = Render(frame, look);
             var (mean, off) = Diff(gif[i], port);
             if (off > worst.Off) worst = (mean, off, i);
             KeepPair($"john-gif-{name}-{i:000}", gif[i], port);

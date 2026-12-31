@@ -18,15 +18,15 @@ public static class ShareCard
 {
     public const int Width = 1200, Height = 630;
 
-    public static RenderTargetBitmap Render(SharedTake take, CoachVariant variant, CoachTone tone, string coachName)
+    public static RenderTargetBitmap Render(SharedTake take, CoachId coach, string coachName)
     {
         var bitmap = new RenderTargetBitmap(new PixelSize(Width, Height));
-        bitmap.Render(Build(take, variant, tone, coachName));
+        bitmap.Render(Build(take, coach, coachName));
         return bitmap;
     }
 
     /// <summary>The picture as controls, laid out.</summary>
-    internal static Grid Build(SharedTake take, CoachVariant variant, CoachTone tone, string coachName)
+    internal static Grid Build(SharedTake take, CoachId coach, string coachName)
     {
         var app = Application.Current!;
         IBrush Brush(string key) => (IBrush)app.FindResource(key)!;
@@ -37,7 +37,7 @@ public static class ShareCard
             ColumnDefinitions = new("380,*"), RowDefinitions = new("*,Auto"),
             [TextElement.FontFamilyProperty] = JohnText.Inter, // outside a window the theme gives no font
         };
-        var john = new Image { Source = Coach(variant, tone), Width = 340, Height = 255, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 0, 0, 0) };
+        var john = new Image { Source = Coach(coach), Width = 340, Height = 255, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(32, 0, 0, 0) };
         card.Children.Add(john);
 
         var bubble = new Border
@@ -92,11 +92,11 @@ public static class ShareCard
         return card;
     }
 
-    /// <summary>The coach on the couch in the tone's colours, drawn by Skia at twice the size it shows.</summary>
-    static Bitmap Coach(CoachVariant variant, CoachTone tone)
+    /// <summary>The coach on the couch, drawn by Skia at twice the size it shows.</summary>
+    static Bitmap Coach(CoachId coach)
     {
         using var svg = new Svg.Skia.SKSvg();
-        svg.FromSvg(JohnTint.Load(CoachArt.Path(variant, "john-couch.svg"), tone));
+        svg.FromSvg(CoachArt.Load(coach, "john-couch.svg"));
         var pic = svg.Picture!;
         const int w = 600, h = 450;
         var scale = Math.Min(w / pic.CullRect.Width, h / pic.CullRect.Height);

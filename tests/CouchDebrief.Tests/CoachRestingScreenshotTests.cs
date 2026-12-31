@@ -12,16 +12,16 @@ namespace CouchDebrief.Tests;
 /// <summary>
 /// Issue #61: the approved stages rendered from the real main window,
 /// kept under SCREENSHOT_DIR/coach-resting when it is set: focused and in the background at 960×680 and 720×680, a 3× close-up
-/// of the header sprite, the resting still in every tone, and motion off in front.
+/// of the header sprite, and motion off in front.
 /// </summary>
 [Collection(HeadlessUi.Name)]
 public class CoachRestingScreenshotTests
 {
     static readonly DateTime Now = new(2026, 12, 17, 20, 24, 0);
 
-    static MainViewModel Vm(CoachVariant coach, CoachTone tone, bool watching)
+    static MainViewModel Vm(CoachId coach, bool watching)
     {
-        var vm = new MainViewModel(new Settings { AiModel = "some/model", AiKeyProtected = "x", CoachVariant = coach, CoachTone = tone })
+        var vm = new MainViewModel(new Settings { AiModel = "some/model", AiKeyProtected = "x", Coach = coach })
         {
             Clock = () => Now, History = DashboardFixture.HistoryWithPast(Now), GameRunning = watching,
         };
@@ -67,15 +67,15 @@ public class CoachRestingScreenshotTests
         return Png(bmp);
     }
 
-    static string Name(CoachVariant coach) => Coaches.DefaultFirst(coach).ToLowerInvariant();
+    static string Name(CoachId coach) => coach.ToString().ToLowerInvariant();
 
     [Fact]
     public Task Focused_then_background_for_each_coach() => ScreenshotTests.Session.Dispatch(() =>
     {
-        foreach (var coach in Enum.GetValues<CoachVariant>())
+        foreach (var coach in Enum.GetValues<CoachId>())
             foreach (var size in (int[])[960, 720])
             {
-                var w = new MainWindow { DataContext = Vm(coach, CoachTone.Honest, watching: false), Width = size, Height = 680 };
+                var w = new MainWindow { DataContext = Vm(coach, watching: false), Width = size, Height = 680 };
                 w.Show();
                 var john = ScreenshotTests.HeaderJohn(w);
                 Front(w);
@@ -99,28 +99,12 @@ public class CoachRestingScreenshotTests
     }, CancellationToken.None);
 
     [Fact]
-    public Task Background_in_every_tone() => ScreenshotTests.Session.Dispatch(() =>
-    {
-        foreach (var tone in Enum.GetValues<CoachTone>())
-            foreach (var coach in Enum.GetValues<CoachVariant>())
-            {
-                var w = new MainWindow { DataContext = Vm(coach, tone, watching: true), Width = 960, Height = 680 };
-                w.Show(); // the headless window starts inactive: in the background
-                var john = ScreenshotTests.HeaderJohn(w);
-                Assert.True(john.Resting);
-                Assert.Equal(tone, john.Tone);
-                Save(Sprite(john), $"tone-{tone.ToString().ToLowerInvariant()}-{Name(coach)}-sprite3x");
-                w.Close();
-            }
-    }, CancellationToken.None);
-
-    [Fact]
     public Task Motion_off_in_front_keeps_the_held_pose() => ScreenshotTests.Session.Dispatch(() =>
     {
         MainWindow.Motion = false;
         try
         {
-            var w = new MainWindow { DataContext = Vm(CoachVariant.He, CoachTone.Honest, watching: false), Width = 960, Height = 680 };
+            var w = new MainWindow { DataContext = Vm(CoachId.John, watching: false), Width = 960, Height = 680 };
             w.Show();
             var john = ScreenshotTests.HeaderJohn(w);
             Front(w);

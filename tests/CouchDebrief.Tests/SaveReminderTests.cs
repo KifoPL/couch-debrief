@@ -339,10 +339,14 @@ public sealed class SaveReminderTests : IDisposable
     }
 
     [Fact]
-    public void Each_tone_has_its_own_line_and_got_it_is_the_same()
+    public void Each_coach_has_its_own_line_and_got_it_is_the_same()
     {
-        Assert.Equal(3, Enum.GetValues<CoachTone>().Select(t => SaveReminder.Line(ReminderShows.SaveIt, t)).Distinct().Count());
-        Assert.All(Enum.GetValues<CoachTone>(), t => Assert.Equal("Got it.", SaveReminder.Line(ReminderShows.GotIt, t)));
+        var lines = Enum.GetValues<CoachId>().Select(c => SaveReminder.Line(ReminderShows.SaveIt, c, PlayerPronouns.NotSet)).ToList();
+        Assert.Equal(6, lines.Distinct().Count());
+        Assert.All(lines, l => Assert.StartsWith("Save the replay before you leave", l));
+        Assert.Equal(["queen", "king", "queen", "superstar"], Enum.GetValues<PlayerPronouns>().Select(p => SaveReminder.Line(ReminderShows.SaveIt, CoachId.Vanessa, p).Split(' ')[^1].TrimEnd('.')));
+        Assert.Equal([", bro.", ", bro.", ", okay?", ", okay?"], Enum.GetValues<PlayerPronouns>().Select(p => SaveReminder.Line(ReminderShows.SaveIt, CoachId.Jason, p)["Save the replay before you leave".Length..]));
+        Assert.All(Enum.GetValues<CoachId>(), c => Assert.Equal("Got it.", SaveReminder.Line(ReminderShows.GotIt, c, PlayerPronouns.NotSet)));
     }
 
     // ---- In the app ----

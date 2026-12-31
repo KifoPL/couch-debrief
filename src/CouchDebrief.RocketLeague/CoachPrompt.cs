@@ -23,8 +23,8 @@ public static partial class CoachPrompt
     /// a fix asks for advice. With <paramref name="focus"/>, the dashboard's "Fix this next" stat, <c>focus</c> carries its averages when
     /// it is the stat being fixed. <paramref name="goal"/> is the stat to work on while a 15-game goal runs: another one is then only a fact.
     /// </summary>
-    public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachTone tone = CoachTone.Honest,
-        GameVsUsual? usual = null, WinLossStat? focus = null, CoachVariant variant = CoachVariant.He, GameCall? call = null, string? goal = null)
+    public static (string System, string User) Build(RocketLeagueMetrics game, string coachFirst, CoachId coach = CoachId.John,
+        GameVsUsual? usual = null, WinLossStat? focus = null, GameCall? call = null, string? goal = null, PlayerPronouns player = PlayerPronouns.NotSet)
     {
         call ??= GameCall.For(game, usual, focus);
         var beside = !call.NothingToFix && Beside(goal, call.Stat?.Key);
@@ -86,7 +86,7 @@ public static partial class CoachPrompt
             stats["focus"] = averages;
         }
 
-        return (System(coachFirst, variant, tone, rules, seed, !call.NothingToFix && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, coach, player, rules, seed, !call.NothingToFix && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
     /// <summary>What to talk about, per <see cref="GameCall"/>. Only a fix asks for advice.</summary>
@@ -125,10 +125,10 @@ public static partial class CoachPrompt
 
     /// <summary>
     /// The coach's sum-up of a whole session: the record, time played, tonight's wins against the usual win and tonight's
-    /// losses against the usual loss. Same persona and tone as the per-game take.
+    /// losses against the usual loss. Same coach and voice as the per-game take.
     /// </summary>
-    public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachTone tone = CoachTone.Honest,
-        CoachVariant variant = CoachVariant.He, string? goal = null)
+    public static (string System, string User) BuildSession(SessionVsUsual session, string coachFirst, CoachId coach = CoachId.John,
+        string? goal = null, PlayerPronouns player = PlayerPronouns.NotSet)
     {
         var beside = Beside(goal, session.Fix?.Stat.Key);
         var goalApplies = beside && session.Stats.Any(x => x.Stat.Key == goal); // a 1v1 session has no teammate stats
@@ -172,16 +172,16 @@ public static partial class CoachPrompt
             }
             stats[Group(group.Win)] = g;
         }
-        return (System(coachFirst, variant, tone, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes, session.Fix is not null && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
+        return (System(coachFirst, coach, player, rules, session.Wins * 31 + session.Losses * 17 + (int)session.Played.TotalMinutes, session.Fix is not null && (!beside || goalApplies)), JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 
-    /// <summary>Who the coach is: name, pronouns and character. Personality only, never lines to say.</summary>
-    static string Persona(string coachFirst, CoachVariant variant) =>
-        $"You are {coachFirst} Debrief ({Coaches.PronounsOf(variant).Label}), a gamepad thumbstick on a couch who coaches Rocket League players. "
-        + "No swearing, no slurs, nothing about the player's looks, family or life outside the game.";
+    /// <summary>Who the coach is, what no coach ever does, and which words fit the player.</summary>
+    static string Persona(string coachFirst, CoachId coach, PlayerPronouns player) =>
+        $"You are {coachFirst} Debrief ({Coaches.Of(coach).Pronouns.Label}), a gamepad thumbstick on a couch who coaches Rocket League players. "
+        + "No swearing, no slurs, nothing about the player's looks, family or life outside the game. " + About(player, coach);
 
-    static string System(string coachFirst, CoachVariant variant, CoachTone tone, string rules, int seed, bool advice = true) =>
-        $"{Persona(coachFirst, variant)}\n\n{rules}{(advice ? Shape(seed) : PlainShape(seed))}{Joke(seed)}\n\n{Voice}\n\n{Stats}\n\n{(advice ? ToneBlock(tone) : PlainToneBlock(tone))}";
+    static string System(string coachFirst, CoachId coach, PlayerPronouns player, string rules, int seed, bool advice = true) =>
+        $"{Persona(coachFirst, coach, player)}\n\n{rules}{(advice ? Shape(seed) : PlainShape(seed))}{Joke(seed)}\n\n{Voice}\n\n{Stats}\n\n{Manner(coach, advice ? Moment.Fix : Moment.Plain, player)}";
 
     /// <summary>
     /// How this take is put together. The game's own numbers pick it, because each take is a separate call and the model
@@ -217,7 +217,7 @@ public static partial class CoachPrompt
 
     const string RoundRule = "Round an average to a whole number. ";
 
-    /// <summary>How the coach talks, the same for every tone and both prompts. Describes the speech, never lines to say.</summary>
+    /// <summary>How the coach talks, the same for every coach and prompt. Describes the speech, never lines to say.</summary>
     const string Voice =
         "How you talk: you're on the couch next to the player, saying this out loud to them. Use plain everyday sentences with contractions "
         + "and the words Rocket League players use with each other (cars shoot and hit the ball, they don't swing); gaming slang is welcome where it's the natural word. "
@@ -236,32 +236,6 @@ public static partial class CoachPrompt
         + "For double commits, missed shots, whiffs and zero boost, lower is better, so fewer than usual is good news. "
         + "teammate_left_early: the teammate quit before the end. teammate_missed_shots: the teammate's attempts that weren't on target. "
         + "teammate_idle_seconds: how long the teammate's car stood still while the ball was in play. usual_ values are this player's averages over earlier games with the same result.";
-
-    /// <summary>The tone for a take that corrects nothing: nothing in it asks for a fix or a dig at the player.</summary>
-    public static string PlainToneBlock(CoachTone tone) => tone switch
-    {
-        CoachTone.Gentle => "Tone: gentle. You're on their side: warm, never sarcastic. "
-                            + "When a saying or joke is allowed, use it only to laugh along with them; skip it if it would sting.",
-        CoachTone.Honest => "Tone: honest. Say it straight, the way a friend who plays with them would: no gushing and no digs. "
-                            + "Dry is fine. When a saying or joke is allowed, drop it in passing.",
-        CoachTone.Savage => "Tone: savage. Still blunt and cocky, but there's nothing to go after them for this time, so credit comes grudgingly and any bite goes at the match, "
-                            + "never at a person. When a saying or joke is allowed, turn it on the match.",
-        _ => throw new ArgumentOutOfRangeException(nameof(tone)),
-    };
-
-    /// <summary>The last block of the system prompt when there is something to fix; the only part that depends on the tone.</summary>
-    public static string ToneBlock(CoachTone tone) => tone switch
-    {
-        CoachTone.Gentle => "Tone: gentle. You're on their side. Open with a few words on something the numbers show went well, then bring up the one thing to fix "
-                            + "as the next small step. Same facts as any other tone, said kindly, never sarcastic. "
-                            + "When a saying or joke is allowed, use it only to laugh along with them; skip it if it would sting.",
-        CoachTone.Honest => "Tone: honest. Say what the number shows straight, the way a friend who plays with them would: no cushioning and no digs. "
-                            + "Dry is fine. When a saying or joke is allowed, drop it in passing and move on to the advice.",
-        CoachTone.Savage => "Tone: savage. Same facts, no mercy: put the number in front of them and ask the mean question it raises, "
-                            + "the kind a mate asks after watching the replay. A win doesn't impress you. When a saying or joke is allowed, turn it on the play. "
-                            + "Go after the play, never the person, and still give the one piece of advice.",
-        _ => throw new ArgumentOutOfRangeException(nameof(tone)),
-    };
 
     /// <summary>The text without half an emoji (a length limit can cut one in two) and without the code points that are no characters (U+FFFE and
     /// the like): <see cref="string.Normalize()"/> throws on both.</summary>

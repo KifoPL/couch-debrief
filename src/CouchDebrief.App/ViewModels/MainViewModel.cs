@@ -423,24 +423,25 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         : Latest is { Reading: true } or { TakeState: TakeState.Pending } || TakeWaits && Runtime.IsBusy ? JohnState.Notes
         : GameRunning ? JohnState.Watching : JohnState.Idle;
 
-    /// <summary>The clip the header plays for his state: a roast in the coach tone after a loss with something to fix, watching after any
-    /// other loss, proud after a win, the same for a session's summary (idle when it was even), watching an update download; null while idle.</summary>
+    /// <summary>The clip the coach plays for the state: after a win a celebration, or a laugh when there is something to fix; after a loss
+    /// disappointed when there is something to fix, else watching. The same faces for a session's summary (idle when it was even), watching an update download; null while idle.</summary>
     public string? JohnReaction => JohnState switch
     {
         JohnState.Watching => "watching",
         JohnState.Notes => "notes",
-        JohnState.Roasting => Latest!.IsWin ? "proud" : Latest.Call is { NothingToFix: true } ? "watching" : Roast,
-        _ when HoldsSummary => SessionMood switch { "proud" => "proud", "shocked" => "watching", "unimpressed" => Roast, _ => null },
+        JohnState.Roasting => (Latest!.IsWin, Latest.Call is { NothingToFix: true }) switch
+        {
+            (true, true) => "win", (true, false) => "laugh", (false, true) => "watching", _ => "loss",
+        },
+        _ when HoldsSummary => SessionMood switch { "proud" => "win", "shocked" => "watching", "unimpressed" => "loss", _ => null },
         _ when JohnUpdates && Update == UpdateStage.Downloading => "watching",
         _ => null,
     };
 
-    string Roast => $"roast-{Settings.CoachTone.ToString().ToLowerInvariant()}";
-
-    /// <summary>His face for the tray icon: the result, not the model, with a take (proud, roast, or shocked after a loss with nothing to fix); his mood otherwise.</summary>
+    /// <summary>His face for the tray icon: the result, not the model, with a take; the mood otherwise. "roast" is each coach's own face at a loss, but John's is a grin and he never laughs at one.</summary>
     public string HeroPose => JohnState switch
     {
-        JohnState.Roasting => Latest!.IsWin ? "proud" : Latest.Call is { NothingToFix: true } ? "shocked" : "roast",
+        JohnState.Roasting => Latest!.IsWin ? "proud" : Latest.Call is { NothingToFix: true } ? "shocked" : Settings.Coach == CoachId.John ? "unimpressed" : "roast",
         JohnState.Notes => "notes",
         _ => HoldsSummary ? SessionMood : JohnUpdates ? JohnUpdateFace : Mood.ToString().ToLowerInvariant(),
     };

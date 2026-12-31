@@ -20,9 +20,9 @@ public static partial class CoachPrompt
 
     /// <summary>
     /// The coach's words on a finished 15-game goal. The app has already decided the verdict (<see cref="Goals.Judge"/>) and shows it
-    /// with both numbers; the model only words it. Same persona, voice and tone as the per-game take.
+    /// with both numbers; the model only words it. Same coach and voice as the per-game take.
     /// </summary>
-    public static (string System, string User) BuildGoal(Goal goal, string coachFirst, CoachTone tone = CoachTone.Honest, CoachVariant variant = CoachVariant.He)
+    public static (string System, string User) BuildGoal(Goal goal, string coachFirst, CoachId coach = CoachId.John, PlayerPronouns player = PlayerPronouns.NotSet)
     {
         var s = Goals.Stat(goal.Stat);
         var before = Goals.Value(s, goal.Baseline) ?? 0;
@@ -56,7 +56,7 @@ public static partial class CoachPrompt
             ["verdict"] = goal.Result switch { GoalResult.Improved => "improved", GoalResult.Worse => "worse", _ => "no change" },
         };
         // No Shape: those lines are about one game against the usual one.
-        return ($"{Persona(coachFirst, variant)}\n\n{rules}{Joke((int)(before * 70 + (after ?? 0) * 10))}\n\n{Voice}\n\n{Stats}\n\n{(improved ? PlainToneBlock(tone) : ToneBlock(tone))}",
+        return ($"{Persona(coachFirst, coach, player)}\n\n{rules}{Joke((int)(before * 70 + (after ?? 0) * 10))}\n\n{Voice}\n\n{Stats}\n\n{Manner(coach, improved ? Moment.Plain : Moment.Fix, player)}",
             JsonSerializer.Serialize(stats, PromptJson.Default.DictionaryStringObject));
     }
 }

@@ -32,11 +32,11 @@ public partial class ScreenshotTests
     }
 
     /// <summary>The game running, tonight's chosen games saved one after another, each with John's take, the clock at 20:30.</summary>
-    static MainViewModel Tonight3(Past past, int[] which, bool key = true, CoachTone tone = CoachTone.Honest,
+    static MainViewModel Tonight3(Past past, int[] which, bool key = true, CoachId coach = CoachId.John,
         Func<SessionVsUsual, Action<string>, CancellationToken, Task<string>>? askSession = null)
     {
         var clock = Now;
-        var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { CoachTone = tone })
+        var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { Coach = coach })
         {
             History = PastGames(past), Clock = () => clock, PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Session3[int.Parse(path)].Game),
@@ -163,26 +163,26 @@ public partial class ScreenshotTests
         }
     }, CancellationToken.None);
 
-    /// <summary>B10: John's summary face (a roast after 1 W 2 L) wears the saved tone's colours.</summary>
+    /// <summary>B10: the summary after 1 W 2 L is the saved coach's, disappointed.</summary>
     [Theory]
-    [InlineData(CoachTone.Gentle)]
-    [InlineData(CoachTone.Honest)]
-    [InlineData(CoachTone.Savage)]
-    public Task Session_summary_wears_the_tone(CoachTone tone) => Session.Dispatch(() =>
+    [InlineData(CoachId.Marzipan)]
+    [InlineData(CoachId.John)]
+    [InlineData(CoachId.Tm8)]
+    public Task Session_summary_shows_the_saved_coach(CoachId coach) => Session.Dispatch(() =>
     {
         MainWindow.Motion = false;
         try
         {
-            var vm = Tonight3(Past.Normal, [0, 1, 2], tone: tone);
+            var vm = Tonight3(Past.Normal, [0, 1, 2], coach: coach);
             vm.GameRunning = false;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
-            Assert.Equal(("unimpressed", $"roast-{tone.ToString().ToLowerInvariant()}"), (vm.HeroPose, vm.JohnReaction)); // tray and header
+            Assert.Equal(("unimpressed", "loss"), (vm.HeroPose, vm.JohnReaction)); // tray and header
             foreach (var (size, width, full) in BaselineSizes)
             {
-                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {tone} {size}");
-                Assert.Equal(tone, HeaderJohn(w).Tone);
-                Keep(w, $"baseline-summary-tone-{tone.ToString().ToLowerInvariant()}-{size}");
+                var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"summary {coach} {size}");
+                Assert.Equal(coach, HeaderJohn(w).Coach);
+                Keep(w, $"baseline-summary-{coach.ToString().ToLowerInvariant()}-{size}");
                 w.Close();
             }
         }
