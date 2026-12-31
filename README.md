@@ -2,7 +2,7 @@
 
 Your AI coach, roasting your replays from the couch.
 
-![The coach switching between Gentle, Honest and Savage on couchdebrief.com, then how it works](docs/launch/coach-loop.gif)
+![John comments on a loss on couchdebrief.com, turns Savage and answers two questions, then how it works](docs/launch/coach-loop.gif)
 
 **[Download for Windows](https://github.com/KifoPL/couch-debrief/releases/latest/download/CouchDebrief-win-Setup.exe)** · [couchdebrief.com](https://couchdebrief.com)
 
@@ -111,7 +111,8 @@ signed under this policy: free code signing provided by [SignPath.io](https://si
   the provider of your API key. With the coach off, no game data is sent.
 - When you ask the coach a question, the question, your last four questions with their answers, and stats from your
   games go to the same AI. The app adds no player names and no file names. Nothing is sent before you press Enter or the
-  arrow, and the app does not save the questions or the answers.
+  arrow. The app keeps your last 200 answered questions with their answers on this PC, so the conversation is still there
+  after a restart; the AI only gets the ones from the current session.
 
 ## Build
 
