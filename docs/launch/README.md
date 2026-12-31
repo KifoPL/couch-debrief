@@ -4,13 +4,15 @@ Everything to announce Couch Debrief once the repository is public (#39).
 
 ## Media
 
-- `coach-loop.gif` (640 px, 28 s, 1.3 MB): the conversation on couchdebrief.com. John comments on a loss and answers
-  a question, Vanessa takes over and answers another, then how it works: the replay reaches the coach and gets read. For the
-  README, GitHub and Discord.
-- `coach-loop.mp4` (1280×720, 1.5 MB): the same loop for Reddit, X and anywhere that plays video.
-- To record it again: open the page at 1280×720 with motion allowed, do the same steps, and scale the GIF to 640 px at
-  12 frames a second. Give the GIF one palette with all six faces in it, or Yuki turns grey and Jason
-  teal. The questions and answers on the page are prepared examples, so say so when you post it.
+- `coach-loop.gif` (640×250, 12 s, 2.3 MB): the couch on couchdebrief.com. All six coaches sit on it. John comments on a loss
+  and answers a question, then Vanessa takes over and answers another. For the README, GitHub and Discord.
+- `coach-loop.mp4` (1280×720, 28 s, 2.8 MB): the same start, then the page scrolls: the saved replay lands on John's head, the TV
+  shows the app, and Show me plays a goal against on the pitch. For Reddit, X and anywhere that plays video.
+- To record them again: open the page at 1280×720 with motion allowed, stop the flicker of the TV light and the stars
+  (`.tvglow, .tw { animation: none }`, or the GIF gets much bigger), and do the same steps. For the GIF, take the part before
+  the scroll, crop it to the couch and the bubble (1280×500, from 220 px down), and scale it to 640 px at 10 frames a second. Give it
+  one palette of 256 colours with all six faces in it and no dithering, or Yuki turns grey and Jason teal. The questions and answers
+  on the page are prepared examples, so say so when you post it.
 - `site/assets/share-card.png`: the link preview card. Also upload it as the repository's social preview
   (Settings, General, Social preview).
 - In the app, any take can be saved as a 1200×630 picture (Save as image under the take). Real takes from real games are
