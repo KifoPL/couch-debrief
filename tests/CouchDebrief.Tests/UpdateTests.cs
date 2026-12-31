@@ -235,7 +235,7 @@ public class UpdateTests
         foreach (var (name, stage, failed, progress, line) in Stages)
         {
             Set(vm, stage, failed, progress);
-            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = vm } }, 600, 720, true, $"settings {name}");
+            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = vm, Section = SettingsSection.App } }, 600, 720, true, $"settings {name}");
             Assert.Equal("Couch Debrief 0.3.2", Text(w, "Couch Debrief 0.3.2"));
             Assert.Equal(line, Text(w, line));
             var action = w.GetVisualDescendants().OfType<Avalonia.Controls.Button>().Where(b => b.IsEffectivelyVisible)
@@ -246,7 +246,7 @@ public class UpdateTests
         }
 
         var source = new MainViewModel(WithKey) { AppVersion = "0.1.0-dev" }; // run from source: no check, no update line
-        var alone = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = source } }, 600, 720, true, "settings from source");
+        var alone = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(Found) { Updates = source, Section = SettingsSection.App } }, 600, 720, true, "settings from source");
         Assert.Equal("Couch Debrief 0.1.0-dev", Text(alone, "Couch Debrief 0.1.0-dev"));
         Assert.Equal("", Text(alone, "Up to date."));
         alone.Close();

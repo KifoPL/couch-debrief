@@ -14,7 +14,7 @@ public partial class SettingsViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ReminderStatus), nameof(ReminderIsProblem))]
     public partial bool SaveReminder { get; set; }
-    partial void OnSaveReminderChanged(bool value) => Error = null;
+    partial void OnSaveReminderChanged(bool value) { ClearError(SettingsSection.RocketLeague); MarkSections(); }
 
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(ReminderStatus))] public partial bool ReminderSound { get; set; }
     [ObservableProperty] [NotifyPropertyChangedFor(nameof(VolumeLabel))] public partial double ReminderVolume { get; set; }
@@ -36,12 +36,13 @@ public partial class SettingsViewModel
 
     /// <summary>The switch that takes back "Show me"'s change to the game's file; there only when it is on, since the yes is given at a goal.</summary>
     [ObservableProperty] public partial bool ShowMe { get; set; }
+    partial void OnShowMeChanged(bool value) => ClearError(SettingsSection.RocketLeague);
     public bool ShowMeWas { get; }
 
     /// <summary>Which settings need the game's live events; tests replace it.</summary>
     internal Func<Settings, bool> NeedsStatsApi { get; init; } = StatsApiSetup.NeededBy;
 
-    bool ReminderChanged => SaveReminder != _reminderWas;
+    internal bool ReminderChanged => SaveReminder != _reminderWas;
     public bool ReminderIsProblem => SaveReminder && !ReminderChanged && Updates is { StatsApi: StatsApiStage.NoAnswer };
 
     public string ReminderStatus
@@ -78,5 +79,6 @@ public partial class SettingsViewModel
         if (untouched) SaveReminder = _reminderWas;
         OnPropertyChanged(nameof(ReminderStatus));
         OnPropertyChanged(nameof(ReminderIsProblem));
+        MarkSections();
     }
 }

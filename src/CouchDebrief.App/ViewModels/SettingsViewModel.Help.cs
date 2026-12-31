@@ -13,9 +13,9 @@ public partial class SettingsViewModel
     public Func<Task<string?>>? PickFolder { get; set; }
 
     /// <summary>Tests replace it: whether a folder exists.</summary>
-    public Func<string, bool> FolderExists { get; init; } = Directory.Exists;
+    public Func<string, bool> FolderExists { get; init { field = value; MarkYou(); } } = Directory.Exists;
 
-    partial void OnReplayFolderChanged(string value) => OnPropertyChanged(nameof(FolderWarning));
+    partial void OnReplayFolderChanged(string value) { OnPropertyChanged(nameof(FolderWarning)); ClearError(SettingsSection.You); MarkYou(); }
 
     /// <summary>A typed folder that isn't there. The default one may not exist before the first saved replay, so it never warns.</summary>
     public string? FolderWarning => ReplayFolder is { } f && !string.IsNullOrWhiteSpace(f)

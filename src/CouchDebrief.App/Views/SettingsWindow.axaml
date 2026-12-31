@@ -8,7 +8,7 @@
         x:Class="CouchDebrief.App.Views.SettingsWindow"
         x:DataType="vm:SettingsViewModel"
         Icon="/Assets/couch-debrief.ico"
-        Width="600" Height="720" MinWidth="480" MinHeight="480"
+        Width="860" Height="720" MinWidth="480" MinHeight="480"
         WindowStartupLocation="CenterScreen"
         Title="Couch Debrief settings">
 
@@ -58,6 +58,7 @@
             <Setter Property="Fill" Value="{StaticResource ShellBrush}" />
         </Style>
         <!-- Focus is the 2 px Paper ring used on every custom control; padding shrinks so the row doesn't move. -->
+        <Style Selector="RadioButton.persona, RadioButton.coach"><Setter Property="FocusAdorner" Value="{x:Null}" /></Style> <!-- not the theme's ring as well -->
         <Style Selector="RadioButton.persona:focus-visible /template/ Border#card">
             <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
             <Setter Property="BorderThickness" Value="2" />
@@ -111,14 +112,101 @@
             <Setter Property="MinHeight" Value="3" />
             <Setter Property="Height" Value="3" />
         </Style>
+
+        <!-- The list of sections: one Tab stop, the arrow keys go through it. The picked row is a Seam pill with Paper words (PlayerBrush is
+             black in high contrast, where the white border marks it); coral stays for actions. -->
+        <Style Selector="TabControl.sections">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ItemsPanel"><ItemsPanelTemplate><StackPanel Spacing="2" KeyboardNavigation.TabNavigation="Once" /></ItemsPanelTemplate></Setter>
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <DockPanel>
+                        <Border Name="side" DockPanel.Dock="Left" Width="208" Background="{StaticResource CushionBrush}"
+                                BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,0,1,0">
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Name="stack" Margin="10,20,10,16" Spacing="18">
+                                    <ContentPresenter Name="coach" Content="{TemplateBinding Tag}" />
+                                    <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                        <ContentPresenter Name="PART_SelectedContentHost" Content="{TemplateBinding SelectedContent}"
+                                          ContentTemplate="{TemplateBinding SelectedContentTemplate}" />
+                    </DockPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="TabItem.section">
+            <Setter Property="FocusAdorner" Value="{x:Null}" /> <!-- the row draws its own ring -->
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <StackPanel>
+                        <Border Name="line" Height="1" Margin="12,8,12,9" Background="{StaticResource SeamBrush}" IsVisible="False" />
+                        <Border Name="row" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="10" Padding="11,8">
+                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                <Path Name="icon" Width="18" Height="18" Margin="0,0,10,0" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round"
+                                      Stroke="{Binding $parent[TabItem].Foreground}" />
+                                <ContentPresenter Grid.Column="1" Content="{TemplateBinding Header}" VerticalAlignment="Center"
+                                                  Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" />
+                                <Ellipse Name="waits" Grid.Column="2" Width="8" Height="8" Margin="8,0,0,0" Fill="{StaticResource MarigoldBrush}"
+                                         VerticalAlignment="Center" IsVisible="{TemplateBinding Tag}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <!-- One 18 x 18 line glyph per section, in the row's text colour. -->
+        <Style Selector="TabItem.section.you /template/ Path#icon"><Setter Property="Data" Value="M9.8 5.2a2.8 2.8 0 1 1-5.6 0a2.8 2.8 0 0 1 5.6 0z M1.8 15.6c0-3 2.3-5.2 5.2-5.2c1 0 1.9.2 2.6.6 M12 10.8l4.4 2.6l-4.4 2.6z" /></Style>
+        <Style Selector="TabItem.section.rocketleague /template/ Path#icon"><Setter Property="Data" Value="M16.2 6.6a4.6 4.6 0 1 1-9.2 0a4.6 4.6 0 0 1 9.2 0z M6.4 11.8l-3.8 3.8 M3.9 9.9l-2 2 M8.3 14.3l-2 2" /></Style>
+        <Style Selector="TabItem.section.coach /template/ Path#icon"><Setter Property="Data" Value="M5.2 4.5h7.6c2 0 3 1.5 3.4 3.8l.4 3c.3 1.7-.6 2.9-1.9 2.9c-1 0-1.6-.6-2.2-1.6l-.5-.9h-6l-.5.9c-.6 1-1.2 1.6-2.2 1.6c-1.3 0-2.2-1.2-1.9-2.9l.4-3c.4-2.3 1.4-3.8 3.4-3.8z M6.3 7.6h.01 M11.7 7.6h.01 M7.7 9.5c.8.6 1.8.6 2.6 0" /></Style>
+        <Style Selector="TabItem.section.ai /template/ Path#icon"><Setter Property="Data" Value="M9 12.1a3.3 3.3 0 1 1-6.6 0a3.3 3.3 0 0 1 6.6 0z M8.1 9.7l7.3-7.3 M12.3 5.5l2.2 2.2 M14.6 3.2l1.7 1.7" /></Style>
+        <Style Selector="TabItem.section.app /template/ Path#icon"><Setter Property="Data" Value="M4.5 2.5h9a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-9a2.5 2.5 0 0 1-2.5-2.5v-8a2.5 2.5 0 0 1 2.5-2.5z M2 5.7h14 M9 13.1v-4.6 M6.4 11.1l2.6-2.6l2.6 2.6" /></Style>
+        <Style Selector="TabItem.section, TabItem.section:pointerover"><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="TabItem.section.first /template/ Border#line"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="TabItem.section:pointerover /template/ Border#row"><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /></Style>
+        <Style Selector="TabItem.section:selected"><Setter Property="Foreground" Value="{StaticResource PaperBrush}" /></Style>
+        <Style Selector="TabItem.section:selected /template/ Border#row">
+            <Setter Property="Background" Value="{StaticResource PlayerBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" />
+        </Style>
+        <Style Selector="TabItem.section:focus-visible /template/ Border#row">
+            <Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Padding" Value="10,7" />
+        </Style>
+        <Style Selector="StackPanel.page">
+            <Setter Property="Margin" Value="32,24,32,28" />
+            <Setter Property="Spacing" Value="24" />
+            <Setter Property="MaxWidth" Value="720" />
+        </Style>
+        <!-- Under 640 px (a small window, or big text): the list goes on top as a row of pills, words only. -->
+        <Style Selector="TabControl.sections.narrow"><Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel LineSpacing="2" KeyboardNavigation.TabNavigation="Once" /></ItemsPanelTemplate></Setter></Style>
+        <Style Selector="TabControl.sections.narrow /template/ StackPanel#stack"><Setter Property="Margin" Value="8,10" /></Style>
+        <Style Selector="TabControl.sections.narrow TabItem.section /template/ Border#row"><Setter Property="Padding" Value="6,6" /></Style>
+        <Style Selector="TabControl.sections.narrow TabItem.section:focus-visible /template/ Border#row"><Setter Property="Padding" Value="5,5" /></Style>
+        <Style Selector="TabControl.sections.narrow /template/ Border#side">
+            <Setter Property="DockPanel.Dock" Value="Top" />
+            <Setter Property="Width" Value="NaN" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+        </Style>
+        <Style Selector="TabControl.sections.narrow /template/ ContentPresenter#coach"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="TabControl.sections.narrow TabItem.section"><Setter Property="FontSize" Value="13" /></Style>
+        <Style Selector="TabControl.sections.narrow TabItem.section /template/ Border#line"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="TabControl.sections.narrow TabItem.section /template/ Path#icon"><Setter Property="IsVisible" Value="False" /></Style>
+        <Style Selector="TabControl.sections.narrow StackPanel.page"><Setter Property="Margin" Value="24,20,24,24" /></Style>
     </Window.Styles>
 
     <Grid RowDefinitions="*,Auto">
-        <ScrollViewer>
-            <StackPanel Margin="32,24,32,24" Spacing="28">
-
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                    <!-- The coach as engineer: this is the tinkering screen. The picked coach, in the colours of the tone being picked. -->
+        <TabControl Name="Sections" Classes="sections" SelectedIndex="{Binding SectionIndex}" AutomationProperties.Name="Settings sections">
+            <TabControl.Tag>
+                <!-- The coach as engineer: this is the tinkering screen. The picked coach, in the colours of the tone being picked. -->
+                <StackPanel Spacing="6">
                     <svg:Svg Name="EngineerJohn" Width="72" Height="72">
                         <svg:Svg.Source>
                             <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
@@ -128,154 +216,331 @@
                             </MultiBinding>
                         </svg:Svg.Source>
                     </svg:Svg>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                        <TextBlock Classes="display" FontSize="30" Text="Settings" />
-                        <TextBlock Classes="muted" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
-                    </StackPanel>
-                </Grid>
-
-                <!-- "You": who John coaches, and "That's not me". -->
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="You" />
-                    <Border Classes="who" IsVisible="{Binding IsLooking}">
-                        <StackPanel Spacing="10" Margin="0,2,6,4">
-                            <TextBlock Classes="muted" Text="{Binding LookingLine}" TextWrapping="Wrap" />
-                            <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Looking for you in your replays" />
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="who" IsVisible="{Binding ShowPlayerRow}">
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <StackPanel Spacing="1" VerticalAlignment="Center">
-                                <v:JohnWords Classes="display" FontSize="17" v:JohnText.Text="{Binding PlayerName}" />
-                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PlayerLine}" />
-                            </StackPanel>
-                            <Button Grid.Column="1" Classes="quiet" Content="That's not me" VerticalAlignment="Center"
-                                    Command="{Binding NotMeCommand}" />
-                        </Grid>
-                    </Border>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsNoReplays}"
-                               Text="{Binding NoReplaysLine}" />
-
-                    <!-- The list opens in place of the row; picking a row closes it. -->
-                    <StackPanel Classes="reveal" IsVisible="{Binding PickerOpen}">
-                        <StackPanel Spacing="8" IsVisible="{Binding PickerOpen}">
-                            <StackPanel.RenderTransform><TranslateTransform /></StackPanel.RenderTransform>
-                            <TextBlock Classes="display" FontSize="17" Text="Which one is you?" />
-                            <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:PlayerChoice">
-                                        <RadioButton Classes="persona player" GroupName="player" IsChecked="{Binding IsSelected, Mode=OneWay}"
-                                                     AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
-                                                     Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
-                                                     CommandParameter="{Binding}">
-                                            <StackPanel Spacing="1">
-                                                <WrapPanel ItemSpacing="8">
-                                                    <v:JohnWords Classes="display" FontSize="16" v:JohnText.Text="{Binding Name}" />
-                                                    <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
-                                                </WrapPanel>
-                                                <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
-                                            </StackPanel>
-                                        </RadioButton>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </StackPanel>
+                    <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Text="{Binding CoachPreview, StringFormat='{}{0} is listening.'}" />
                 </StackPanel>
+            </TabControl.Tag>
 
-                <!-- AI coach: the pills split by what the player brings, a plan they already pay for or an API key; one radio group.
-                     A plan route shows its states as plain lines and links under the pills; a key route fills the endpoint and model
-                     and links to its key page. -->
-                <StackPanel Name="CoachSection" Spacing="8">
-                    <TextBlock Classes="label" Text="AI coach" />
-                    <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"
-                          AutomationProperties.Name="How the coach reaches an AI">
-                        <TextBlock Classes="muted" FontSize="13" Text="Your plan" VerticalAlignment="Center" />
-                        <WrapPanel Grid.Column="1" ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="Your plan">
-                            <RadioButton GroupName="provider" Classes="segment" Content="ChatGPT" IsChecked="{Binding IsChatGptProvider}" />
-                            <RadioButton GroupName="provider" Classes="segment" Content="GitHub Copilot" IsChecked="{Binding IsCopilotProvider}" />
-                        </WrapPanel>
-                        <TextBlock Grid.Row="1" Classes="muted" FontSize="13" Text="API key" VerticalAlignment="Center" />
-                        <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="API key">
-                            <RadioButton GroupName="provider" Classes="segment" Content="OpenAI" IsChecked="{Binding IsOpenAi}" />
-                            <RadioButton GroupName="provider" Classes="segment" Content="Anthropic" IsChecked="{Binding IsAnthropic}" />
-                            <RadioButton GroupName="provider" Classes="segment" Content="Gemini" IsChecked="{Binding IsGemini}" />
-                            <RadioButton GroupName="provider" Classes="segment" Content="Custom" IsChecked="{Binding IsCustom}" />
-                        </WrapPanel>
-                    </Grid>
-                    <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoProvider}"
-                               Text="Use your ChatGPT or Copilot plan, or an API key. Without any you still get the stats." />
+            <TabItem Classes="section you" Header="{Binding YouTab.Title}" Tag="{Binding YouTab.Waits}"
+                     AutomationProperties.Name="{Binding YouTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding YouTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <!-- "You": who John coaches, and "That's not me". -->
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="You" />
+                            <Border Classes="who" IsVisible="{Binding IsLooking}">
+                                <StackPanel Spacing="10" Margin="0,2,6,4">
+                                    <TextBlock Classes="muted" Text="{Binding LookingLine}" TextWrapping="Wrap" />
+                                    <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Looking for you in your replays" />
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="who" IsVisible="{Binding ShowPlayerRow}">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <StackPanel Spacing="1" VerticalAlignment="Center">
+                                        <v:JohnWords Classes="display" FontSize="17" v:JohnText.Text="{Binding PlayerName}" />
+                                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PlayerLine}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Classes="quiet" Content="That's not me" VerticalAlignment="Center"
+                                            Command="{Binding NotMeCommand}" />
+                                </Grid>
+                            </Border>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding IsNoReplays}"
+                                       Text="{Binding NoReplaysLine}" />
 
-                    <!-- ChatGPT: a status sentence and its links, no card. Each state swaps in with a 160 ms fade; every "swap" wrapper hides
-                         with its child, or the empty wrapper still takes the panel's 8 px spacing. -->
-                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsChatGptProvider}">
-                        <StackPanel Classes="swap" IsVisible="{Binding ShowGptSignIn}">
-                            <StackPanel Spacing="8" IsVisible="{Binding ShowGptSignIn}">
-                                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasGptError}">
-                                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptError}" />
-                                    <Button Classes="link" Content="Use an API key" Command="{Binding GptUseKeyCommand}" IsVisible="{Binding IsGptNotEligible}" />
-                                </WrapPanel>
-                                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasGptPendingSignOut}">
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding GptSignOutLine}" />
-                                    <Button Classes="link" Content="Undo" Command="{Binding GptUndoSignOutCommand}" />
-                                </WrapPanel>
-                                <WrapPanel ItemSpacing="12">
-                                    <Button Content="{Binding GptSignInLabel}" Command="{Binding GptSignInCommand}" ToolTip.Tip="Opens auth.openai.com in your browser" />
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="No key to paste." IsVisible="{Binding ShowGptHint}" />
-                                </WrapPanel>
+                            <!-- The list opens in place of the row; picking a row closes it. -->
+                            <StackPanel Spacing="8" IsVisible="{Binding PickerOpen}">
+                                <TextBlock Classes="display" FontSize="17" Text="Which one is you?" />
+                                <ItemsControl ItemsSource="{Binding Players}" AutomationProperties.Name="Which one is you?">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><StackPanel Spacing="6" /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:PlayerChoice">
+                                            <RadioButton Classes="persona player" GroupName="player" IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                         AutomationProperties.Name="{Binding Name}" AutomationProperties.HelpText="{Binding Line}"
+                                                         Command="{Binding $parent[Window].((vm:SettingsViewModel)DataContext).ChooseCommand}"
+                                                         CommandParameter="{Binding}">
+                                                <StackPanel Spacing="1">
+                                                    <WrapPanel ItemSpacing="8">
+                                                        <v:JohnWords Classes="display" FontSize="16" v:JohnText.Text="{Binding Name}" />
+                                                        <Border Classes="found" IsVisible="{Binding IsDetected}"><TextBlock Text="Found automatically" /></Border>
+                                                    </WrapPanel>
+                                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding Line}" />
+                                                </StackPanel>
+                                            </RadioButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
                         </StackPanel>
-                        <StackPanel Classes="swap" IsVisible="{Binding IsGptWaiting}">
-                            <StackPanel Spacing="8" IsVisible="{Binding IsGptWaiting}">
-                                <TextBlock TextWrapping="Wrap" Text="Finish signing in in your browser." />
-                                <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Waiting for ChatGPT" />
-                                <WrapPanel ItemSpacing="16">
-                                    <Button Classes="link" Content="Open it again" Command="{Binding GptOpenAgainCommand}" ToolTip.Tip="auth.openai.com" />
-                                    <Button Classes="link" Content="Cancel" Command="{Binding GptCancelCommand}" />
-                                </WrapPanel>
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Replay folder" />
+                            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                                <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
+                                <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseReplayFolderCommand}" />
+                                <Button Grid.Column="2" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
+                            </Grid>
+                            <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding FolderWarning}"
+                                       IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="Where the game saves replays. A change takes effect when you save."
+                                       IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Classes="section rocketleague" Header="{Binding RocketLeagueTab.Title}" Tag="{Binding RocketLeagueTab.Waits}"
+                     AutomationProperties.Name="{Binding RocketLeagueTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding RocketLeagueTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Save reminder" />
+                            <StackPanel Spacing="4">
+                                <ToggleSwitch Name="ReminderSwitch" IsChecked="{Binding SaveReminder}" AutomationProperties.Name="Remind me to save the replay"
+                                              OnContent="Remind me to save the replay" OffContent="Remind me to save the replay" />
+                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}" AutomationProperties.LiveSetting="Polite"
+                                           IsVisible="{Binding !ReminderIsProblem}" />
+                                <TextBlock Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}"
+                                           AutomationProperties.LiveSetting="Polite" IsVisible="{Binding ReminderIsProblem}" />
+                            </StackPanel>
+                            <!-- The sound belongs to the reminder: there only while that is on. -->
+                            <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding SaveReminder}">
+                                <ToggleSwitch IsChecked="{Binding ReminderSound}" AutomationProperties.Name="Play a sound with the reminder"
+                                              OnContent="Play a sound with it" OffContent="Play a sound with it" />
+                                <Grid ColumnDefinitions="Auto,*,44,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" IsVisible="{Binding ReminderSound}">
+                                    <TextBlock Text="Volume" VerticalAlignment="Center" />
+                                    <Slider Grid.Column="1" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True"
+                                            Value="{Binding ReminderVolume}" VerticalAlignment="Center" AutomationProperties.Name="Reminder volume" />
+                                    <TextBlock Grid.Column="2" Classes="muted" FontFeatures="tnum" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeLabel}" />
+                                    <Button Grid.Column="3" Content="Hear it" Command="{Binding HearItCommand}" AutomationProperties.Name="Hear the reminder sound" />
+                                    <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="0,4,0,0" Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap"
+                                               Text="The sound didn't play. Check the sound output in Windows, then try again." AutomationProperties.LiveSetting="Polite" IsVisible="{Binding SoundFailed}" />
+                                </Grid>
                             </StackPanel>
                         </StackPanel>
-                        <StackPanel Classes="swap" IsVisible="{Binding IsGptSignedIn}">
-                            <StackPanel Spacing="4" IsVisible="{Binding IsGptSignedIn}">
-                                <TextBlock TextWrapping="Wrap">
-                                    <Run Text="Signed in as " /><Run FontWeight="SemiBold" Text="{Binding GptEmail}" /><Run Text="." />
-                                </TextBlock>
-                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="Takes count against your ChatGPT plan." IsVisible="{Binding IsGptPlanOn}" />
-                                <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptStatusLine}" IsVisible="{Binding HasGptStatusLine}" />
-                                <!-- A retry that failed while the account stays: its line next to the account's rows. -->
-                                <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptError}" IsVisible="{Binding HasGptError}" />
-                                <WrapPanel ItemSpacing="16" Margin="0,4,0,0">
-                                    <Button Classes="link" Content="Manage usage" Command="{Binding GptManageUsageCommand}" IsVisible="{Binding ShowGptManage}"
-                                            ToolTip.Tip="chatgpt.com/settings/usage" />
-                                    <Button Classes="link" Content="Turn on plan usage" Command="{Binding GptEnablePlanCommand}" IsVisible="{Binding IsGptPlanOff}" />
-                                    <Button Classes="link" Content="Use an API key" Command="{Binding GptUseKeyCommand}" IsVisible="{Binding ShowGptUseKey}" />
-                                    <Button Classes="link" Content="Sign out" Command="{Binding GptSignOutCommand}" />
-                                </WrapPanel>
+                        <StackPanel Spacing="8" IsVisible="{Binding ShowMeWas}">
+                            <TextBlock Classes="label" Text="Show me" />
+                            <!-- Only the way back: "Show me" itself asks before it is on. -->
+                            <StackPanel Spacing="4">
+                                <ToggleSwitch Name="ShowMeSwitch" IsChecked="{Binding ShowMe}" AutomationProperties.Name="Let Show me open goals in Rocket League"
+                                              OnContent="Let Show me open goals in Rocket League" OffContent="Let Show me open goals in Rocket League" />
+                                <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
+                                           Text="Off puts Rocket League's old setting back, unless the save reminder needs it." />
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                    <!-- GitHub Copilot: the same plain lines. The device code keeps its large code style, with Copy and Open GitHub as links. -->
-                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsCopilotProvider}">
-                        <StackPanel Classes="swap" IsVisible="{Binding ShowSignIn}">
-                            <StackPanel Spacing="8" IsVisible="{Binding ShowSignIn}">
-                                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasCopilotError}">
-                                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding CopilotError}" />
-                                    <Button Classes="link" Content="See Copilot plans" Command="{Binding OpenCopilotPlansCommand}" IsVisible="{Binding IsNoPlan}"
-                                            ToolTip.Tip="https://github.com/settings/copilot" />
+            <TabItem Classes="section first coach" Header="{Binding CoachTab.Title}" Tag="{Binding CoachTab.Waits}"
+                     AutomationProperties.Name="{Binding CoachTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding CoachTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <StackPanel Spacing="8">
+                            <!-- Three coaches, the same John drawn three ways; the name field below renames the picked one. Picks switch at once. -->
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,6" AutomationProperties.Name="Which coach">
+                                <RadioButton Grid.Column="0" GroupName="coach" Classes="coach" IsChecked="{Binding IsHe}"
+                                             AutomationProperties.Name="{Binding HeName, StringFormat='{}{0}, he/him'}">
+                                    <StackPanel Spacing="6">
+                                        <svg:Svg Width="64" Height="64">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john.svg" />
+                                                    <Binding Source="{x:Static core:CoachVariant.He}" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel>
+                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding HeName}" />
+                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Grid.Column="1" GroupName="coach" Classes="coach" IsChecked="{Binding IsShe}"
+                                             AutomationProperties.Name="{Binding SheName, StringFormat='{}{0}, she/her'}">
+                                    <StackPanel Spacing="6">
+                                        <svg:Svg Width="64" Height="64">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john.svg" />
+                                                    <Binding Source="{x:Static core:CoachVariant.She}" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel>
+                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding SheName}" />
+                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton Grid.Column="2" GroupName="coach" Classes="coach" IsChecked="{Binding IsThey}"
+                                             AutomationProperties.Name="{Binding TheyName, StringFormat='{}{0}, they/them'}">
+                                    <StackPanel Spacing="6">
+                                        <svg:Svg Width="64" Height="64">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john.svg" />
+                                                    <Binding Source="{x:Static core:CoachVariant.They}" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel>
+                                            <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding TheyName}" />
+                                            <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </RadioButton>
+                            </Grid>
+                            <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
+
+                            <!-- How hard the coach goes: the picked coach's face, the tone's name and what it is like. Save keeps it; the next game's take uses it. -->
+                            <StackPanel Spacing="8" Margin="0,14,0,0" AutomationProperties.Name="How hard your coach goes">
+                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsGentle}" AutomationProperties.Name="Gentle"
+                                             AutomationProperties.HelpText="{Binding GentleAttitude}">
+                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john-tone-gentle.svg" />
+                                                    <Binding Path="Variant" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="display" FontSize="17" Text="Gentle" />
+                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding GentleAttitude}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </RadioButton>
+                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsHonest}" AutomationProperties.Name="Honest"
+                                             AutomationProperties.HelpText="{Binding HonestAttitude}">
+                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john-tone-honest.svg" />
+                                                    <Binding Path="Variant" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="display" FontSize="17" Text="Honest" />
+                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding HonestAttitude}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </RadioButton>
+                                <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsSavage}" AutomationProperties.Name="Savage"
+                                             AutomationProperties.HelpText="{Binding SavageAttitude}">
+                                    <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
+                                        <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
+                                            <svg:Svg.Source>
+                                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
+                                                    <Binding Source="john-tone-savage.svg" />
+                                                    <Binding Path="Variant" />
+                                                </MultiBinding>
+                                            </svg:Svg.Source>
+                                        </svg:Svg>
+                                        <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
+                                            <TextBlock Classes="display" FontSize="17" Text="Savage" />
+                                            <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding SavageAttitude}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </RadioButton>
+                            </StackPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Classes="section ai" Header="{Binding AiTab.Title}" Tag="{Binding AiTab.Waits}"
+                     AutomationProperties.Name="{Binding AiTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding AiTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <!-- AI coach: the pills split by what the player brings, a plan they already pay for or an API key; one radio group.
+                             A plan route shows its states as plain lines and links under the pills; a key route fills the endpoint and model
+                             and links to its key page. -->
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6"
+                                  AutomationProperties.Name="How the coach reaches an AI">
+                                <TextBlock Classes="muted" FontSize="13" Text="Your plan" VerticalAlignment="Center" />
+                                <WrapPanel Grid.Column="1" ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="Your plan">
+                                    <RadioButton GroupName="provider" Classes="segment" Content="ChatGPT" IsChecked="{Binding IsChatGptProvider}" />
+                                    <RadioButton GroupName="provider" Classes="segment" Content="GitHub Copilot" IsChecked="{Binding IsCopilotProvider}" />
                                 </WrapPanel>
-                                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasPendingSignOut}">
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignOutLine}" />
-                                    <Button Classes="link" Content="Undo" Command="{Binding UndoSignOutCommand}" />
+                                <TextBlock Grid.Row="1" Classes="muted" FontSize="13" Text="API key" VerticalAlignment="Center" />
+                                <WrapPanel Grid.Row="1" Grid.Column="1" ItemSpacing="4" LineSpacing="4" AutomationProperties.Name="API key">
+                                    <RadioButton GroupName="provider" Classes="segment" Content="OpenAI" IsChecked="{Binding IsOpenAi}" />
+                                    <RadioButton GroupName="provider" Classes="segment" Content="Anthropic" IsChecked="{Binding IsAnthropic}" />
+                                    <RadioButton GroupName="provider" Classes="segment" Content="Gemini" IsChecked="{Binding IsGemini}" />
+                                    <RadioButton GroupName="provider" Classes="segment" Content="Custom" IsChecked="{Binding IsCustom}" />
                                 </WrapPanel>
-                                <WrapPanel ItemSpacing="12" LineSpacing="4" IsVisible="{Binding ShowSignInButton}">
-                                    <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding CopilotHint}" IsVisible="{Binding ShowCopilotHint}" />
-                                </WrapPanel>
-                                <StackPanel Classes="swap" IsVisible="{Binding ShowRuntimeStart}">
+                            </Grid>
+                            <TextBlock Classes="muted" TextWrapping="Wrap" IsVisible="{Binding NoProvider}"
+                                       Text="Use your ChatGPT or Copilot plan, or an API key. Without any you still get the stats." />
+
+                            <!-- ChatGPT: a status sentence and its links, no card. -->
+                            <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsChatGptProvider}">
+                                <StackPanel Spacing="8" IsVisible="{Binding ShowGptSignIn}">
+                                    <WrapPanel ItemSpacing="12" IsVisible="{Binding HasGptError}">
+                                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptError}" />
+                                        <Button Classes="link" Content="Use an API key" Command="{Binding GptUseKeyCommand}" IsVisible="{Binding IsGptNotEligible}" />
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="12" IsVisible="{Binding HasGptPendingSignOut}">
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding GptSignOutLine}" />
+                                        <Button Classes="link" Content="Undo" Command="{Binding GptUndoSignOutCommand}" />
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="12">
+                                        <Button Content="{Binding GptSignInLabel}" Command="{Binding GptSignInCommand}" ToolTip.Tip="Opens auth.openai.com in your browser" />
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="No key to paste." IsVisible="{Binding ShowGptHint}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="8" IsVisible="{Binding IsGptWaiting}">
+                                    <TextBlock TextWrapping="Wrap" Text="Finish signing in in your browser." />
+                                    <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="Waiting for ChatGPT" />
+                                    <WrapPanel ItemSpacing="16">
+                                        <Button Classes="link" Content="Open it again" Command="{Binding GptOpenAgainCommand}" ToolTip.Tip="auth.openai.com" />
+                                        <Button Classes="link" Content="Cancel" Command="{Binding GptCancelCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="4" IsVisible="{Binding IsGptSignedIn}">
+                                    <TextBlock TextWrapping="Wrap">
+                                        <Run Text="Signed in as " /><Run FontWeight="SemiBold" Text="{Binding GptEmail}" /><Run Text="." />
+                                    </TextBlock>
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Takes count against your ChatGPT plan." IsVisible="{Binding IsGptPlanOn}" />
+                                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptStatusLine}" IsVisible="{Binding HasGptStatusLine}" />
+                                    <!-- A retry that failed while the account stays: its line next to the account's rows. -->
+                                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding GptError}" IsVisible="{Binding HasGptError}" />
+                                    <WrapPanel ItemSpacing="16" Margin="0,4,0,0">
+                                        <Button Classes="link" Content="Manage usage" Command="{Binding GptManageUsageCommand}" IsVisible="{Binding ShowGptManage}"
+                                                ToolTip.Tip="chatgpt.com/settings/usage" />
+                                        <Button Classes="link" Content="Turn on plan usage" Command="{Binding GptEnablePlanCommand}" IsVisible="{Binding IsGptPlanOff}" />
+                                        <Button Classes="link" Content="Use an API key" Command="{Binding GptUseKeyCommand}" IsVisible="{Binding ShowGptUseKey}" />
+                                        <Button Classes="link" Content="Sign out" Command="{Binding GptSignOutCommand}" />
+                                    </WrapPanel>
+                                </StackPanel>
+                            </StackPanel>
+
+                            <!-- GitHub Copilot: the same plain lines. The device code keeps its large code style, with Copy and Open GitHub as links. -->
+                            <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding IsCopilotProvider}">
+                                <StackPanel Spacing="8" IsVisible="{Binding ShowSignIn}">
+                                    <WrapPanel ItemSpacing="12" IsVisible="{Binding HasCopilotError}">
+                                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding CopilotError}" />
+                                        <Button Classes="link" Content="See Copilot plans" Command="{Binding OpenCopilotPlansCommand}" IsVisible="{Binding IsNoPlan}"
+                                                ToolTip.Tip="https://github.com/settings/copilot" />
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="12" IsVisible="{Binding HasPendingSignOut}">
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignOutLine}" />
+                                        <Button Classes="link" Content="Undo" Command="{Binding UndoSignOutCommand}" />
+                                    </WrapPanel>
+                                    <WrapPanel ItemSpacing="12" LineSpacing="4" IsVisible="{Binding ShowSignInButton}">
+                                        <Button Content="{Binding SignInLabel}" Command="{Binding SignInCommand}" />
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding CopilotHint}" IsVisible="{Binding ShowCopilotHint}" />
+                                    </WrapPanel>
                                     <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeStart}">
                                         <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding Runtime.Error}" IsVisible="{Binding Runtime.HasError}" />
                                         <WrapPanel ItemSpacing="12" LineSpacing="4">
@@ -284,8 +549,6 @@
                                             <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="The files go when Couch Debrief restarts." IsVisible="{Binding Runtime.RemovedInUse}" />
                                         </WrapPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <StackPanel Classes="swap" IsVisible="{Binding ShowRuntimeBusy}">
                                     <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeBusy}">
                                         <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Runtime.Percent}"
                                                      AutomationProperties.Name="Downloading Copilot" />
@@ -294,12 +557,10 @@
                                             <Button Classes="link" Content="Cancel" AutomationProperties.Name="Cancel the download" Command="{Binding Runtime.CancelCommand}" IsVisible="{Binding Runtime.CanCancel}" />
                                         </WrapPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <WrapPanel ItemSpacing="16" IsVisible="{Binding ShowInstalled}">
-                                    <TextBlock Classes="muted" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Runtime.InstalledLine}" />
-                                    <Button Classes="link" Content="Remove" AutomationProperties.Name="Remove Copilot's files" Command="{Binding AskRemoveCommand}" />
-                                </WrapPanel>
-                                <StackPanel Classes="swap" IsVisible="{Binding ShowSignedOutConfirm}">
+                                    <WrapPanel ItemSpacing="16" IsVisible="{Binding ShowInstalled}">
+                                        <TextBlock Classes="muted" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Runtime.InstalledLine}" />
+                                        <Button Classes="link" Content="Remove" AutomationProperties.Name="Remove Copilot's files" Command="{Binding AskRemoveCommand}" />
+                                    </WrapPanel>
                                     <StackPanel Spacing="4" IsVisible="{Binding ShowSignedOutConfirm}">
                                         <TextBlock TextWrapping="Wrap" Text="Remove Copilot's files? You can download them again." />
                                         <WrapPanel ItemSpacing="16">
@@ -308,42 +569,34 @@
                                         </WrapPanel>
                                     </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
-                        </StackPanel>
-                        <StackPanel Classes="swap" IsVisible="{Binding IsBusy}">
-                            <StackPanel Spacing="8" IsVisible="{Binding IsBusy}">
-                                <StackPanel Spacing="4" IsVisible="{Binding IsWaiting}">
-                                    <TextBlock TextWrapping="Wrap" Text="{Binding DeviceHost, StringFormat='Enter this code at {0}'}" />
-                                    <SelectableTextBlock Classes="code" Text="{Binding UserCode}" AutomationProperties.Name="Your sign-in code" HorizontalAlignment="Left" />
+                                <StackPanel Spacing="8" IsVisible="{Binding IsBusy}">
+                                    <StackPanel Spacing="4" IsVisible="{Binding IsWaiting}">
+                                        <TextBlock TextWrapping="Wrap" Text="{Binding DeviceHost, StringFormat='Enter this code at {0}'}" />
+                                        <SelectableTextBlock Classes="code" Text="{Binding UserCode}" AutomationProperties.Name="Your sign-in code" HorizontalAlignment="Left" />
+                                        <WrapPanel ItemSpacing="16">
+                                            <Button Classes="link" Content="{Binding CopyLabel}" Command="{Binding CopyCodeCommand}" />
+                                            <Button Classes="link" Content="Open GitHub" Command="{Binding OpenDevicePageCommand}" ToolTip.Tip="{Binding VerificationUri}" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="{Binding BusyLine}" />
                                     <WrapPanel ItemSpacing="16">
-                                        <Button Classes="link" Content="{Binding CopyLabel}" Command="{Binding CopyCodeCommand}" />
-                                        <Button Classes="link" Content="Open GitHub" Command="{Binding OpenDevicePageCommand}" ToolTip.Tip="{Binding VerificationUri}" />
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding BusyLine}" />
+                                        <Button Classes="link" Content="Cancel" Command="{Binding CancelSignInCommand}" />
                                     </WrapPanel>
                                 </StackPanel>
-                                <ProgressBar Classes="looking" IsIndeterminate="True" AutomationProperties.Name="{Binding BusyLine}" />
-                                <WrapPanel ItemSpacing="16">
-                                    <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding BusyLine}" />
-                                    <Button Classes="link" Content="Cancel" Command="{Binding CancelSignInCommand}" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </StackPanel>
-                        <StackPanel Classes="swap" IsVisible="{Binding IsSignedIn}">
-                            <StackPanel Spacing="4" IsVisible="{Binding IsSignedIn}">
-                                <TextBlock TextWrapping="Wrap">
-                                    <Run Text="Signed in as " /><Run FontWeight="SemiBold" Text="{Binding CopilotLogin}" /><Run Text="." />
-                                </TextBlock>
-                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignedInLine}" />
-                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeStart}">
-                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeStart}">
+                                <StackPanel Spacing="4" IsVisible="{Binding IsSignedIn}">
+                                    <TextBlock TextWrapping="Wrap">
+                                        <Run Text="Signed in as " /><Run FontWeight="SemiBold" Text="{Binding CopilotLogin}" /><Run Text="." />
+                                    </TextBlock>
+                                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding SignedInLine}" />
+                                    <StackPanel Spacing="8" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeStart}">
                                         <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding Runtime.Error}" IsVisible="{Binding Runtime.HasError}" />
                                         <WrapPanel ItemSpacing="12" LineSpacing="4">
                                             <Button Content="{Binding Runtime.DownloadLabel}" Command="{Binding Runtime.StartCommand}" ToolTip.Tip="github.com/github/copilot-cli" />
                                             <TextBlock Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" Text="The files go when Couch Debrief restarts." IsVisible="{Binding Runtime.RemovedInUse}" />
                                         </WrapPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeBusy}">
-                                    <StackPanel Spacing="8" IsVisible="{Binding ShowRuntimeBusy}">
+                                    <StackPanel Spacing="8" Margin="0,4,0,0" IsVisible="{Binding ShowRuntimeBusy}">
                                         <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Runtime.Percent}"
                                                      AutomationProperties.Name="Downloading Copilot" />
                                         <WrapPanel ItemSpacing="16">
@@ -351,13 +604,11 @@
                                             <Button Classes="link" Content="Cancel" AutomationProperties.Name="Cancel the download" Command="{Binding Runtime.CancelCommand}" IsVisible="{Binding Runtime.CanCancel}" />
                                         </WrapPanel>
                                     </StackPanel>
-                                </StackPanel>
-                                <WrapPanel ItemSpacing="16" Margin="0,4,0,0" IsVisible="{Binding ShowLinks}">
-                                    <Button Classes="link" Content="Sign out" Command="{Binding SignOutCommand}" />
-                                    <Button Classes="link" Content="Remove download" Command="{Binding AskRemoveCommand}" IsVisible="{Binding CanRemove}" />
-                                </WrapPanel>
-                                <StackPanel Classes="swap" Margin="0,4,0,0" IsVisible="{Binding ShowSignedInConfirm}">
-                                    <StackPanel Spacing="4" IsVisible="{Binding ShowSignedInConfirm}">
+                                    <WrapPanel ItemSpacing="16" Margin="0,4,0,0" IsVisible="{Binding ShowLinks}">
+                                        <Button Classes="link" Content="Sign out" Command="{Binding SignOutCommand}" />
+                                        <Button Classes="link" Content="Remove download" Command="{Binding AskRemoveCommand}" IsVisible="{Binding CanRemove}" />
+                                    </WrapPanel>
+                                    <StackPanel Spacing="4" Margin="0,4,0,0" IsVisible="{Binding ShowSignedInConfirm}">
                                         <TextBlock TextWrapping="Wrap" Text="Remove Copilot's files? You stay signed in, but takes stop." />
                                         <WrapPanel ItemSpacing="16">
                                             <Button Classes="link" Content="{Binding RemoveLabel}" Command="{Binding RemoveRuntimeCommand}" />
@@ -366,223 +617,73 @@
                                     </StackPanel>
                                 </StackPanel>
                             </StackPanel>
+
+                            <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding ShowKeyFields}">
+                                <StackPanel Spacing="8" Margin="0,0,0,8" IsVisible="{Binding IsCustomProvider}">
+                                    <TextBlock Text="Endpoint" />
+                                    <TextBox Name="EndpointBox" Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" AutomationProperties.Name="Endpoint" />
+                                </StackPanel>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <TextBlock Text="API key" VerticalAlignment="Bottom" />
+                                    <Button Grid.Column="1" Classes="link" Content="{Binding KeyLink}" IsVisible="{Binding IsNamed}"
+                                            Command="{Binding OpenKeyPageCommand}" ToolTip.Tip="{Binding Provider.KeyPage}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBox Name="KeyBox" Text="{Binding NewApiKey}" PasswordChar="•" PlaceholderText="Paste your key" AutomationProperties.Name="API key" />
+                                    <Button Grid.Column="1" Margin="8,0,0,0" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
+                                </Grid>
+                                <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding KeyWarning}" IsVisible="{Binding HasKeyWarning}" />
+                                <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" IsVisible="{Binding ShowKeyHint}" />
+                                <TextBlock Text="Model" Margin="0,8,0,0" />
+                                <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" AutomationProperties.Name="Model" />
+                            </StackPanel>
                         </StackPanel>
                     </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                    <StackPanel Spacing="8" Margin="0,8,0,0" IsVisible="{Binding ShowKeyFields}">
-                        <StackPanel Spacing="8" Margin="0,0,0,8" IsVisible="{Binding IsCustomProvider}">
-                            <TextBlock Text="Endpoint" />
-                            <TextBox Text="{Binding AiBaseUrl}" PlaceholderText="https://openrouter.ai/api/v1" AutomationProperties.Name="Endpoint" />
+            <TabItem Classes="section first app" Header="{Binding AppTab.Title}" Tag="{Binding AppTab.Waits}"
+                     AutomationProperties.Name="{Binding AppTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding AppTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Startup" />
+                            <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows, in the tray"
+                                          OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
                         </StackPanel>
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                            <TextBlock Text="API key" VerticalAlignment="Bottom" />
-                            <Button Grid.Column="1" Classes="link" Content="{Binding KeyLink}" IsVisible="{Binding IsNamed}"
-                                    Command="{Binding OpenKeyPageCommand}" ToolTip.Tip="{Binding Provider.KeyPage}" />
-                        </Grid>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBox Text="{Binding NewApiKey}" PasswordChar="•" PlaceholderText="Paste your key" AutomationProperties.Name="API key" />
-                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Forget key" IsVisible="{Binding HasStoredKey}" Command="{Binding ForgetKeyCommand}" />
-                        </Grid>
-                        <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding KeyWarning}" IsVisible="{Binding HasKeyWarning}" />
-                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding KeyHint}" IsVisible="{Binding ShowKeyHint}" />
-                        <TextBlock Text="Model" Margin="0,8,0,0" />
-                        <TextBox Text="{Binding AiModel}" PlaceholderText="anthropic/claude-sonnet-5.5" AutomationProperties.Name="Model" />
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Your coach" />
-                    <!-- Three coaches, the same John drawn three ways; the name field below renames the picked one. Picks switch at once. -->
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" Margin="0,0,0,6" AutomationProperties.Name="Which coach">
-                        <RadioButton Grid.Column="0" GroupName="coach" Classes="coach" IsChecked="{Binding IsHe}"
-                                     AutomationProperties.Name="{Binding HeName, StringFormat='{}{0}, he/him'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.He}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding HeName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="he/him" />
+                        <!-- Which version this is, and the update state in one line with its one action. -->
+                        <StackPanel Spacing="8" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Classes="label" Text="Version" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="1" VerticalAlignment="Center">
+                                    <TextBlock FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Updates.VersionLine, FallbackValue=''}" />
+                                    <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding Updates.UpdateLine, FallbackValue=''}"
+                                               IsVisible="{Binding Updates.CheckUpdate, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
                                 </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Grid.Column="1" GroupName="coach" Classes="coach" IsChecked="{Binding IsShe}"
-                                     AutomationProperties.Name="{Binding SheName, StringFormat='{}{0}, she/her'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.She}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding SheName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="she/her" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                        <RadioButton Grid.Column="2" GroupName="coach" Classes="coach" IsChecked="{Binding IsThey}"
-                                     AutomationProperties.Name="{Binding TheyName, StringFormat='{}{0}, they/them'}">
-                            <StackPanel Spacing="6">
-                                <svg:Svg Width="64" Height="64">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john.svg" />
-                                            <Binding Source="{x:Static core:CoachVariant.They}" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel>
-                                    <v:JohnWords Classes="display" FontSize="16" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis" v:JohnText.Text="{Binding TheyName}" />
-                                    <TextBlock Classes="desc" FontSize="13" HorizontalAlignment="Center" Text="they/them" />
-                                </StackPanel>
-                            </StackPanel>
-                        </RadioButton>
-                    </Grid>
-                    <TextBox Text="{Binding CoachFirstName}" PlaceholderText="{Binding NamePlaceholder}" MaxLength="24" AutomationProperties.Name="Your coach's first name" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap"
-                               Text="{Binding CoachPreview, StringFormat='First name only. The surname stays: {0}.'}" />
-
-                    <!-- How hard the coach goes: the picked coach's face, the tone's name and what it is like. Save keeps it; the next game's take uses it. -->
-                    <StackPanel Spacing="8" Margin="0,14,0,0" AutomationProperties.Name="How hard your coach goes">
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsGentle}" AutomationProperties.Name="Gentle"
-                                     AutomationProperties.HelpText="{Binding GentleAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-gentle.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Gentle" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding GentleAttitude}" />
-                                </StackPanel>
+                                <Button Grid.Column="1" Classes="link" VerticalAlignment="Center" Content="{Binding Updates.UpdateAction, FallbackValue=''}"
+                                        IsVisible="{Binding Updates.HasUpdateAction, FallbackValue=False}" Command="{Binding Updates.RunUpdateCommand, FallbackValue={x:Null}}" />
                             </Grid>
-                        </RadioButton>
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsHonest}" AutomationProperties.Name="Honest"
-                                     AutomationProperties.HelpText="{Binding HonestAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-honest.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Honest" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding HonestAttitude}" />
-                                </StackPanel>
-                            </Grid>
-                        </RadioButton>
-                        <RadioButton GroupName="tone" Classes="persona" IsChecked="{Binding IsSavage}" AutomationProperties.Name="Savage"
-                                     AutomationProperties.HelpText="{Binding SavageAttitude}">
-                            <Grid ColumnDefinitions="64,*" ColumnSpacing="14">
-                                <svg:Svg Width="64" Height="64" VerticalAlignment="Center">
-                                    <svg:Svg.Source>
-                                        <MultiBinding Converter="{x:Static app:CoachArt.Converter}">
-                                            <Binding Source="john-tone-savage.svg" />
-                                            <Binding Path="Variant" />
-                                        </MultiBinding>
-                                    </svg:Svg.Source>
-                                </svg:Svg>
-                                <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
-                                    <TextBlock Classes="display" FontSize="17" Text="Savage" />
-                                    <TextBlock Classes="desc" FontSize="13" TextWrapping="Wrap" Text="{Binding SavageAttitude}" />
-                                </StackPanel>
-                            </Grid>
-                        </RadioButton>
-                    </StackPanel>
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Startup" />
-                    <ToggleSwitch IsChecked="{Binding StartWithWindows}" AutomationProperties.Name="Start with Windows, in the tray"
-                                  OnContent="Start with Windows, in the tray" OffContent="Start with Windows, in the tray" />
-                </StackPanel>
-
-                <StackPanel Spacing="8">
-                    <TextBlock Classes="label" Text="Replays" />
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <TextBox Text="{Binding ReplayFolder}" AutomationProperties.Name="Replay folder" />
-                        <Button Grid.Column="1" Content="Browse…" Command="{Binding BrowseReplayFolderCommand}" />
-                        <Button Grid.Column="2" Content="Use default" Command="{Binding ResetReplayFolderCommand}" />
-                    </Grid>
-                    <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" Text="{Binding FolderWarning}"
-                               IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-                    <TextBlock Classes="muted" TextWrapping="Wrap" Text="Where the game saves replays. A change takes effect when you save."
-                               IsVisible="{Binding FolderWarning, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
-                    <StackPanel Spacing="4" Margin="0,8,0,0">
-                        <ToggleSwitch IsChecked="{Binding SaveReminder}" AutomationProperties.Name="Remind me to save the replay"
-                                      OnContent="Remind me to save the replay" OffContent="Remind me to save the replay" />
-                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}" AutomationProperties.LiveSetting="Polite"
-                                   IsVisible="{Binding !ReminderIsProblem}" />
-                        <TextBlock Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderStatus}"
-                                   AutomationProperties.LiveSetting="Polite" IsVisible="{Binding ReminderIsProblem}" />
-                    </StackPanel>
-                    <!-- The sound belongs to the reminder: there only while that is on. -->
-                    <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding SaveReminder}">
-                        <ToggleSwitch IsChecked="{Binding ReminderSound}" AutomationProperties.Name="Play a sound with the reminder"
-                                      OnContent="Play a sound with it" OffContent="Play a sound with it" />
-                        <Grid ColumnDefinitions="Auto,*,44,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="12" IsVisible="{Binding ReminderSound}">
-                            <TextBlock Text="Volume" VerticalAlignment="Center" />
-                            <Slider Grid.Column="1" Minimum="10" Maximum="100" SmallChange="5" LargeChange="10" TickFrequency="5" IsSnapToTickEnabled="True"
-                                    Value="{Binding ReminderVolume}" VerticalAlignment="Center" AutomationProperties.Name="Reminder volume" />
-                            <TextBlock Grid.Column="2" Classes="muted" FontFeatures="tnum" HorizontalAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumeLabel}" />
-                            <Button Grid.Column="3" Content="Hear it" Command="{Binding HearItCommand}" AutomationProperties.Name="Hear the reminder sound" />
-                            <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Margin="0,4,0,0" Foreground="{StaticResource MarigoldBrush}" FontSize="13" TextWrapping="Wrap"
-                                       Text="The sound didn't play. Check the sound output in Windows, then try again." AutomationProperties.LiveSetting="Polite" IsVisible="{Binding SoundFailed}" />
-                        </Grid>
-                    </StackPanel>
-                    <!-- Only the way back: "Show me" itself asks before it is on. -->
-                    <StackPanel Spacing="4" Margin="0,8,0,0" IsVisible="{Binding ShowMeWas}">
-                        <ToggleSwitch IsChecked="{Binding ShowMe}" AutomationProperties.Name="Let Show me open goals in Rocket League"
-                                      OnContent="Let Show me open goals in Rocket League" OffContent="Let Show me open goals in Rocket League" />
-                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
-                                   Text="Off puts Rocket League's old setting back, unless the save reminder needs it." />
-                    </StackPanel>
-                </StackPanel>
-
-                <!-- Which version this is, and the update state in one line with its one action. -->
-                <StackPanel Spacing="8" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Classes="label" Text="Version" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <StackPanel Spacing="1" VerticalAlignment="Center">
-                            <TextBlock FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Updates.VersionLine, FallbackValue=''}" />
-                            <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap" Text="{Binding Updates.UpdateLine, FallbackValue=''}"
-                                       IsVisible="{Binding Updates.CheckUpdate, Converter={x:Static ObjectConverters.IsNotNull}, FallbackValue=False}" />
+                            <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Updates.UpdateProgress, FallbackValue=0}"
+                                         IsIndeterminate="{Binding Updates.UpdateChecking, FallbackValue=False}"
+                                         IsVisible="{Binding Updates.UpdateBusy, FallbackValue=False}" AutomationProperties.Name="Update progress" />
+                            <WrapPanel ItemSpacing="16">
+                                <Button Classes="link" Content="Check for updates" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}"
+                                        IsVisible="{Binding Updates.CanCheckNow, FallbackValue=False}" />
+                                <Button Classes="link" Content="What's new" Command="{Binding OpenWhatsNewCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.ReleasesUrl}" />
+                                <Button Classes="link" Content="Report a problem" Command="{Binding ReportProblemCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.IssuesUrl}" />
+                            </WrapPanel>
                         </StackPanel>
-                        <Button Grid.Column="1" Classes="link" VerticalAlignment="Center" Content="{Binding Updates.UpdateAction, FallbackValue=''}"
-                                IsVisible="{Binding Updates.HasUpdateAction, FallbackValue=False}" Command="{Binding Updates.RunUpdateCommand, FallbackValue={x:Null}}" />
-                    </Grid>
-                    <ProgressBar Classes="looking" Minimum="0" Maximum="100" Value="{Binding Updates.UpdateProgress, FallbackValue=0}"
-                                 IsIndeterminate="{Binding Updates.UpdateChecking, FallbackValue=False}"
-                                 IsVisible="{Binding Updates.UpdateBusy, FallbackValue=False}" AutomationProperties.Name="Update progress" />
-                    <WrapPanel ItemSpacing="16">
-                        <Button Classes="link" Content="Check for updates" Command="{Binding Updates.CheckNowCommand, FallbackValue={x:Null}}"
-                                IsVisible="{Binding Updates.CanCheckNow, FallbackValue=False}" />
-                        <Button Classes="link" Content="What's new" Command="{Binding OpenWhatsNewCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.ReleasesUrl}" />
-                        <Button Classes="link" Content="Report a problem" Command="{Binding ReportProblemCommand}" ToolTip.Tip="{x:Static vm:SettingsViewModel.IssuesUrl}" />
-                    </WrapPanel>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
 
         <Border Grid.Row="1" Background="{StaticResource CushionBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="0,1,0,0" Padding="32,14">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <TextBlock Foreground="{StaticResource MarigoldBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
-                           Text="{Binding Error}" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                           Text="{Binding Error}" AutomationProperties.LiveSetting="Assertive" IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
                 <Button Grid.Column="1" Content="Cancel" Command="{Binding CancelCommand}" />
                 <Button Grid.Column="2" Classes="primary" Content="Save" IsDefault="True" Command="{Binding SaveCommand}" />
             </Grid>

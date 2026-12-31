@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CouchDebrief.Core;
+using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.App.ViewModels;
 
@@ -60,7 +61,7 @@ public partial class SettingsViewModel : ViewModelBase
     public MainViewModel? Updates
     {
         get;
-        init { field = value; value?.PropertyChanged += OnAppChanged; }
+        init { field = value; value?.PropertyChanged += OnAppChanged; MarkSections(); }
     }
 
     [ObservableProperty]
@@ -70,6 +71,7 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
     [ObservableProperty] public partial string ReplayFolder { get; set; }
     [ObservableProperty] public partial string AiBaseUrl { get; set; }
+    partial void OnAiBaseUrlChanged(string value) => ClearError(SettingsSection.Ai);
     [ObservableProperty] public partial string AiModel { get; set; }
 
     /// <summary>Typed key; empty means "keep the stored one".</summary>
@@ -98,11 +100,13 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     void Save()
     {
-        if (BlockSave()) return;
+        if (BlockSave()) { Blocked(SettingsSection.Ai); return; }
         // Plain http only to this PC (Ollama, LM Studio): anywhere else the key would cross the network readable.
-        if (!Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) || !(url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback))
+        var usable = Uri.TryCreate(AiBaseUrl.Trim(), UriKind.Absolute, out var url) && (url.Scheme == "https" || url.Scheme == "http" && url.IsLoopback);
+        if (!usable && ShowKeyFields)
         {
             Error = "The AI endpoint needs to be a full URL, like https://openrouter.ai/api/v1.";
+            Blocked(SettingsSection.Ai);
             return;
         }
         var folder = ReplayFolder.Trim();
@@ -125,11 +129,12 @@ public partial class SettingsViewModel : ViewModelBase
             StartWithWindows = StartWithWindows,
             StartupAsked = true, // the toggle was right there: saving Settings answers the question
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
-            AiBaseUrl = url.ToString().TrimEnd('/'),
-            AiModel = AiModel.Trim(),
+            // A plan is picked and the endpoint left behind is no URL: the saved endpoint stays, with its own model and key.
+            AiBaseUrl = usable ? url!.ToString().TrimEnd('/') : now.AiBaseUrl,
+            AiModel = usable ? AiModel.Trim() : now.AiModel,
             CoachTone = Tone,
             CoachVariant = Variant,
-            AiKeyProtected = NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
+            AiKeyProtected = usable && NewApiKey.Length > 0 ? ApiKeyProtector.Protect(NewApiKey)
                 : HasStoredKey ? _original.AiKeyProtected : null,
             UseCopilot = copilot.Use,
             CopilotTokenProtected = copilot.Token,
@@ -139,7 +144,13 @@ public partial class SettingsViewModel : ViewModelBase
             ChatGptEmail = gpt.Email,
             ChatGptPlanUsage = gpt.PlanUsage,
         };
-        if (Updates?.TrySave(ref wanted) is { } problem) { Error = problem; return; }
+        if (Updates?.TrySave(ref wanted) is { } result and not StatsApiSetupResult.Ok)
+        {
+            Error = MainViewModel.Explain(result);
+            // Only a change of the game's file for these two switches has a place to put it right.
+            Blocked(result != StatsApiSetupResult.NotSaved && (ReminderChanged || ShowMe != ShowMeWas) ? SettingsSection.RocketLeague : null);
+            return;
+        }
         Saved?.Invoke(wanted);
     }
 }

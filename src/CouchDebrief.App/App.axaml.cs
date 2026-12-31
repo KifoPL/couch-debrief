@@ -22,7 +22,7 @@ public partial class App : Application
     double _textScale = 1; // Windows' text size, applied to every window
     bool _installed; // only an installed copy owns the start-with-Windows entry
     PlayLog? _playLog;
-    SettingsWindow? _settingsWindow;
+    internal SettingsWindow? _settingsWindow;
     SettingsViewModel? _settingsVm;
     // The scan of older replays: the folder it reads, cancelled by a folder swap or a new player pick.
     internal (GameDefinition Game, CancellationToken FolderToken)? _watched;
@@ -89,8 +89,8 @@ public partial class App : Application
                 DownloadUpdate = (progress, ct) => updater.Download(p => Dispatcher.UIThread.Post(() => progress(p)), ct),
                 ApplyUpdate = updater.ApplyAndRestart,
                 AppVersion = updater.Version,
-                OpenSettings = () => ShowSettings(coach: _vm!.NeedsKey),
-                OpenSettingsOnKey = () => { ShowSettings(coach: true); _settingsVm?.GptUseKeyCommand.Execute(null); },
+                OpenSettings = OpenSettings,
+                OpenSettingsOnKey = OpenSettingsOnKey,
                 ApplyStartup = on => { _vm!.Settings.Save(); StartupRegistration.Apply(on, _installed); },
                 Analyze = (path, ct) => Task.Run(() => AnalyzeAsync(path, ct), ct), History = history,
                 AskCoach = (game, soFar, ct) => CoachClient.AskAsync(_http, _vm!, game, ct, AskCopilot, AskChatGpt, soFar),
@@ -434,13 +434,22 @@ public partial class App : Application
         TrayHint.Show();
     }
 
-    void ShowSettings() => ShowSettings(coach: false);
+    /// <summary>The main window's way in. No AI yet, or it turned the player down: Settings opens where that is put right.</summary>
+    internal void OpenSettings() => ShowSettings(_vm!.NeedsKey || _vm.Latest?.TakeState == TakeState.BadKey || _vm.SummaryState == TakeState.BadKey
+        || _vm.Turn?.State == TakeState.BadKey ? SettingsSection.Ai : null);
 
-    /// <summary>Opens Settings; <paramref name="coach"/> scrolls to the AI coach section (from "Set up the coach").</summary>
-    void ShowSettings(bool coach)
+    /// <summary>"Use an API key": the AI connection with OpenAI picked.</summary>
+    internal void OpenSettingsOnKey()
+    {
+        ShowSettings(SettingsSection.Ai);
+        _settingsVm?.GptUseKeyCommand.Execute(null);
+    }
+
+    /// <summary>Opens Settings; with a <paramref name="section"/> it opens there ("Set up the coach"), else on the first one, or as it was when already open.</summary>
+    void ShowSettings(SettingsSection? section = null)
     {
         if (_vm is null) return;
-        if (_settingsWindow is { } open) { open.Activate(); if (coach) open.ShowCoach(); return; }
+        if (_settingsWindow is { } open) { open.Activate(); if (section is { } there) open.Show(there); return; }
         // Settings from before PlayerName: take the name from a game already read for this player.
         if (_vm.Settings is { PlayerId: not null, PlayerName: null } && _vm.History.AllGames().MaxBy(g => g.Date)?.Me is { } name)
         {
@@ -486,7 +495,7 @@ public partial class App : Application
         _settingsWindow.Closed += (_, _) => { _settingsWindow = null; _settingsVm = null; };
         _ = LoadPlayersAsync();
         _settingsWindow.Show();
-        if (coach) _settingsWindow.ShowCoach();
+        if (section is { } first) _settingsWindow.Show(first);
     }
 
     /// <summary>Fills the open Settings window's "You" section from the recent replays; again when detection lands.</summary>
@@ -528,14 +537,14 @@ public partial class App : Application
 
     void OnTrayClicked(object? sender, EventArgs e) => ShowMainWindow();
     void OnOpenClicked(object? sender, EventArgs e) => ShowMainWindow();
-    void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
+    internal void OnSettingsClicked(object? sender, EventArgs e) => ShowSettings();
 
-    /// <summary>Tray "Check for updates": checks now and opens Settings, whose Version section shows the answer.</summary>
-    void OnCheckUpdatesClicked(object? sender, EventArgs e)
+    /// <summary>Tray "Check for updates": checks now and opens Settings, whose App section shows the answer.</summary>
+    internal void OnCheckUpdatesClicked(object? sender, EventArgs e)
     {
         if (_vm is null) return;
         _ = _vm.CheckNowCommand.ExecuteAsync(null);
-        ShowSettings();
+        ShowSettings(SettingsSection.App);
     }
 
     void OnQuitClicked(object? sender, EventArgs e)

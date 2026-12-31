@@ -52,15 +52,25 @@ static class Accessibility
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return 1; }
     }
 
+    /// <summary>Room for the title bar, which is not part of a window's height.</summary>
+    const double TitleBar = 32;
+
     /// <summary>Scales a window's content by Windows' text size, so a player who made text bigger gets bigger text here too.</summary>
     public static void ScaleText(Window window, double scale)
     {
         if (scale <= 1 || window.Content is not Control content) return;
         window.Content = null;
         window.Content = new LayoutTransformControl { LayoutTransform = new ScaleTransform(scale, scale), Child = content };
-        window.Width = Math.Min(window.Width * scale, 1600);
-        window.Height = Math.Min(window.Height * scale, 1000);
-        window.MinWidth *= scale;
-        window.MinHeight *= scale;
+        // The smallest size is capped too, or big text pushes the bottom of the window off the screen.
+        var (width, height) = (1600.0, 1000.0);
+        if (window.Screens.Primary is { } screen)
+        {
+            var free = screen.WorkingArea.Size.ToSize(screen.Scaling);
+            (width, height) = (Math.Min(width, free.Width), Math.Min(height, free.Height - TitleBar));
+        }
+        window.MinWidth = Math.Min(window.MinWidth * scale, width);
+        window.MinHeight = Math.Min(window.MinHeight * scale, height);
+        window.Width = Math.Min(window.Width * scale, width);
+        window.Height = Math.Min(window.Height * scale, height);
     }
 }

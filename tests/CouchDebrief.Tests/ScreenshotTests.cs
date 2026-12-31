@@ -101,9 +101,16 @@ public partial class ScreenshotTests
     [Fact]
     public Task Readme_screenshots_do_not_depend_on_the_machine_or_the_day() => Session.Dispatch(() =>
     {
-        var settings = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder }) };
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder });
+        var settings = new SettingsWindow { DataContext = vm };
         settings.Show();
-        var boxes = settings.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Select(t => t.Text ?? "").ToList();
+        List<string> boxes = [];
+        foreach (var section in Enum.GetValues<SettingsSection>())
+        {
+            vm.Section = section;
+            settings.UpdateLayout();
+            boxes.AddRange(settings.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Select(t => t.Text ?? ""));
+        }
         Assert.Contains(FakeReplayFolder, boxes);
         Assert.DoesNotContain(boxes, t => t.Contains(Environment.UserName, StringComparison.OrdinalIgnoreCase)
                                           || t.Contains(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), StringComparison.OrdinalIgnoreCase));
@@ -238,9 +245,9 @@ public partial class ScreenshotTests
     public Task Settings_window_renders() => Session.Dispatch(() =>
     {
         // The README shot: a player found, as most people will see it.
-        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" });
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, PlayerId = "epic:k", PlayerName = "Kestrel" }) { FolderExists = _ => true };
         vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15), new("76561198000000002", "nightowl_rl", "Steam", 11, 15)], "epic:k");
-        Shot(new SettingsWindow { DataContext = vm }, "settings", 600, 720);
+        Shot(new SettingsWindow { DataContext = vm }, "settings", 860, 720);
     }, CancellationToken.None);
 
     /// <summary>
@@ -277,7 +284,8 @@ public partial class ScreenshotTests
         w.Show();
         if (full)
         {
-            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>().First(s => s.IsEffectivelyVisible);
+            var sv = w.GetVisualDescendants().OfType<Avalonia.Controls.ScrollViewer>()
+                .Where(s => s.IsEffectivelyVisible && s.TemplatedParent is null).MaxBy(s => s.Extent.Height - s.Viewport.Height)!;
             var tall = Math.Ceiling(height + sv.Extent.Height - sv.Viewport.Height) + 4;
             w.Close();
             w = make(); w.Width = width; w.Height = Math.Max(height, tall);
@@ -307,7 +315,7 @@ public partial class ScreenshotTests
     [InlineData(CoachTone.Savage)]
     public Task Settings_tone_rows_render(CoachTone tone) => Session.Dispatch(() =>
     {
-        var vm = new SettingsViewModel(new Settings { CoachTone = tone, ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
+        var vm = new SettingsViewModel(new Settings { CoachTone = tone, ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" }) { Section = SettingsSection.Coach };
         foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
         {
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"settings {tone} {size}");
@@ -334,7 +342,7 @@ public partial class ScreenshotTests
         {
             var vm = new SettingsViewModel(stage == "saved-openai-switched"
                 ? new Settings { ReplayFolderOverride = FakeReplayFolder, AiBaseUrl = "https://api.openai.com/v1", AiModel = "gpt-6-luna", AiKeyProtected = "x" }
-                : new Settings { ReplayFolderOverride = FakeReplayFolder });
+                : new Settings { ReplayFolderOverride = FakeReplayFolder }) { Section = SettingsSection.Ai };
             switch (stage)
             {
                 case "gemini": vm.IsGemini = true; break;

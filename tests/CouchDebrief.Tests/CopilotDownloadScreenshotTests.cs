@@ -34,6 +34,7 @@ public class CopilotDownloadScreenshotTests
                 _vm = Hub.Wire(new SettingsViewModel(settings) { Runtime = World.Runtime, PendingLabelDelay = TimeSpan.Zero });
                 _vm.SetPlayers([new("epic:k", "Kestrel", "Epic", 14, 15)], "epic:k");
                 _vm.IsCopilotProvider = true;
+                _vm.Section = SettingsSection.Ai;
                 return _vm;
             }
         }
@@ -53,9 +54,9 @@ public class CopilotDownloadScreenshotTests
 
     static Task Render(Action act) => ScreenshotTests.Session.Dispatch(() =>
     {
-        SettingsWindow.Motion = MainWindow.Motion = false;
+        MainWindow.Motion = false;
         try { act(); }
-        finally { SettingsWindow.Motion = MainWindow.Motion = true; }
+        finally { MainWindow.Motion = true; }
     }, CancellationToken.None);
 
     [Fact]
@@ -155,7 +156,6 @@ public class CopilotDownloadScreenshotTests
         foreach (var width in widths)
         {
             var w = ScreenshotTests.Open(make, width, height, full: false, $"{stage} {width}");
-            if (w is SettingsWindow s) { s.FindControl<StackPanel>("CoachSection")!.BringIntoView(); Pump(); w.UpdateLayout(); }
             var visible = w.GetVisualDescendants().OfType<Control>().Where(c => c.IsEffectivelyVisible).ToList();
             var texts = visible.Select(c => c switch { TextBlock t => t.Text, Button b => b.Content as string, _ => null }).ToHashSet();
             Assert.All(says, line => Assert.True(texts.Contains(line), $"{stage}: no \"{line}\" in {string.Join(" | ", texts)}"));

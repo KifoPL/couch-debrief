@@ -45,11 +45,17 @@ public class KeyStorageTests
     [Fact]
     public Task Every_settings_field_and_switch_has_an_accessible_name() => ScreenshotTests.Session.Dispatch(() =>
     {
-        var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = new SettingsViewModel(new Settings()) }, 600, 720, true, "settings names");
-        var unnamed = w.GetVisualDescendants().Where(c => c is TextBox or ToggleSwitch)
-            .Where(c => string.IsNullOrWhiteSpace(AutomationProperties.GetName(c)))
-            .Select(c => c.GetType().Name).ToList();
-        w.Close();
+        var (fields, unnamed) = (0, new List<string>());
+        foreach (var section in Enum.GetValues<SettingsSection>())
+        {
+            var vm = new SettingsViewModel(new Settings { SaveReminder = true, ShowMe = true }) { Section = section, IsCustom = true };
+            var w = ScreenshotTests.Open(() => new SettingsWindow { DataContext = vm }, 600, 720, true, $"settings names {section}");
+            var here = w.GetVisualDescendants().Where(c => c is TextBox or ToggleSwitch or Slider).ToList();
+            fields += here.Count;
+            unnamed.AddRange(here.Where(c => string.IsNullOrWhiteSpace(AutomationProperties.GetName(c))).Select(c => $"{section}: {c.GetType().Name}"));
+            w.Close();
+        }
         Assert.Empty(unnamed);
+        Assert.Equal(10, fields); // folder; reminder, sound, volume, Show me; name; endpoint, key, model; start with Windows
     }, CancellationToken.None);
 }

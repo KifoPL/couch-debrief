@@ -178,53 +178,49 @@ public partial class ScreenshotTests
     [Fact]
     public Task Reminder_switch_renders() => Still(() =>
     {
-        SettingsWindow.Motion = false;
-        try
+        void Shot(string stage, string says, bool on, StatsApiStage api, bool running, bool? toggle = null, StatsApiSetupResult result = StatsApiSetupResult.Ok, bool sound = true, bool fails = false)
         {
-            void Shot(string stage, string says, bool on, StatsApiStage api, bool running, bool? toggle = null, StatsApiSetupResult result = StatsApiSetupResult.Ok, bool sound = true, bool fails = false)
+            foreach (var width in new[] { 600, 480 })
             {
-                foreach (var width in new[] { 600, 480 })
-                {
-                    var main = ReminderDash(result);
-                    main.GameRunning = running;
-                    main.Settings = main.Settings with { SaveReminder = on, ReminderSound = sound, StatsApiPreviousRate = on ? "0" : null };
-                    main.StatsApi = api;
-                    var vm = new SettingsViewModel(main.Settings, () => main.Settings) { Updates = main, Log = _ => { }, PlayReminder = _ => Task.FromResult(ChimeResult.Failed) };
-                    vm.SetPlayers([new("me", "Kestrel", "Epic", 14, 15)], "me");
-                    if (fails) vm.HearItCommand.Execute(null);
-                    if (toggle is { } t) vm.SaveReminder = t;
-                    if (result != StatsApiSetupResult.Ok) vm.SaveCommand.Execute(null);
-                    Assert.Equal(result != StatsApiSetupResult.Ok, vm.Error is not null);
-                    var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, false, $"reminder switch {stage} {width}");
-                    var line = w.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == vm.ReminderStatus);
-                    Assert.StartsWith(says, line.Text);
-                    var slider = w.GetVisualDescendants().OfType<Slider>().Single();
-                    Assert.Equal(vm.SaveReminder && sound, slider.IsEffectivelyVisible);
-                    Assert.Equal(vm.SaveReminder, w.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.OnContent as string == "Play a sound with it").IsEffectivelyVisible);
-                    var failure = w.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(x => x.IsEffectivelyVisible && x.Text is { } t && t.StartsWith("The sound didn't play."));
-                    Assert.Equal(fails && sound, failure is not null);
-                    (failure ?? line).BringIntoView();
-                    w.UpdateLayout();
-                    var scroll = line.FindAncestorOfType<ScrollViewer>()!;
-                    scroll.Offset = scroll.Offset.WithY(Math.Min(scroll.Offset.Y + 28, scroll.Extent.Height - scroll.Viewport.Height)); // not flush with the edge
-                    w.UpdateLayout();
-                    Keep(w, $"settings-{stage}-{width}x720");
-                    w.Close();
-                }
+                var main = ReminderDash(result);
+                main.GameRunning = running;
+                main.Settings = main.Settings with { SaveReminder = on, ReminderSound = sound, StatsApiPreviousRate = on ? "0" : null };
+                main.StatsApi = api;
+                var vm = new SettingsViewModel(main.Settings, () => main.Settings) { Updates = main, Log = _ => { }, PlayReminder = _ => Task.FromResult(ChimeResult.Failed) };
+                vm.SetPlayers([new("me", "Kestrel", "Epic", 14, 15)], "me");
+                vm.Section = SettingsSection.RocketLeague;
+                if (fails) vm.HearItCommand.Execute(null);
+                if (toggle is { } t) vm.SaveReminder = t;
+                if (result != StatsApiSetupResult.Ok) vm.SaveCommand.Execute(null);
+                Assert.Equal(result != StatsApiSetupResult.Ok, vm.Error is not null);
+                var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, false, $"reminder switch {stage} {width}");
+                var line = w.GetVisualDescendants().OfType<TextBlock>().Single(x => x.IsEffectivelyVisible && x.Text == vm.ReminderStatus);
+                Assert.StartsWith(says, line.Text);
+                var slider = w.GetVisualDescendants().OfType<Slider>().Single();
+                Assert.Equal(vm.SaveReminder && sound, slider.IsEffectivelyVisible);
+                Assert.Equal(vm.SaveReminder, w.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.OnContent as string == "Play a sound with it").IsEffectivelyVisible);
+                var failure = w.GetVisualDescendants().OfType<TextBlock>().SingleOrDefault(x => x.IsEffectivelyVisible && x.Text is { } t && t.StartsWith("The sound didn't play."));
+                Assert.Equal(fails && sound, failure is not null);
+                (failure ?? line).BringIntoView();
+                w.UpdateLayout();
+                var scroll = line.FindAncestorOfType<ScrollViewer>()!;
+                scroll.Offset = scroll.Offset.WithY(Math.Min(scroll.Offset.Y + 28, scroll.Extent.Height - scroll.Viewport.Height)); // not flush with the edge
+                w.UpdateLayout();
+                Keep(w, $"settings-{stage}-{width}x720");
+                w.Close();
             }
-            Shot("01-off", "If you forget, you hear a short sound", false, StatsApiStage.GameClosed, false);
-            Shot("02-turned-on-not-saved", "Save changes one setting", false, StatsApiStage.Connecting, true, toggle: true);
-            Shot("03-saved-restart-needed", "Restart Rocket League", true, StatsApiStage.NeedsRestart, true);
-            Shot("04-on-game-closed", "On. It starts with", true, StatsApiStage.GameClosed, false);
-            Shot("05-connecting", "Connecting", true, StatsApiStage.Connecting, true);
-            Shot("06-connected", "On. If you forget, you hear a short sound", true, StatsApiStage.Connected, true);
-            Shot("07-no-answer", "Rocket League isn't sending", true, StatsApiStage.NoAnswer, true);
-            Shot("08-error-no-folder", "Save changes one setting", false, StatsApiStage.GameClosed, false, toggle: true, result: StatsApiSetupResult.NoFolder);
-            Shot("09-turned-off-not-saved", "Rocket League goes back", true, StatsApiStage.Connected, true, toggle: false);
-            Shot("10-sound-off", "On. If you forget, John says so in the main window. Keep it open", true, StatsApiStage.Connected, true, sound: false);
-            Shot("11-sound-failed", "On. If you forget, you hear a short sound", true, StatsApiStage.Connected, true, fails: true);
-            Shot("12-sound-failed-then-off", "On. If you forget, John says so", true, StatsApiStage.Connected, true, sound: false, fails: true);
         }
-        finally { SettingsWindow.Motion = true; }
+        Shot("01-off", "If you forget, you hear a short sound", false, StatsApiStage.GameClosed, false);
+        Shot("02-turned-on-not-saved", "Save changes one setting", false, StatsApiStage.Connecting, true, toggle: true);
+        Shot("03-saved-restart-needed", "Restart Rocket League", true, StatsApiStage.NeedsRestart, true);
+        Shot("04-on-game-closed", "On. It starts with", true, StatsApiStage.GameClosed, false);
+        Shot("05-connecting", "Connecting", true, StatsApiStage.Connecting, true);
+        Shot("06-connected", "On. If you forget, you hear a short sound", true, StatsApiStage.Connected, true);
+        Shot("07-no-answer", "Rocket League isn't sending", true, StatsApiStage.NoAnswer, true);
+        Shot("08-error-no-folder", "Save changes one setting", false, StatsApiStage.GameClosed, false, toggle: true, result: StatsApiSetupResult.NoFolder);
+        Shot("09-turned-off-not-saved", "Rocket League goes back", true, StatsApiStage.Connected, true, toggle: false);
+        Shot("10-sound-off", "On. If you forget, John says so in the main window. Keep it open", true, StatsApiStage.Connected, true, sound: false);
+        Shot("11-sound-failed", "On. If you forget, you hear a short sound", true, StatsApiStage.Connected, true, fails: true);
+        Shot("12-sound-failed-then-off", "On. If you forget, John says so", true, StatsApiStage.Connected, true, sound: false, fails: true);
     });
 }

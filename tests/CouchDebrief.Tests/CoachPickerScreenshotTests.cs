@@ -34,7 +34,7 @@ public partial class ScreenshotTests
     [InlineData("04-she-renamed")]
     public Task Settings_coach_picker_renders(string stage) => Session.Dispatch(() =>
     {
-        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" }) { Section = SettingsSection.Coach };
         switch (stage)
         {
             case "02-she-picked": vm.IsShe = true; break;
@@ -48,7 +48,7 @@ public partial class ScreenshotTests
             "04-she-renamed" => ("Agnes", CoachVariant.She),
             _ => ("John", CoachVariant.He),
         };
-        foreach (var (size, width, full) in new[] { ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
+        foreach (var (size, width, full) in new[] { ("860x720", 860.0, false), ("600x720", 600.0, false), ("480x720", 480.0, false), ("600-full", 600.0, true) })
         {
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, full, $"coach {stage} {size}");
             var tiles = CoachTiles(w);
@@ -63,7 +63,7 @@ public partial class ScreenshotTests
             foreach (var t in tiles) // side by side, nothing past the window's edge
             {
                 var right = t.TranslatePoint(new Point(t.Bounds.Width, 0), w)!.Value.X;
-                Assert.True(right <= width - 32 + 0.5, $"{stage} {size}: tile ends at {right}");
+                Assert.True(right <= width - (width < 640 ? 24 : 32) + 0.5, $"{stage} {size}: tile ends at {right}"); // the page's margin
                 Assert.True(t.Bounds.Width >= 100, $"{stage} {size}: tile only {t.Bounds.Width} wide");
             }
             Keep(w, $"settings-coach-{stage}-{size}");
@@ -75,7 +75,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task Settings_art_previews_the_picked_coach_before_save() => Session.Dispatch(() =>
     {
-        var vm = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage });
+        var vm = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage }) { Section = SettingsSection.Coach };
         var w = new SettingsWindow { DataContext = vm, Width = 600, Height = 720 };
         w.Show();
         Assert.DoesNotContain("lash-left", Source(w, "EngineerJohn"));
@@ -97,7 +97,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task Keyboard_focus_reaches_every_coach_with_the_paper_ring() => Session.Dispatch(() =>
     {
-        var vm = new SettingsViewModel(new Settings());
+        var vm = new SettingsViewModel(new Settings()) { Section = SettingsSection.Coach };
         var w = new SettingsWindow { DataContext = vm, Width = 480, Height = 720 };
         w.Show();
         var tiles = CoachTiles(w);
@@ -121,7 +121,7 @@ public partial class ScreenshotTests
     [Fact]
     public Task Settings_coach_focus_renders() => Session.Dispatch(() =>
     {
-        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" });
+        var vm = new SettingsViewModel(new Settings { ReplayFolderOverride = FakeReplayFolder, AiModel = "x", AiKeyProtected = "x" }) { Section = SettingsSection.Coach };
         foreach (var (size, width) in new[] { ("600x720", 600.0), ("480x720", 480.0) })
         {
             var w = Open(() => new SettingsWindow { DataContext = vm }, width, 720, false, $"coach focus {size}");
@@ -182,7 +182,7 @@ public partial class ScreenshotTests
     {
         foreach (var variant in Enum.GetValues<CoachVariant>())
         {
-            var w = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage, CoachVariant = variant }), Width = 600, Height = 720 };
+            var w = new SettingsWindow { DataContext = new SettingsViewModel(new Settings { CoachTone = CoachTone.Savage, CoachVariant = variant }) { Section = SettingsSection.Coach }, Width = 600, Height = 720 };
             w.Show();
             var folder = variant == CoachVariant.He ? "" : $"{variant.ToString().ToLowerInvariant()}/";
             Assert.Equal([.. new[] { "gentle", "honest", "savage" }.Select(t => Drawn($"/Assets/john/{folder}john-tone-{t}.svg"))], Portraits(w));
