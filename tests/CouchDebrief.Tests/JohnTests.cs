@@ -281,7 +281,7 @@ public class JohnTests
         await saving;
         Assert.Equal((JohnState.Roasting, roast, trayPose), (vm.JohnState, vm.JohnReaction, vm.HeroPose));
 
-        now = Now.AddMinutes(45); // the take lets go of the bubble
+        now = Now.AddMinutes(45); // the take is no longer news
         vm.Refresh();
         Assert.Equal((JohnState.Watching, "watching"), (vm.JohnState, vm.JohnReaction));
     }
@@ -546,7 +546,7 @@ public class JohnTests
         Assert.Equal("watching", john.Reaction);
         john.Advance(2000); // nothing to step
         Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Equal(away, Sprite()); // the same still: the bubble moved on, he did not
+        Assert.Equal(away, Sprite()); // the same still: the conversation moved on, he did not
         vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage }; // tone and coach still apply to the still
         Rests();
         Assert.Equal(CoachTone.Savage, john.Tone);
@@ -664,10 +664,14 @@ public class JohnTests
     [InlineData(720)]
     public Task The_header_john_is_168_by_126_at_any_width(double width) => ScreenshotTests.Session.Dispatch(() =>
     {
-        var w = new MainWindow { DataContext = Watching(), Width = width, Height = 680 };
-        w.Show();
-        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
-        Assert.Equal(new Size(168, 126), ScreenshotTests.HeaderJohn(w).Bounds.Size);
-        w.Close();
+        // Beside a conversation; larger while there is nothing in it yet.
+        foreach (var (vm, size) in new[] { (AskFixture.Vm(pump: () => Avalonia.Threading.Dispatcher.UIThread.RunJobs()), new Size(168, 126)), (Watching(), new Size(240, 180)) })
+        {
+            var w = new MainWindow { DataContext = vm, Width = width, Height = 680 };
+            w.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(size, ScreenshotTests.HeaderJohn(w).Bounds.Size);
+            w.Close();
+        }
     }, CancellationToken.None);
 }

@@ -18,6 +18,9 @@ public sealed class PlayLog
     readonly string? _path; // null: the file could not be read, so this run never writes over it
     readonly List<PlaySession> _sessions;
     bool _open;
+    readonly SaveFailures _failures = new();
+    /// <summary>Gets a line when a save failed; the app keeps it in app.log.</summary>
+    public Action<string>? Log { get; set; }
 
     PlayLog(string? path, List<PlaySession> sessions) { _path = path; _sessions = sessions; }
 
@@ -63,7 +66,11 @@ public sealed class PlayLog
     void Save()
     {
         if (_path is null) return;
-        try { AtomicFile.Write(_path, JsonSerializer.Serialize(_sessions, PlainJson.ListPlaySession)); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // playtime is a nice-to-have; never take the app down over it
+        try
+        {
+            AtomicFile.Write(_path, JsonSerializer.Serialize(_sessions, PlainJson.ListPlaySession));
+            _failures.Note(Log, "playtime", null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _failures.Note(Log, "playtime", e); } // playtime is a nice-to-have; never take the app down over it
     }
 }

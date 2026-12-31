@@ -510,7 +510,7 @@ public class PlayerPickerTests
 
         Assert.Null(vm.Latest!.Game);
         Assert.NotEqual(TakeState.Ready, vm.Latest.TakeState);
-        Assert.DoesNotContain("old player's", vm.HeroLine);
+        Assert.DoesNotContain(vm.Talk, t => t.Text.Contains("old player's"));
     }
 
     /// <summary>Regression: a second pick during the re-read for the first one left tonight's replay as "Couldn't find you", never read for the latest player.</summary>

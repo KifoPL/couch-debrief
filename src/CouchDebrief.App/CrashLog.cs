@@ -22,14 +22,20 @@ static class CrashLog
         catch (Exception) { } // nothing left to tell
     }
 
-    /// <summary>Adds one line with the local time to app.log, next to the crash log: what the save reminder did, so a player can tell us
-    /// why it was not seen. No names, match ids or paths go in. Never throws, and starts the file again above 64 KB.</summary>
+    /// <summary>The tests point it away from the player's own.</summary>
+    internal static string NotesPath { get; set; } = Path.Combine(Path.GetDirectoryName(DefaultPath)!, "app.log");
+
+    static readonly Lock Gate = new(); // the history is saved on another thread
+
+    /// <summary>Adds one line with the local time to app.log, next to the crash log: what the save reminder did and what could not be saved,
+    /// so a player can tell us why something was not seen. No names, match ids or paths go in. Never throws, and starts the file again above 64 KB.</summary>
     public static void Note(string line, string? path = null)
     {
         try
         {
-            path ??= Path.Combine(Path.GetDirectoryName(DefaultPath)!, "app.log");
+            path ??= NotesPath;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            using var held = Gate.EnterScope();
             if (new FileInfo(path) is { Exists: true, Length: > 64 * 1024 }) File.Delete(path);
             File.AppendAllText(path, $"{DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture)} {line}{Environment.NewLine}");
         }

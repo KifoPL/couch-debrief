@@ -23,6 +23,8 @@ public sealed record RocketLeagueMetrics : ReplayMetrics
     public IReadOnlyList<ConcededMoment>? ConcededMoments { get; init; }
     /// <summary>The match's id, the same as in the game's live events; null when the file has none and in games cached before this existed.</summary>
     public string? MatchGuid { get; init; }
+    /// <summary>The match went to overtime; null in games read before this existed, until <see cref="GameHistory.RecountAsync"/> reads their replay again.</summary>
+    public bool? Overtime { get; init; }
     /// <summary>
     /// How the numbers were counted. 0, as in games saved before this existed: with the time between a goal and the next kickoff.
     /// Raise <see cref="CurrentCounting"/> when a change makes saved numbers unfair to compare with new ones; see <see cref="GameHistory.RecountAsync"/>.
@@ -185,6 +187,7 @@ public static class ReplayAnalyzer
         var ownerOfCar = new Dictionary<int, int>();              // car -> its last PRI, kept after the car lost it or is gone
         (double Time, int Car)? myDemo = null;                    // my last demolition; -1 once a new car has that id
         string? matchGuid = null;
+        var overtime = false;
         var frameTimes = new List<double>();
         var kickoffFrame = 0;                                     // the ball was put on the kickoff spot; right after a goal, the next frame
         var wasOnSpot = false;
@@ -298,6 +301,9 @@ public static class ReplayAnalyzer
                         break;
                     case "ProjectX.GRI_X:MatchGuid" or "ProjectX.GRI_X:MatchGUID":
                         if (attr.TryGetProperty("String", out var guid) && guid.ValueKind == JsonValueKind.String && guid.GetString() is { Length: > 0 } named) matchGuid ??= named;
+                        break;
+                    case "TAGame.GameEvent_Soccar_TA:bOverTime": // sent when it changes, so a match without overtime never has it
+                        overtime |= attr.TryGetProperty("Boolean", out var extra) && extra.ValueKind == JsonValueKind.True;
                         break;
                     case "Engine.Pawn:PlayerReplicationInfo":
                         carPri[id] = Actor(attr);
@@ -628,6 +634,7 @@ public static class ReplayAnalyzer
             Conceded = conceded,
             ConcededMoments = moments,
             MatchGuid = matchGuid,
+            Overtime = overtime,
             Counting = likeTheScript ? 0 : RocketLeagueMetrics.CurrentCounting,
         };
     }

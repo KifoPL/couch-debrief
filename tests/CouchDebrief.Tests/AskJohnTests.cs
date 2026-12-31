@@ -203,10 +203,9 @@ public class AskJohnTests
         Assert.Equal("Why?", Assert.Single(t.Asked).Question);
         Assert.Equal(("Why?", "re Why?", TakeState.Ready), (t.Vm.Turn!.Question, t.Vm.Turn.Answer, t.Vm.Turn.State));
         Assert.Equal(("", true, "Ask a follow-up"), (t.Vm.Question, t.Vm.TalkOpen, t.Vm.AskHint));
-        t.Vm.LeaveTalkCommand.Execute(null);
-        Assert.False(t.Vm.TalkOpen);
         t.Send("And?");
-        Assert.Equal([("Why?", "re Why?")], t.Asked[1].Earlier); // his take came back in between, the talk stayed
+        Assert.Equal([("Why?", "re Why?")], t.Asked[1].Earlier);
+        Assert.Equal(["Why?", "re Why?", "And?", "re And?"], t.Vm.Talk.TakeLast(4).Select(i => i.Text)); // the first answer stays in sight
     }
 
     [Theory, InlineData(""), InlineData("   "), InlineData("\t")]
@@ -260,14 +259,14 @@ public class AskJohnTests
         plan.Vm.OpenUrl = url => opened = url;
         plan.Send("q");
         Assert.Equal("Your ChatGPT plan's limit is reached.", plan.Vm.Turn!.Note);
-        plan.Vm.RunAskActionCommand.Execute(null);
+        plan.Vm.Press();
         Assert.Equal(SettingsViewModel.GptUsageUrl, opened);
         Assert.Single(plan.Asked);
 
         var settings = 0;
         var key = new Talk(openSettings: () => settings++) { Reply = (_, _) => throw new CoachTakeException(TakeState.BadKey) };
         key.Send("q");
-        key.Vm.RunAskActionCommand.Execute(null);
+        key.Vm.Press();
         Assert.Equal((1, 1), (settings, key.Asked.Count));
     }
 
@@ -282,8 +281,9 @@ public class AskJohnTests
 
         var wait = new TaskCompletionSource<string>();
         t.Reply = (_, _) => wait.Task;
-        t.Vm.RunAskActionCommand.Execute(null);
-        t.Vm.RunAskActionCommand.Execute(null); // a double click
+        var item = t.Vm.Newest();
+        t.Vm.RunTalkActionCommand.Execute(item);
+        t.Vm.RunTalkActionCommand.Execute(item); // a double click
         Assert.Equal(["one", "two", "two"], t.Asked.Select(a => a.Question));
         Assert.All(t.Asked, a => Assert.Empty(a.Earlier)); // what failed is not carried
         wait.SetResult("ok");
@@ -342,19 +342,20 @@ public class AskJohnTests
     }
 
     [Fact]
-    public async Task A_saved_game_takes_the_bubble_back_and_keeps_the_talk()
+    public async Task A_saved_games_take_comes_after_the_talk_and_keeps_it()
     {
         var t = new Talk(running: true);
         t.Send("one");
-        Assert.Equal("Back to the take", t.Vm.BackLabel);
         await t.Vm.OnReplaySaved("0");
         Assert.False(t.Vm.TalkOpen);
+        Assert.Contains(t.Vm.Talk, i => i is TalkTake { Ready: true } k && k.Entry == t.Vm.Latest);
+        Assert.Contains(t.Vm.Talk, i => i is TalkAnswer { Ready: true, Text: "re one" });
         t.Send("two");
         Assert.Single(t.Asked[^1].Earlier);
     }
 
     [Fact]
-    public async Task A_game_saved_while_a_question_waits_leaves_the_bubble_to_the_question()
+    public async Task A_game_saved_while_a_question_waits_hides_neither()
     {
         var wait = new TaskCompletionSource<string>();
         var t = new Talk(running: true) { Reply = (_, _) => wait.Task };
@@ -363,9 +364,9 @@ public class AskJohnTests
         Assert.True(t.Vm is { TalkOpen: true, Turn.Pending: true });
         wait.SetResult("ok");
         Assert.True(SpinWait.SpinUntil(() => t.Vm.Turn!.Answered, 5000));
-        Assert.Equal((true, "ok", "Back to the take"), (t.Vm.TalkOpen, t.Vm.Turn!.Answer, t.Vm.BackLabel));
-        t.Vm.LeaveTalkCommand.Execute(null);
-        Assert.StartsWith("You two hardly ever", t.Vm.HeroLine); // the new game's take was there all along
+        Assert.Equal((true, "ok"), (t.Vm.TalkOpen, t.Vm.Turn!.Answer));
+        Assert.Contains(t.Vm.Talk, i => i is TalkAnswer { Ready: true, Text: "ok" });
+        Assert.StartsWith("You two hardly ever", Assert.Single(t.Vm.Talk.OfType<TalkTake>(), k => k.Entry == t.Vm.Latest).Text);
     }
 
     [Theory, InlineData(TakeState.NoKey), InlineData(TakeState.BadKey), InlineData(TakeState.UsedUp)]
@@ -382,7 +383,7 @@ public class AskJohnTests
         t.Vm.Settings = t.Vm.Settings with { AiKeyProtected = "new" };
         Assert.Equal((true, "Try again"), (t.Vm.TalkOpen, t.Vm.Turn.Action));
         Assert.Single(t.Asked); // nothing goes out by itself
-        t.Vm.RunAskActionCommand.Execute(null);
+        t.Vm.Press();
         Assert.Equal(["q", "q"], t.Asked.Select(a => a.Question));
         Assert.Equal("ok", t.Vm.Turn.Answer);
     }
@@ -439,13 +440,13 @@ public class AskJohnTests
         vm.Question = "q";
         vm.SendQuestionCommand.Execute(null);
         Assert.Equal(("Copilot isn't downloaded, so John has no takes.", runtime.DownloadLabel, false), (vm.Turn!.Note, vm.Turn.Action, vm.Turn.Downloads));
-        vm.RunAskActionCommand.Execute(null);
+        vm.Press();
         report!(RuntimeStage.Downloading, 34);
         Assert.Equal(("Downloading Copilot… 34%", "", true), (vm.Turn.Note, vm.Turn.Action, vm.Turn.Downloads));
         fetched.SetResult();
         for (var i = 0; i < 500 && !runtime.IsReady; i++) await Task.Delay(10);
         Assert.Equal(("Try again", 1), (vm.Turn.Action, calls)); // nothing goes out by itself
-        vm.RunAskActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal("ok", vm.Turn.Answer);
     }
 

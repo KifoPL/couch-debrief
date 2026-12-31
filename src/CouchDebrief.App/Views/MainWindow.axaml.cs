@@ -32,11 +32,14 @@ public partial class MainWindow : Window
     void SetMotion(bool gameRunning) => Scroll.Classes.Set("motion", Motion && !gameRunning);
 
     Key? _held;
+    object? _heldOn;
 
-    /// <summary>One press is one answer: "Set it up" turns into "Turn it on" under a held Enter, which would answer a question nobody has read.</summary>
+    /// <summary>One press is one answer: "Set it up" turns into "Turn it on" under a held Enter, which would answer a question nobody has read.
+    /// The same where a press passes the focus on: a held key presses only what it was pressed on.</summary>
     void OnKeyHeld(object? sender, KeyEventArgs e)
     {
-        if (e.Key == _held && e.Key is (Key.Enter or Key.Space) && e.Source is Button { DataContext: ConcededRow }) e.Handled = true;
+        if (e.Key != _held) _heldOn = e.Source;
+        else if (e.Key is (Key.Enter or Key.Space) && e.Source is Button b && (b.DataContext is ConcededRow || b != _heldOn)) e.Handled = true;
         _held = e.Key;
     }
 
@@ -46,8 +49,12 @@ public partial class MainWindow : Window
         if (DataContext is not MainViewModel vm) return;
         SetMotion(vm.GameRunning);
         vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.GameRunning)) SetMotion(vm.GameRunning); };
-        // After the layout pass that opens the list, so the whole card counts.
-        vm.ConcededShown += entry => Dispatcher.UIThread.Post(() => ShowConceded(entry), DispatcherPriority.Background);
+        // After the layout pass that shows the dashboard and opens the list, so the whole card counts.
+        vm.ConcededShown += entry =>
+        {
+            var byKeyboard = FocusManager?.GetFocusedElement() is Control c && c.Classes.Contains(":focus-visible"); // now: the link goes away with its view
+            Dispatcher.UIThread.Post(() => ShowConceded(entry, byKeyboard), DispatcherPriority.Background);
+        };
         vm.CopyText = text => Clipboard?.SetTextAsync(text) ?? Task.CompletedTask;
         vm.SaveTakeImage = async take =>
         {
@@ -66,12 +73,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Scrolls a game's card into sight and hands the focus to its list, so the next Tab goes on from there.</summary>
-    void ShowConceded(ReplayEntry entry)
+    void ShowConceded(ReplayEntry entry, bool byKeyboard)
     {
         if (this.GetVisualDescendants().OfType<Border>().FirstOrDefault(b => b.Classes.Contains("cushion") && b.DataContext == entry) is not { } card) return;
-        var byKeyboard = FocusManager?.GetFocusedElement() is Control c && c.Classes.Contains(":focus-visible");
         card.GetVisualDescendants().OfType<ToggleButton>().First().Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
         card.BringIntoView();
+    }
+
+    /// <summary>The goal line goes away with the conversation: its focus goes on to the goal on the dashboard, or to the way back while that has nothing to press.</summary>
+    void OnGoalLine(object? sender, RoutedEventArgs e)
+    {
+        var byKeyboard = ((Control)sender!).Classes.Contains(":focus-visible");
+        Dispatcher.UIThread.Post(() =>
+        {
+            var next = GoalPart.GetVisualDescendants().OfType<Button>().FirstOrDefault(b => b.IsEffectivelyVisible) ?? Switch;
+            next.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
+            GoalPart.BringIntoView();
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>An answer that takes its own link away hands the focus back to the goal's "Show me".</summary>
@@ -86,12 +104,6 @@ public partial class MainWindow : Window
                 ?.Focus(byKeyboard ? NavigationMethod.Tab : NavigationMethod.Unspecified);
         });
     }
-
-    bool _saidByKeyboard;
-    void OnSaidGotFocus(object? sender, FocusChangedEventArgs e) => _saidByKeyboard = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional;
-
-    /// <summary>An answer took the bubble from under a keyboard player's focus.</summary>
-    void OnSaidLostFocus(object? sender, FocusChangedEventArgs e) { if (_saidByKeyboard && !Said.IsEffectivelyVisible) Ask.TakeFocus(); }
 
     /// <summary>The window was closed by the player and went to the tray.</summary>
     public event Action? HiddenToTray;

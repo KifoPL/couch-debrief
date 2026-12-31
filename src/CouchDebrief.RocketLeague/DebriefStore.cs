@@ -5,6 +5,9 @@ namespace CouchDebrief.RocketLeague;
 /// <summary>What the coach said about one game. Plain and serializable, keyed by the replay file.</summary>
 public sealed record GameDebrief(string File, DateTime PlayedAt, string Result, string? Take);
 
+/// <summary>A question the player asked and the coach's answer. Only answered ones are kept.</summary>
+public sealed record QuestionDebrief(DateTime At, string Question, string Answer);
+
 /// <summary>One session: when it ran, its games (by replay file), the record, and the coach's summary if he gave one.</summary>
 public sealed record SessionDebrief(DateTime Start, DateTime End, IReadOnlyList<string> Files, int Wins, int Losses, string? Summary);
 
@@ -17,6 +20,11 @@ public interface IDebriefStore
     void Save(GameDebrief game);
     void Save(SessionDebrief session);
     GameDebrief? Game(string file);
+    /// <summary>Oldest first.</summary>
+    IReadOnlyList<GameDebrief> Games();
+    void Save(QuestionDebrief question);
+    /// <summary>Oldest first.</summary>
+    IReadOnlyList<QuestionDebrief> Questions();
     IReadOnlyList<SessionDebrief> Sessions();
     /// <summary>Sets who is being coached; words kept for someone else are dropped (same rule as <see cref="GameHistory.SetPlayer"/>).</summary>
     void SetPlayer(string playerId);
@@ -26,6 +34,7 @@ public sealed class InMemoryDebriefStore : IDebriefStore
 {
     readonly Dictionary<string, GameDebrief> _games = new(StringComparer.OrdinalIgnoreCase);
     readonly List<SessionDebrief> _sessions = [];
+    readonly List<QuestionDebrief> _questions = [];
     readonly Lock _lock = new();
 
     public void Save(GameDebrief game) { lock (_lock) _games[game.File] = game; }
@@ -39,6 +48,9 @@ public sealed class InMemoryDebriefStore : IDebriefStore
         }
     }
 
+    public void Save(QuestionDebrief question) { lock (_lock) _questions.Add(question); }
+    public IReadOnlyList<QuestionDebrief> Questions() { lock (_lock) return [.. _questions]; }
+    public IReadOnlyList<GameDebrief> Games() { lock (_lock) return [.. _games.Values.OrderBy(g => g.PlayedAt)]; }
     public GameDebrief? Game(string file) { lock (_lock) return _games.GetValueOrDefault(file); }
 
     public IReadOnlyList<SessionDebrief> Sessions() { lock (_lock) return [.. _sessions.OrderBy(s => s.Start)]; }
@@ -48,7 +60,7 @@ public sealed class InMemoryDebriefStore : IDebriefStore
     {
         lock (_lock)
         {
-            if (_player is { } old && old != playerId) { _games.Clear(); _sessions.Clear(); }
+            if (_player is { } old && old != playerId) { _games.Clear(); _sessions.Clear(); _questions.Clear(); }
             _player = playerId;
         }
     }
@@ -68,6 +80,8 @@ public sealed partial class FileDebriefStore : IDebriefStore
         public string? PlayerId { get; set; }
         public Dictionary<string, GameDebrief?>? Games { get; set; }
         public List<SessionDebrief?>? Sessions { get; set; }
+        /// <summary>Absent in older files: they load as they are, and the version stays 1.</summary>
+        public List<QuestionDebrief?>? Questions { get; set; }
     }
 
     [System.Text.Json.Serialization.JsonSerializable(typeof(Store))]
@@ -79,7 +93,11 @@ public sealed partial class FileDebriefStore : IDebriefStore
     string? _player;
     readonly Dictionary<string, GameDebrief> _games = new(StringComparer.OrdinalIgnoreCase);
     readonly List<SessionDebrief> _sessions = [];
+    readonly List<QuestionDebrief> _questions = [];
     readonly Action? _busy;
+    readonly SaveFailures _failures = new();
+    /// <summary>Gets a line when a write failed; the app keeps it in app.log.</summary>
+    public Action<string>? Log { get; set; }
 
     FileDebriefStore(string path, string? player, bool readOnly = false, Action? busy = null)
     {
@@ -118,15 +136,17 @@ public sealed partial class FileDebriefStore : IDebriefStore
         // Hand-edited or half-written entries are dropped one by one; keys differing only in case keep the last.
         var store = new FileDebriefStore(path, s.PlayerId ?? playerId, busy: busy);
         foreach (var (file, game) in s.Games ?? [])
-            if (game is not null) store._games[file] = game;
+            if (game is not null) store._games[file] = game with { File = file };
         foreach (var session in s.Sessions ?? [])
             if (session is not null) store._sessions.Add(session with { Files = [.. (session.Files ?? []).OfType<string>()] });
+        foreach (var q in s.Questions ?? [])
+            if (q is { Question.Length: > 0, Answer.Length: > 0 }) store._questions.Add(q);
         return store;
     }
 
     public void Save(GameDebrief game)
     {
-        lock (_lock) { _games[game.File] = game; Write(); }
+        lock (_lock) { _games[game.File] = game; Write("take"); }
     }
 
     public void Save(SessionDebrief session)
@@ -135,9 +155,25 @@ public sealed partial class FileDebriefStore : IDebriefStore
         {
             _sessions.RemoveAll(s => s.Start == session.Start);
             _sessions.Add(session);
-            Write();
+            Write("session");
         }
     }
+
+    const int KeptQuestions = 200;
+
+    public void Save(QuestionDebrief question)
+    {
+        lock (_lock)
+        {
+            _questions.Add(question);
+            if (_questions.Count > KeptQuestions) _questions.RemoveAt(0);
+            Write("answer");
+        }
+    }
+
+    public IReadOnlyList<QuestionDebrief> Questions() { lock (_lock) return [.. _questions]; }
+
+    public IReadOnlyList<GameDebrief> Games() { lock (_lock) return [.. _games.Values.OrderBy(g => g.PlayedAt)]; }
 
     public GameDebrief? Game(string file) { lock (_lock) return _games.GetValueOrDefault(file); }
 
@@ -148,23 +184,27 @@ public sealed partial class FileDebriefStore : IDebriefStore
         lock (_lock)
         {
             if (_player == playerId) return;
-            if (_player is not null) { _games.Clear(); _sessions.Clear(); }
+            if (_player is not null) { _games.Clear(); _sessions.Clear(); _questions.Clear(); }
             _player = playerId;
-            Write();
+            Write("player");
         }
     }
 
     /// <summary>Called under the lock, so two threads never share the temp file or move it at once.</summary>
-    void Write()
+    void Write(string what)
     {
         if (_readOnly) return;
         var text = System.Text.Json.JsonSerializer.Serialize(new Store
         {
-            PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions],
+            PlayerId = _player, Games = _games.ToDictionary(e => e.Key, e => (GameDebrief?)e.Value), Sessions = [.. _sessions], Questions = [.. _questions],
         }, DebriefJson.Default.Store);
         // Still held after the retries: these words are lost (AtomicFile leaves no half-done temp file beside it).
-        try { Retry(() => { AtomicFile.Write(_path, text); return 0; }, _busy); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try
+        {
+            Retry(() => { AtomicFile.Write(_path, text); return 0; }, _busy);
+            _failures.Note(Log, what, null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _failures.Note(Log, what, e); }
     }
 
     /// <summary>

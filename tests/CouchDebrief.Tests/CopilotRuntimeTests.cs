@@ -125,7 +125,7 @@ public class CopilotRuntimeTests
         Assert.Equal((dashboard, "Try again"), (w.Main.HeroNote, w.Main.HeroAction));
         var vm = Settings(w);
         Assert.Equal((true, "Copilot is a separate download now. You stay signed in."), (vm.IsSignedIn && vm.ShowRuntimeStart, vm.SignedInLine));
-        w.Main.RunHeroActionCommand.Execute(null);
+        w.Main.Press();
         Assert.Equal((2, RuntimeStage.Downloading), (w.Fetches, w.Runtime.Stage));
     }
 
@@ -169,7 +169,7 @@ public class CopilotRuntimeTests
         await w.Save("b.replay");
         Assert.Equal([TakeState.NoRuntime, TakeState.None], w.Main.Replays.Select(r => r.TakeState));
         Assert.Equal(("Downloading Copilot… 42%. John's take comes right after.", true, 42, false, JohnState.Notes),
-            (w.Main.HeroNote, w.Main.HeroPending, w.Main.HeroBarValue, w.Main.HeroBarMoves, w.Main.JohnState));
+            (w.Main.HeroNote, w.Main.Newest().Downloads, w.Main.Newest().Percent, w.Main.Newest().Moves, w.Main.JohnState));
         w.At(RuntimeStage.Installing);
         Assert.Equal("Installing Copilot… John's take comes right after.", w.Main.HeroNote);
         Assert.Empty(w.Asked);
@@ -189,7 +189,7 @@ public class CopilotRuntimeTests
         Assert.Equal(TakeState.NoRuntime, w.Main.SummaryState);
         Assert.Contains("John's summary comes right after.", w.Main.HeroNote);
         w.Done();
-        Assert.Equal((TakeState.Ready, "Sat back late."), (w.Main.SummaryState, w.Main.HeroLine));
+        Assert.Equal((TakeState.Ready, "Sat back late."), (w.Main.SummaryState, w.Main.Newest().Text));
     }
 
     [Fact]
@@ -222,7 +222,7 @@ public class CopilotRuntimeTests
         again.Main.FetchRuntimeIfNeeded();
         await again.Save();
         Assert.Equal((0, TakeState.NoRuntime), (again.Fetches, again.Main.Latest!.TakeState));
-        again.Main.RunHeroActionCommand.Execute(null);
+        again.Main.Press();
         Assert.Equal((1, SignedIn), (again.Fetches, again.Written));
         again.Done();
         Assert.Single(again.Asked);
@@ -247,7 +247,7 @@ public class CopilotRuntimeTests
         w.Restorable = restorable;
         w.Runtime.Remove();
         Assert.Equal(("Copilot is removed, so John has no takes.", "Use Copilot again"), (w.Main.HeroNote, w.Main.HeroAction));
-        w.Main.RunHeroActionCommand.Execute(null);
+        w.Main.Press();
         Assert.Equal((1, restorable ? 0 : 1, restorable), (w.Restores, w.Fetches, w.Runtime.IsReady));
         Assert.False(w.Runtime.Declined);
     }
@@ -268,7 +268,7 @@ public class CopilotRuntimeTests
         var w = Make(SignedIn with { CopilotDownloadDeclined = true });
         await w.Save();
         w.Main.SetTake(w.Main.Latest!, TakeState.BadKey);
-        w.Main.RunHeroActionCommand.Execute(null);
+        w.Main.Press();
         Assert.Equal((1, RuntimeStage.Downloading, false), (w.Fetches, w.Runtime.Stage, w.Runtime.Declined));
         w.Runtime.CancelCommand.Execute(null);
         Assert.Equal((1, RuntimeStage.Missing, true), (w.Fetches, w.Runtime.Stage, w.Cancelled.IsCancellationRequested));
@@ -341,7 +341,7 @@ public class CopilotRuntimeTests
         Assert.Equal(2, w.Fetches);
 
         w.OnDisk = true; // the antivirus was told
-        w.Main.RunHeroActionCommand.Execute(null);
+        w.Main.Press();
         w.Done();
         Assert.Equal((3, TakeState.Ready), (w.Fetches, w.Main.Latest!.TakeState));
         w.OnDisk = false; // much later: again one retry
@@ -369,7 +369,7 @@ public class CopilotRuntimeTests
         await asking;
         Assert.Equal((TakeState.NoRuntime, 0), (State(), w.Fetches));
         w.Answer = null;
-        w.Main.RunHeroActionCommand.Execute(null);
+        w.Main.Press();
         w.Done();
         Assert.Equal((TakeState.Ready, 1), (State(), w.Fetches));
     }
@@ -440,11 +440,15 @@ public class CopilotRuntimeTests
         w.Main.FetchRuntimeIfNeeded();
         w.At(RuntimeStage.Downloading, 1);
         var vm = Settings(w);
-        List<string?> main = [], settings = [];
+        List<string?> main = [], settings = [], bubble = [];
+        var item = w.Main.Newest();
         w.Main.PropertyChanged += (_, e) => main.Add(e.PropertyName);
+        item.PropertyChanged += (_, e) => bubble.Add(e.PropertyName);
         vm.PropertyChanged += (_, e) => settings.Add(e.PropertyName);
         w.At(RuntimeStage.Downloading, 2);
-        Assert.Equal([nameof(MainViewModel.HeroNote), nameof(MainViewModel.HeroBarValue)], main);
+        Assert.Equal([nameof(MainViewModel.HeroNote)], main); // the tray
+        Assert.Equal([nameof(TalkItem.HasNote), nameof(TalkItem.Note), nameof(TalkItem.Percent)], bubble.Order());
+        Assert.Equal(("Downloading Copilot… 2%", 2), (item.Note, item.Percent));
         Assert.Empty(settings);
     }
 

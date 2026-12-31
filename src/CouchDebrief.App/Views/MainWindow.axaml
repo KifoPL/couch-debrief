@@ -3,6 +3,8 @@
         xmlns:vm="using:CouchDebrief.App.ViewModels"
         xmlns:john="using:CouchDebrief.App.John"
         xmlns:v="using:CouchDebrief.App.Views"
+        xmlns:svg="using:Avalonia.Svg.Skia"
+        xmlns:app="using:CouchDebrief.App"
         x:Class="CouchDebrief.App.Views.MainWindow"
         x:DataType="vm:MainViewModel"
         Icon="/Assets/couch-debrief.ico"
@@ -10,7 +12,7 @@
         Title="Couch Debrief">
 
     <Window.Styles>
-        <!-- Nothing here fades or slides in. Avalonia leaves a stopped fade at the opacity it had, and a paused one shows nothing: his line was lost that way. -->
+        <!-- Nothing here fades in. Avalonia leaves a stopped fade at the opacity it had, and a paused one shows nothing: his line was lost that way. Only a new bubble moves the thread up (TalkView). -->
         <!-- A match saved twice stays on the list as one quiet line: counted once, no take. -->
         <Style Selector="Border.cushion.dupe">
             <Setter Property="Background" Value="Transparent" />
@@ -78,64 +80,36 @@
 
     <DockPanel>
     <v:SaveBand Name="Band" DockPanel.Dock="Top" IsVisible="{Binding ShowsReminder}" />
-    <ScrollViewer Name="Scroll">
-        <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
-
-            <!-- Hero: John on the couch says his line. His face follows the line; the window title already says the name. -->
-            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
-                <!-- The coach on the couch plays the clip of what they are doing (JohnView): John, Jane's lashes or Jules's freckles; colours follow the coach tone. -->
-                <john:JohnView Name="John" Width="168" Height="126" VerticalAlignment="Top"
-                               AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
-                               Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Tone="{Binding Settings.CoachTone}"
-                               Variant="{Binding Settings.CoachVariant}" />
-
-                <StackPanel Grid.Column="1" Spacing="12" VerticalAlignment="Center" Margin="0,0,12,0">
-                    <StackPanel Name="Said" Spacing="8" IsVisible="{Binding !TalkOpen}" GotFocus="OnSaidGotFocus" LostFocus="OnSaidLostFocus">
-                        <!-- His usual line, or for 45 minutes after a saved game his take on it. -->
-                        <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HeroLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-                            <!-- The tail points back at John. -->
-                            <Path Data="M14,0 L0,12 L14,24 Z" Fill="{StaticResource CushionBrush}" VerticalAlignment="Top" Margin="0,22,-1,0" />
-                            <Border Grid.Column="1" Background="{StaticResource CushionBrush}" CornerRadius="18" Padding="20,14">
-                                <TextBlock Classes="display bubble" FontSize="22" LineHeight="28"
-                                           AutomationProperties.LiveSetting="Polite"
-                                           TextWrapping="Wrap" v:JohnText.Text="{Binding HeroLine}" />
-                            </Border>
-                        </Grid>
-                        <!-- Which game the take is about, or the pending/error line with its one action. -->
-                        <StackPanel Margin="16,0,0,0" Spacing="6">
-                            <TextBlock Classes="muted note" FontSize="13" FontFeatures="tnum" TextWrapping="Wrap"
-                                       Text="{Binding HeroNote}" />
-                            <!-- The newest game against your usual win or loss, in one line; the summary takes over once the game closes. -->
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding HeroVerdict}">
-                                <Border Classes="verdict" Classes.better="{Binding Latest.VerdictBetter, FallbackValue=False}">
-                                    <TextBlock Text="{Binding Latest.VerdictMark, FallbackValue=''}" />
-                                </Border>
-                                <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"
-                                           Text="{Binding Latest.Verdict, FallbackValue=''}" />
-                            </Grid>
-                            <ProgressBar Classes="pending" IsIndeterminate="{Binding HeroBarMoves}" Minimum="0" Maximum="100" Value="{Binding HeroBarValue}" Background="{StaticResource SeamBrush}"
-                                         Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3"
-                                         HorizontalAlignment="Left" IsVisible="{Binding HeroBarShows}" />
-                            <!-- The newest game's goals against, then the coach's own line about a game or the session: copy it, or save it as a picture card. -->
-                            <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasLinks}">
-                                <Button Classes="link" Content="{Binding HeroConceded}" Command="{Binding SeeConcededCommand}" IsVisible="{Binding HeroHasConceded}" />
-                                <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="{Binding CopyTakeLabel}" Command="{Binding CopyTakeCommand}" CommandParameter="{x:Null}"
-                                        AutomationProperties.Name="Copy the take" />
-                                <Button Classes="link" IsVisible="{Binding HeroCanShare}" Content="Save as image" Command="{Binding SaveTakeCommand}" CommandParameter="{x:Null}" />
-                            </WrapPanel>
-                            <!-- A ChatGPT plan at its limit also offers the player's own API key. -->
-                            <WrapPanel ItemSpacing="16" IsVisible="{Binding HeroHasAction}">
-                                <Button Classes="link" Content="{Binding HeroAction}" Command="{Binding RunHeroActionCommand}" />
-                                <Button Classes="link" Content="Use an API key" Command="{Binding UseApiKeyInsteadCommand}" IsVisible="{Binding HeroKeyAction}" />
-                            </WrapPanel>
-                        </StackPanel>
+    <!-- The same corner in both views, so one spot goes there and back. -->
+    <Grid Name="Corner" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="24,14,24,6">
+        <Button Classes="link goalline" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding ShowDashboardCommand}" Click="OnGoalLine" AutomationProperties.Name="{Binding GoalLine}">
+            <Button.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="GoalLineShows" /><Binding Path="TalkShows" /></MultiBinding>
+            </Button.IsVisible>
+            <TextBlock Classes="fixtag" FontFeatures="tnum" TextTrimming="CharacterEllipsis" Text="{Binding GoalLine}" />
+        </Button>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Name="Switch" Classes="quiet" Command="{Binding ToggleViewCommand}" AutomationProperties.Name="{Binding SwitchName}">
+                <Panel>
+                    <TextBlock Text="Dashboard" IsVisible="{Binding TalkShows}" />
+                    <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding DashboardOpen}">
+                        <svg:Svg Width="18" Height="18">
+                            <svg:Svg.Source>
+                                <MultiBinding Converter="{x:Static app:CoachArt.Converter}"><Binding Source="john-icon-256.svg" /><Binding Path="Settings.CoachVariant" /><Binding Path="Settings.CoachTone" /></MultiBinding>
+                            </svg:Svg.Source>
+                        </svg:Svg>
+                        <TextBlock Text="{Binding CoachFirst}" VerticalAlignment="Center" />
+                        <Ellipse Width="8" Height="8" Fill="{StaticResource ShellBrush}" VerticalAlignment="Center" IsVisible="{Binding HasNews}" />
                     </StackPanel>
-                    <v:AskHero Name="Ask" />
-                </StackPanel>
-
-                <Button Grid.Column="2" Classes="quiet" VerticalAlignment="Top" Content="Settings"
-                        Command="{Binding ShowSettingsCommand}" />
-            </Grid>
+                </Panel>
+            </Button>
+            <Button Classes="quiet" Content="Settings" Command="{Binding ShowSettingsCommand}" />
+        </StackPanel>
+    </Grid>
+    <Panel>
+    <v:TalkView Name="TalkPane" IsVisible="{Binding TalkShows}" />
+    <ScrollViewer Name="Scroll" IsVisible="{Binding DashboardOpen}">
+        <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
 
             <!-- Once the game closes, tonight in one strip: the results and the one stat that moved most against usual. -->
             <Border Classes="cushion" Padding="18,12" IsVisible="{Binding HasSummary}">
@@ -153,37 +127,8 @@
                     <StackPanel Grid.Column="1" Spacing="3">
                         <TextBlock Classes="label" Text="{Binding SummaryTitle}" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryLine}" />
-                        <!-- B: after a restart John's summary waits here, his bubble is back on his usual line. -->
+                        <!-- After a restart his summary is here as a quote too. -->
                         <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding HasStripTake}" Text="{Binding StripTake}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- First run only: ask once before writing the Run key, rather than starting with Windows unasked. -->
-            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding AskStartup}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Start Couch Debrief with Windows?" />
-                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap"
-                                   Text="It waits in the tray and only wakes up when Rocket League starts. You can change this in Settings." />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:False}" />
-                        <Button Classes="primary" Content="Start with Windows" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:True}" />
-                    </StackPanel>
-                </Grid>
-            </Border>
-
-            <!-- The save reminder: offered once, in the shape of the question above, and only while nothing else asks. Later one line until the game restarts. -->
-            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding ReminderAsCard}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
-                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ReminderTitle}" AutomationProperties.LiveSetting="Polite" />
-                        <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderText}" />
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ReminderOffered}">
-                        <Button Classes="quiet" Content="Not now" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:False}" />
-                        <Button Classes="primary" Content="{Binding ReminderYes}" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:True}" />
                     </StackPanel>
                 </Grid>
             </Border>
@@ -200,7 +145,7 @@
             </Border>
 
             <!-- The 15-game goal takes the strip's place: the offer, then the bar, then the verdict. -->
-            <v:GoalStrip IsVisible="{Binding ShowGoal}" />
+            <v:GoalStrip Name="GoalPart" IsVisible="{Binding ShowGoal}" />
 
             <!-- Before the first game: what to do, not a wall of dashes. -->
             <Border Classes="cushion" IsVisible="{Binding !HasGames}">
@@ -468,10 +413,10 @@
                                                Classes.win="{Binding IsWin}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
                                                Text="{Binding Details}" TextWrapping="Wrap" />
-                                    <!-- The take stays with its game as a quiet line; the newest one is up in John's bubble. -->
+                                    <!-- The take stays with its game as a quiet line; the conversation has it too. -->
                                     <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2" IsVisible="{Binding HasTake}">
                                         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Take, StringFormat='“{0}”'}" />
-                                        <!-- The hero's coral links at 13 px: Button.link sets its own colour. -->
+                                        <!-- The coral links at 13 px: Button.link sets its own colour. -->
                                         <WrapPanel ItemSpacing="16" TextElement.FontSize="13" TextElement.Foreground="{StaticResource MutedTextBrush}">
                                             <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take"
                                                     Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}"
@@ -548,5 +493,6 @@
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
+    </Panel>
     </DockPanel>
 </Window>

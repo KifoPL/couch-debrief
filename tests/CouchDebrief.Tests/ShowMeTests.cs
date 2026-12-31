@@ -790,6 +790,7 @@ public sealed class ShowMeTests : IDisposable
             foreach (var width in new[] { 960, 720 })
             {
                 var vm = make();
+                vm.DashboardOpen = true;
                 var row = Rows(vm)[0];
                 if (name != "00-ready") vm.ShowConcededCommand.Execute(row);
                 if (name == "03b-asking") vm.AnswerShowMeCommand.Execute(row);
@@ -818,6 +819,7 @@ public sealed class ShowMeTests : IDisposable
                 vm.StatsApi = StatsApiStage.GameClosed;
                 started = GoalFixture.Now;
                 vm.Replays[0].ConcededOpen = true;
+                vm.DashboardOpen = true;
                 void Start() { vm.GameRunning = true; vm.StatsApi = StatsApiStage.Connected; }
                 if (full) Start(); // sized for what is on it
                 var w = ScreenshotTests.Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"game started {width}");
@@ -836,6 +838,7 @@ public sealed class ShowMeTests : IDisposable
     {
         var vm = Vm(settings: new() { AiModel = "x", AiKeyProtected = "x" });
         vm.Replays[0].ConcededOpen = true;
+        vm.DashboardOpen = true;
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
         w.Show();
         w.Activate();

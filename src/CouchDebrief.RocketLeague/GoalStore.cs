@@ -26,6 +26,9 @@ public sealed partial class GoalStore
     readonly Lock _lock = new();
     string? _player;
     Goal? _goal;
+    readonly SaveFailures _failures = new();
+    /// <summary>Gets a line when a write failed; the app keeps it in app.log.</summary>
+    public Action<string>? Log { get; set; }
 
     GoalStore(string? path, string? player) { _path = path; _player = player; }
 
@@ -97,7 +100,11 @@ public sealed partial class GoalStore
     {
         if (_path is null || Unread) return;
         var text = JsonSerializer.Serialize(new Store { PlayerId = _player, Goal = _goal }, GoalJson.Default.Store);
-        try { FileDebriefStore.Retry(() => { AtomicFile.Write(_path, text); return 0; }, null); }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        try
+        {
+            FileDebriefStore.Retry(() => { AtomicFile.Write(_path, text); return 0; }, null);
+            _failures.Note(Log, "goal", null);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _failures.Note(Log, "goal", e); }
     }
 }

@@ -102,7 +102,7 @@ public class SessionSummaryTests
         Assert.True(vm.HasSummary);
         Assert.Equal((1, 2), (vm.Summary!.Wins, vm.Summary.Losses));
         Assert.Equal(TakeState.Pending, vm.SummaryState);
-        Assert.True(vm.HeroPending);
+        Assert.True(vm.Newest() is TalkSummary { Ready: false, Moves: true });
         Assert.Equal("John is going over tonight…", vm.HeroNote);
         Assert.Same(vm.Summary, Assert.Single(coach.Asked));
 
@@ -110,7 +110,7 @@ public class SessionSummaryTests
         await Task.Yield();
         Assert.Equal([TakeState.Pending, TakeState.Ready], seen);
         Assert.Equal("One win, two losses. Set it up first.", vm.SummaryTake);
-        Assert.Equal(vm.SummaryTake, vm.HeroLine);
+        Assert.Equal(vm.SummaryTake, Assert.IsType<TalkSummary>(vm.Newest()).Text);
         Assert.True(vm.HeroSpeaks);
         Assert.Equal("unimpressed", vm.HeroPose); // more losses than wins
         Assert.Equal("Tonight: 1 W · 2 L in 15 min.", vm.HeroNote); // no play log: the three games' lengths
@@ -150,7 +150,7 @@ public class SessionSummaryTests
         Assert.Equal("Set up the coach", vm.HeroAction);
         Assert.NotEmpty(vm.SummaryLine);
 
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
         vm.Settings = WithKey; // the key is added in Settings: John sums up the session now
         Assert.Single(coach.Asked);
@@ -172,7 +172,7 @@ public class SessionSummaryTests
         Assert.Equal(kind, vm.SummaryState);
         Assert.Equal(note, vm.HeroNote);
         Assert.Equal(action, vm.HeroAction);
-        Assert.Equal(vm.Coach, vm.HeroLine);
+        Assert.Equal((false, note, action), (vm.Newest().Ready, vm.Newest().Note, vm.Newest().Action));
     }
 
     [Fact]
@@ -187,7 +187,7 @@ public class SessionSummaryTests
         Assert.Equal("No answer from the AI in 0 seconds.", vm.HeroNote);
 
         coach.Answer = (_, _) => Task.FromResult("One loss. Shoot less.");
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(TakeState.Ready, vm.SummaryState);
         Assert.Equal(2, coach.Asked.Count);
     }
@@ -239,7 +239,10 @@ public class SessionSummaryTests
             Assert.Null(vm.Latest);
             Assert.Null(vm.Summary);
             Assert.Empty(vm.SummaryDots);
-            Assert.False(vm.HeroCanShare || vm.HeroVerdict || vm.HeroHasConceded || vm.HeroTakes);
+            if (running) Assert.IsType<TalkNow>(vm.Newest());
+            else Assert.True(vm.Newest() is TalkNow or TalkSummary, $"{vm.Newest()}"); // never a game of that session
+            Assert.False(vm.HeroShare is not null || vm.HeroTakes);
+            Assert.DoesNotContain(vm.Talk.OfType<TalkTake>(), t => t.ShowsVerdict || t.LinksBelow);
             Assert.Equal(running ? "John is watching. Save a replay and he'll have notes." : "John is on the couch until Rocket League starts.", vm.HeroNote);
             Assert.Equal(running ? JohnState.Watching : JohnState.Idle, vm.JohnState);
             Assert.Equal(saved, Assert.Single(store.Sessions()));

@@ -245,15 +245,13 @@ public class ConcededTests
     public async Task A_1_4_loss_lists_four_goals_without_an_AI_key()
     {
         var vm = Vm(() => Game("1-4", Four));
-        var told = new List<string?>();
-        vm.PropertyChanged += (_, e) => told.Add(e.PropertyName);
         await vm.OnReplaySaved("a");
         var e = vm.Latest!;
         Assert.Equal(TakeState.NoKey, e.TakeState);
         Assert.Equal(Four.Select(m => (ConcededNotes.Time(m), ConcededNotes.Line(m, 2), false)), e.ConcededRows.Select(r => (r.Time, r.Line, r.CanShow)));
         Assert.Equal(("4 goals against", "", "", false), (e.ConcededLabel, e.ConcededNote, e.ConcededMissing, e.ConcededOpen));
-        Assert.Equal((true, true, false, "See the 4 goals against"), (vm.HeroHasConceded, vm.HeroHasLinks, vm.HeroCanShare, vm.HeroConceded));
-        Assert.Superset(new HashSet<string?> { nameof(vm.HeroHasConceded), nameof(vm.HeroConceded), nameof(vm.HeroHasLinks) }, told.ToHashSet());
+        var take = Assert.IsType<TalkTake>(vm.Newest());
+        Assert.Equal((true, true, false, "See the 4 goals against"), (take.HasGoals, take.LinksBelow, take.CanShare, take.Entry.ConcededLink));
 
         ReplayEntry? shown = null;
         vm.ConcededShown += x => shown = x;
@@ -274,8 +272,8 @@ public class ConcededTests
         var vm = Vm(() => Game(score, Four[..rows]));
         await vm.OnReplaySaved("a");
         var e = vm.Latest!;
-        Assert.Equal((rows, link, note, missing), (e.ConcededRows.Count, vm.HeroConceded, e.ConcededNote, e.ConcededMissing));
-        Assert.Equal((rows > 0, rows > 0), (e.HasConceded, vm.HeroHasLinks));
+        Assert.Equal((rows, link, note, missing), (e.ConcededRows.Count, ((TalkTake)vm.Newest()).HasGoals ? e.ConcededLink : "", e.ConcededNote, e.ConcededMissing));
+        Assert.Equal((rows > 0, rows > 0), (e.HasConceded, ((TalkTake)vm.Newest()).LinksBelow));
     }
 
     [Fact]
@@ -303,7 +301,7 @@ public class ConcededTests
         };
         vm.GameRunning = true;
         Assert.Equal(4, Assert.Single(vm.Replays).ConcededRows.Count);
-        Assert.Equal("See the 4 goals against", vm.HeroConceded);
+        Assert.Equal("See the 4 goals against", vm.Replays[0].ConcededLink);
     }
 
     [Fact]
@@ -311,10 +309,10 @@ public class ConcededTests
     {
         var vm = Vm(() => Game("1-4", Four));
         await vm.OnReplaySaved("a");
-        Assert.True(vm.HeroHasConceded);
+        Assert.True(((TalkTake)vm.Newest()).LinksBelow);
         vm.GameRunning = false;
         Assert.True(vm.HeroSession);
-        Assert.Equal((false, ""), (vm.HeroHasConceded, vm.HeroConceded));
+        Assert.False(Assert.Single(vm.Talk.OfType<TalkTake>()).LinksBelow);
         Assert.True(vm.Replays[0].HasConceded); // the card keeps its list
     }
 

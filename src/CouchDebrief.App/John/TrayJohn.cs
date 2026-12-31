@@ -8,7 +8,7 @@ namespace CouchDebrief.App.John;
 
 /// <summary>
 /// The tray icon follows John's face: the artist's hand-pixelled 16 and 32 px icon of <see cref="MainViewModel.HeroPose"/>,
-/// in the saved coach's set (<see cref="CoachArt"/>), swapped on changes, never animated, never tinted. The tooltip is the hero note.
+/// in the saved coach's set (<see cref="CoachArt"/>), swapped on changes, never animated, never tinted. The tooltip is <see cref="MainViewModel.HeroNote"/>.
 /// </summary>
 public sealed class TrayJohn
 {

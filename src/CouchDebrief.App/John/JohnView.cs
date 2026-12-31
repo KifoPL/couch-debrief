@@ -12,7 +12,7 @@ namespace CouchDebrief.App.John;
 
 /// <summary>
 /// The header John: plays the clips of <see cref="JohnDirector"/> on the couch scene, with the springs and the eyes following
-/// the cursor while he sits idle. Runs only while its window is shown, not minimised and in front (active): a frame timer
+/// the cursor while he sits idle. Runs only while it shows itself and its window is shown, not minimised and in front (active): a frame timer
 /// behind a game costs it frames, so with Rocket League in front John holds still. While the game runs, or with motion off
 /// (Windows animations off, or <see cref="MainWindow.Motion"/> false), it draws the held pose of the current state and never starts a timer.
 /// In the background it draws <see cref="JohnRest"/>'s resting still once instead, so the app reads as paused, not frozen.
@@ -44,7 +44,7 @@ public sealed class JohnView : Control
     double _now, _acc, _lastMove = double.NegativeInfinity, _lastTick;
     Point _cursor;
 
-    /// <summary>The frame timer runs (only while shown, not minimised, in front, with motion on and no game running).</summary>
+    /// <summary>The frame timer runs (only while he and his window show, not minimised, in front, with motion on and no game running).</summary>
     public bool Animating => _timer.IsEnabled;
     /// <summary>The frame on screen.</summary>
     public JohnFrame? Frame => _frame;
@@ -69,6 +69,7 @@ public sealed class JohnView : Control
         });
         AsleepProperty.Changed.AddClassHandler<JohnView>((v, _) => { if (v._director is null) v.Restart(); });
         GameRunningProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart());
+        IsVisibleProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart());
     }
 
     protected override Size MeasureOverride(Size availableSize) => new(168, 126);
@@ -103,7 +104,7 @@ public sealed class JohnView : Control
     }
 
     bool InFront => _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
-    bool ShouldRun => MainWindow.Motion && InFront && !GameRunning;
+    bool ShouldRun => MainWindow.Motion && IsVisible && InFront && !GameRunning;
 
     /// <summary>Back to the start of the current state: on show, on motion changes, and while static on every state change.</summary>
     void Restart()

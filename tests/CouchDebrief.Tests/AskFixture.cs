@@ -43,7 +43,7 @@ static class AskFixture
         return new()
         {
             File = $"{at:yyyyMMddHHmmss}.replay", Date = at.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture), Map = "Stadium_P", Me = Name, Result = win ? "W" : "L", Score = score,
-            LengthSeconds = 312, TeamSize = 2, MyTeam = 0, Conceded = [], ConcededMoments = goals ?? [], Counting = RocketLeagueMetrics.CurrentCounting, Players = players,
+            LengthSeconds = 312, TeamSize = 2, MyTeam = 0, Conceded = [], ConcededMoments = goals ?? [], Overtime = false, Counting = RocketLeagueMetrics.CurrentCounting, Players = players,
         };
     }
 
@@ -73,13 +73,14 @@ static class AskFixture
 
     public static readonly Settings WithKey = new() { AiModel = "x", AiKeyProtected = "x", SaveReminderAsked = true };
 
-    /// <summary>The window after the session (or between its matches), with every answer from <see cref="Answer"/>. Runs the saves to their end.</summary>
-    public static MainViewModel Vm(bool running = false, Settings? settings = null, bool games = true, bool saved = true, string? take = null, Action? pump = null, TimeSpan? timeout = null, Action? openSettings = null, CopilotRuntime? runtime = null)
+    /// <summary>The window after the session (or between its matches), with every answer from <see cref="Answer"/>. Runs the saves to their end;
+    /// the clock stands at <see cref="Now"/>, or goes on as <paramref name="then"/> says.</summary>
+    public static MainViewModel Vm(bool running = false, Settings? settings = null, bool games = true, bool saved = true, string? take = null, Action? pump = null, TimeSpan? timeout = null, Action? openSettings = null, CopilotRuntime? runtime = null, Func<DateTime>? then = null, IDebriefStore? words = null, Action<string>? log = null)
     {
-        var clock = Now;
+        var (clock, ready) = (Now, false);
         var vm = new MainViewModel(settings ?? WithKey)
         {
-            History = games ? History() : GameHistory.InMemory(), HistoryRead = true, Clock = () => clock, OpenSettings = openSettings, Runtime = runtime ?? new(), TakeTimeout = timeout ?? TimeSpan.FromSeconds(20),
+            History = games ? History() : GameHistory.InMemory(), HistoryRead = true, Clock = () => ready && then is not null ? then() : clock, Debriefs = words ?? new InMemoryDebriefStore(), OpenSettings = openSettings, Runtime = runtime ?? new(), TakeTimeout = timeout ?? TimeSpan.FromSeconds(20), Log = log ?? (_ => { }),
             PlaySessions = games ? [new(Now.AddMinutes(-49), Now.AddMinutes(-2))] : [],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path, CultureInfo.InvariantCulture)]),
             AskCoach = (g, _) => Task.FromResult(g.Result == "W" ? "You two hardly ever went for the same ball in this one. Keep calling it that early." : "6 double commits is a lot of you two going for the same ball. Call it before you go."),
@@ -87,7 +88,7 @@ static class AskFixture
             AskQuestion = (q, _, _) => Task.FromResult(Answer(q)),
         };
         vm.Refresh();
-        if (!games || !saved) return vm;
+        if (!games || !saved) { ready = true; return vm; }
         vm.GameRunning = true;
         for (var i = 0; i < Tonight.Length; i++)
         {
@@ -98,6 +99,7 @@ static class AskFixture
         clock = Now;
         vm.GameRunning = running;
         vm.Refresh();
+        ready = true;
         return vm;
     }
 }

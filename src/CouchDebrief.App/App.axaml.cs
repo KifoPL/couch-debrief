@@ -59,7 +59,13 @@ public partial class App : Application
             StartupRegistration.Apply(settings.StartWithWindows, _installed);
 
             _playLog = PlayLog.Load();
+            _playLog.Log = Log;
             var history = RocketLeague.GameHistory.Load(settings.PlayerId);
+            history.Log = Log;
+            var words = RocketLeague.FileDebriefStore.Load(settings.PlayerId);
+            words.Log = Log;
+            var goal = RocketLeague.GoalStore.Load(settings.PlayerId);
+            goal.Log = Log;
             var installer = new CopilotInstaller(CopilotCoach.RuntimeRoot, CopilotPackage.Pinned);
             CopilotCoach.RuntimeExe = installer.Exe;
             var runtime = new CopilotRuntime
@@ -94,8 +100,8 @@ public partial class App : Application
                     AskCopilot, AskChatGpt),
                 AskQuestion = (question, earlier, ct) => CoachClient.AskQuestionAsync(_http, _vm!.Settings, ApiKeyProtector.Unprotect(_vm.Settings.AiKeyProtected), _vm.Facts(), earlier,
                     question, ct, AskCopilot, AskChatGpt),
-                Debriefs = RocketLeague.FileDebriefStore.Load(settings.PlayerId),
-                SavedGoal = RocketLeague.GoalStore.Load(settings.PlayerId),
+                Debriefs = words,
+                SavedGoal = goal,
                 GameStartedAt = () => RocketLeagueStartedAt(unreadable: DateTime.Now),
                 OpenReplay = OpenReplay,
                 Rescan = Scan,

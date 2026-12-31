@@ -70,6 +70,7 @@ public class GoalScreenshotTests
                 {
                     if (tall && !full) continue;
                     var vm = make();
+                    vm.DashboardOpen = true;
                     Dispatcher.UIThread.RunJobs();
                     Assert.Equal(stage, vm.GoalStage);
                     Assert.Equal(stage == GoalStage.Verdict && !name.Contains("pending"), vm.GoalWorded && vm.GoalVerdict.Length > 0);
@@ -107,7 +108,9 @@ public class GoalScreenshotTests
         MainWindow.Motion = false;
         try
         {
-            var w = new MainWindow { DataContext = Offer(), Width = 960, Height = 680 };
+            var vm = Offer();
+            vm.DashboardOpen = true;
+            var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
             w.Show();
             string Hovered(string name)
             {
@@ -147,6 +150,7 @@ public class GoalScreenshotTests
             var history = Before();
             var clock = Start;
             var vm = Vm(history, () => clock);
+            vm.DashboardOpen = true;
             var w = new MainWindow { DataContext = vm, Width = 960, Height = 680 };
             w.Show();
             w.Activate();

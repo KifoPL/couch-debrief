@@ -26,6 +26,10 @@ static class Accessibility
         ["WinBrush"] = Color.Parse("#00FFFF"),
         ["LossBrush"] = Colors.White,
         ["InkBrush"] = Colors.Black,
+        ["PlayerBrush"] = Colors.Black,
+        ["TeamBlueBrush"] = Color.Parse("#00FFFF"),
+        ["TeamOrangeBrush"] = Color.Parse("#FFFF00"),
+        ["TeamInkBrush"] = Colors.Black,
     };
 
     /// <summary>Recolours the app's brushes in place when Windows asks for high contrast. Call before the first window opens.</summary>

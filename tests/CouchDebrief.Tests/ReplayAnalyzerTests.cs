@@ -38,6 +38,15 @@ public class ReplayAnalyzerTests
         Assert.Equal(1, me["dc_kickoff"]);
     }
 
+    /// <summary>The game sends the property when it changes: true once is enough, and a replay that never sends it had no overtime.</summary>
+    [Theory, InlineData(new bool[0], false), InlineData(new[] { false }, false), InlineData(new[] { false, true }, true), InlineData(new[] { true, false }, true)]
+    public void Overtime_is_what_the_replay_says(bool[] sent, bool overtime)
+    {
+        var replay = new FakeReplay().Player(1, "me", 0).Player(2, "opp", 1).Ball(0, 0).Car(1, 0, -4500).Car(2, 0, 4500).Frame(0, delta: 0);
+        for (var i = 0; i < sent.Length; i++) replay.Overtime(sent[i]).Frame(1 + i);
+        Assert.Equal(overtime, ReplayAnalyzer.Analyze(replay.Frame(10).Build(), "fake.replay", FakeReplay.Me)!.Overtime);
+    }
+
     [Fact]
     public void Two_cars_next_to_an_untouched_ball_are_no_double_commit()
     {

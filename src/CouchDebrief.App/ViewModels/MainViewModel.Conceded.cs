@@ -6,7 +6,7 @@ namespace CouchDebrief.App.ViewModels;
 
 public partial class ReplayEntry
 {
-    /// <summary>The goals against in this game, oldest first; opened from the card or from under John's bubble.</summary>
+    /// <summary>The goals against in this game, oldest first; opened from the card or from the take in the conversation.</summary>
     public IReadOnlyList<ConcededRow> ConcededRows { get; private set; } = [];
     [ObservableProperty] public partial bool ConcededOpen { get; set; }
 
@@ -16,6 +16,7 @@ public partial class ReplayEntry
     int Against => Game is null ? 0 : Math.Max(ConcededNotes.Count(Game), ConcededRows.Count);
     public bool HasConceded => ConcededRows.Count > 0;
     public string ConcededLabel => Against == 1 ? "1 goal against" : $"{Against} goals against";
+    public string ConcededLink => ConcededLabel is "1 goal against" ? "See the goal against" : $"See the {ConcededLabel}";
     /// <summary>In place of the list: no goals against, or a replay with nothing on them.</summary>
     public string ConcededNote => Game is null || HasConceded ? ""
         : Against == 0 ? "No goals against." : $"{ConcededLabel}, but this replay doesn't say where you were.";
@@ -33,20 +34,16 @@ public partial class ReplayEntry
 /// <summary>The goals against in each game of the session, one by one (issue #99).</summary>
 public partial class MainViewModel
 {
-    /// <summary>The newest game's list was asked for from the hero: the window scrolls its card into sight.</summary>
+    /// <summary>A game's list was asked for from the conversation: the window scrolls its card into sight. Raised before the dashboard opens.</summary>
     public event Action<ReplayEntry>? ConcededShown;
 
-    public bool HeroHasConceded => !HeroSession && Latest is { HasConceded: true };
-    public string HeroConceded => !HeroHasConceded ? "" : Latest!.ConcededLabel is "1 goal against" ? "See the goal against" : $"See the {Latest.ConcededLabel}";
-
-    /// <summary>The row under the bubble has something in it; an empty row would leave a gap.</summary>
-    public bool HeroHasLinks => HeroCanShare || HeroHasConceded;
-
+    /// <summary>Opens the dashboard at this game's goals against; without a game, at the newest one's.</summary>
     [RelayCommand]
-    void SeeConceded()
+    void SeeConceded(ReplayEntry? entry)
     {
-        if (Latest is not { HasConceded: true } l) return;
+        if ((entry ?? Latest) is not { HasConceded: true } l) return;
         l.ConcededOpen = true;
         ConcededShown?.Invoke(l);
+        DashboardOpen = true;
     }
 }

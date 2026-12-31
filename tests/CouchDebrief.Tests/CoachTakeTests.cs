@@ -4,7 +4,7 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
-/// <summary>The coach's take on each saved game: asking, the error states, and John's bubble.</summary>
+/// <summary>The coach's take on each saved game: asking, the error states, and what John says.</summary>
 public class CoachTakeTests
 {
     static readonly DateTime Now = new(2026, 12, 17, 20, 24, 0);
@@ -63,7 +63,7 @@ public class CoachTakeTests
         Assert.Equal([TakeState.NoKey, TakeState.None], vm.Replays.Select(r => r.TakeState));
         Assert.Equal("Set up the coach in Settings and John has a take on every game.", vm.HeroNote);
         Assert.Equal("Set up the coach", vm.HeroAction);
-        Assert.Equal(vm.Coach, vm.HeroLine);
+        Assert.Equal((false, "", vm.HeroNote, vm.HeroAction), (vm.Newest().Ready, vm.Newest().Text, vm.Newest().Note, vm.Newest().Action));
     }
 
     [Fact]
@@ -74,7 +74,7 @@ public class CoachTakeTests
         var vm = Vm(coach, new Settings(), openSettings: () => opened++);
         await vm.OnReplaySaved("a.replay");
 
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
         vm.Settings = WithKey;
 
@@ -93,7 +93,7 @@ public class CoachTakeTests
         Assert.Equal(TakeState.BadKey, vm.Latest!.TakeState);
         Assert.Equal("The AI endpoint turned your key down.", vm.HeroNote);
         Assert.Equal("Check it in Settings", vm.HeroAction);
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
     }
 
@@ -115,7 +115,7 @@ public class CoachTakeTests
         Assert.Equal(TakeState.Timeout, vm.Latest!.TakeState);
         Assert.Equal("No answer from the AI in 0 seconds.", vm.HeroNote); // the test's 50 ms limit; the app's is 20 s
         Assert.Equal("Try again", vm.HeroAction);
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(2, coach.Calls);
         Assert.Equal("Second time lucky.", vm.Latest.Take);
     }
@@ -177,7 +177,7 @@ public class CoachTakeTests
         var coach = new Coach { Answer = (n, _) => n == 1 ? throw Refused(TakeState.RateLimited, 8) : Task.FromResult("Now then.") };
         vm = Vm(coach, wait: (_, _) =>
         {
-            if (vm.Latest!.TakeState == TakeState.RateLimited) vm.RunHeroActionCommand.Execute(null);
+            if (vm.Latest!.TakeState == TakeState.RateLimited) vm.Press();
             return Task.CompletedTask;
         });
 
@@ -198,7 +198,7 @@ public class CoachTakeTests
         await vm.OnReplaySaved("a.replay");
 
         Assert.True(vm.HeroTakes);
-        Assert.Equal("Four double commits. Sit back.", vm.HeroLine);
+        Assert.Equal("Four double commits. Sit back.", vm.Newest().Text);
         Assert.Equal(pose, vm.HeroPose);
         Assert.Equal(note, vm.HeroNote);
         Assert.Equal(JohnState.Roasting, vm.JohnState);
@@ -206,14 +206,14 @@ public class CoachTakeTests
 
         now = Now.AddMinutes(44);
         vm.Refresh();
-        Assert.Equal("Four double commits. Sit back.", vm.HeroLine);
+        Assert.Equal("Four double commits. Sit back.", vm.Newest().Text);
 
         var changed = new List<string?>();
         vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
         now = Now.AddMinutes(45);
         vm.Refresh();
-        Assert.Contains(nameof(MainViewModel.HeroLine), changed);
-        Assert.Equal(vm.Coach, vm.HeroLine);
+        Assert.Contains(nameof(MainViewModel.HeroPose), changed);
+        Assert.Equal(vm.Coach, Assert.IsType<TalkNow>(vm.Newest()).Text);
         Assert.Equal(vm.Mood.ToString().ToLowerInvariant(), vm.HeroPose);
         Assert.NotEqual(JohnState.Roasting, vm.JohnState);
         Assert.Equal(vm.Status, vm.HeroNote);
@@ -229,14 +229,13 @@ public class CoachTakeTests
         var saving = vm.OnReplaySaved("a.replay");
         while (vm.Latest!.TakeState != TakeState.Pending) await Task.Delay(5);
 
-        Assert.True(vm.HeroPending);
-        Assert.Equal(vm.Coach, vm.HeroLine);
-        Assert.Equal("John is watching the replay…", vm.HeroNote);
-        Assert.False(vm.HeroHasAction);
+        var item = vm.Newest();
+        Assert.Equal((false, true, true, false), (item.Ready, item.Moves, item.HasBar, item.HasAction));
+        Assert.Equal(("John is watching the replay…", "John is watching the replay…"), (vm.HeroNote, item.Note));
 
         answer.SetResult("Done.");
         await saving;
-        Assert.False(vm.HeroPending);
+        Assert.Equal((true, false, "Done."), (item.Ready, item.HasBar, item.Text));
     }
 
     [Fact]
@@ -264,10 +263,10 @@ public class CoachTakeTests
         vm.Settings = vm.Settings with { CoachTone = CoachTone.Savage };
 
         Assert.Equal(1, coach.Calls); // not redone
-        Assert.Equal("Take 1 in Honest.", vm.HeroLine);
+        Assert.Equal("Take 1 in Honest.", vm.Newest().Text);
         Assert.Equal(pose, vm.HeroPose); // his face follows the result, not the tone
         await vm.OnReplaySaved("b.replay");
-        Assert.Equal("Take 2 in Savage.", vm.HeroLine);
+        Assert.Equal("Take 2 in Savage.", vm.Newest().Text);
     }
 
     static readonly Settings WithCopilot = new() { UseCopilot = true, CopilotLogin = "example-player", CopilotTokenProtected = "t" };
@@ -296,7 +295,7 @@ public class CoachTakeTests
 
         Assert.Equal("GitHub signed you out. Sign in again in Settings.", vm.HeroNote);
         Assert.Equal("Sign in again", vm.HeroAction);
-        vm.RunHeroActionCommand.Execute(null);
+        vm.Press();
         Assert.Equal(1, opened);
     }
 
@@ -310,7 +309,7 @@ public class CoachTakeTests
 
         Assert.Equal(TakeState.UsedUp, vm.Latest!.TakeState);
         Assert.Equal("Your Copilot allowance is used up until the 1st.", vm.HeroNote);
-        Assert.False(vm.HeroHasAction);
+        Assert.False(vm.Newest().HasAction);
         Assert.Equal(1, coach.Calls);
     }
 }

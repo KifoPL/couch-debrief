@@ -106,7 +106,7 @@ public class DashboardTests
         return CoachLine.For(games, Dashboard.Sessions(logged, games), stats, running, now);
     }
 
-    static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now) =>
+    internal static string Line(IReadOnlyList<RocketLeagueMetrics> games, IReadOnlyList<PlaySession> logged, bool running, DateTime now) =>
         Says(games, logged, running, now).Text;
 
     [Fact]
@@ -176,7 +176,7 @@ public class DashboardTests
     {
         var line = Line(History(Now).Games(), [new(Now.AddMinutes(-40), Now)], true, Now);
         Assert.Matches(@"^\d+% wins over \d+ games", line);
-        Assert.Contains("right below", line);
+        Assert.Contains("on the dashboard", line);
         // Regression: it used to say "your losses all look the same", contradicting the losses-vs-wins gap on the card below.
         Assert.DoesNotContain("look the same", line);
         Assert.Contains("losses apart from your wins", line);

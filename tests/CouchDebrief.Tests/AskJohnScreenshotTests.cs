@@ -70,8 +70,8 @@ public class AskJohnScreenshotTests
         ("13-game-running-waiting", () => Shown(running: true), (w, vm) => { Never(vm); Ask(w, GoalsAgainst); }),
         ("14-polish-take", () => Shown(take: PolishTake), (_, _) => { }),
         ("15-goals-show-me", () => Shown(running: true), (_, vm) => vm.SeeConcededCommand.Execute(null)),
-        ("16-answer-and-show-me", () => Shown(), (w, vm) => { Ask(w, GoalsAgainst); vm.Latest!.ConcededOpen = true; vm.Latest.ConcededRows[1].Show = ShowMeState.NotSetUp; }),
-        ("17-in-match-show-me", () => Shown(running: true), (w, vm) => { vm.InMatch = true; Ask(w, GoalsAgainst); vm.Latest!.ConcededOpen = true; }),
+        ("16-answer-and-show-me", () => Shown(), (w, vm) => { Ask(w, GoalsAgainst); vm.Latest!.ConcededOpen = true; vm.Latest.ConcededRows[1].Show = ShowMeState.NotSetUp; vm.DashboardOpen = true; }),
+        ("17-in-match-show-me", () => Shown(running: true), (w, vm) => { vm.InMatch = true; Ask(w, GoalsAgainst); vm.Latest!.ConcededOpen = true; vm.DashboardOpen = true; }),
         ("19-plan-used-up", () => Shown(settings: new Settings { UseChatGpt = true, ChatGptTokenProtected = "x", ChatGptPlanUsage = true, SaveReminderAsked = true }), (w, vm) =>
         {
             vm.AskQuestion = (_, _, _) => throw new CoachTakeException(TakeState.UsedUp);
@@ -107,9 +107,9 @@ public class AskJohnScreenshotTests
                     Assert.True(t.TranslatePoint(new(t.Bounds.Width, 0), w)!.Value.X <= width + 0.5, $"{name} {width}: \"{t.Text}\" runs out");
                     Assert.True(t.Bounds.Height >= t.DesiredSize.Height - t.Margin.Top - t.Margin.Bottom - 0.5, $"{name} {width}: \"{t.Text}\" clipped");
                 }
-                if (vm.Turn is { Answered: true })
+                if (vm is { Turn.Answered: true, DashboardOpen: false })
                 {
-                    var answer = w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("answer"));
+                    var answer = w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("words") && t.DataContext is TalkAnswer { Last: true });
                     Assert.True(answer.TranslatePoint(new(0, answer.Bounds.Height), w)!.Value.Y <= height || name.StartsWith("18", StringComparison.Ordinal), $"{name} {width}: the answer ends under the fold");
                 }
                 if (name.Contains("show-me") && height > 700) Assert.Equal(4, w.GetVisualDescendants().OfType<Button>().Count(b => b.Classes.Contains("showme") && b.IsEffectivelyVisible));
@@ -165,24 +165,24 @@ public class AskJohnScreenshotTests
         w.Close();
     });
 
-    /// <summary>The answer opens the bubble again after "Back to ...", and leaves the focus and the typed text where they are.</summary>
+    /// <summary>The answer comes into the conversation and leaves the focus and the typed text where they are.</summary>
     [Theory, InlineData(true), InlineData(false)]
-    public Task An_answer_or_an_error_after_Back_opens_the_bubble_and_steals_nothing(bool answers) => Still(() =>
+    public Task An_answer_or_an_error_steals_nothing(bool answers) => Still(() =>
     {
-        foreach (var at in new[] { "Settings", "Copy the take", "Box" })
+        foreach (var at in new[] { "Settings", "Copy this take", "Box" })
         {
             var vm = Shown();
             var wait = new TaskCompletionSource<string>();
             vm.AskQuestion = (_, _, _) => wait.Task;
             var w = Open(vm);
             Ask(w, GoalsAgainst);
-            vm.LeaveTalkCommand.Execute(null); Settle(w);
-            if (at == "Box") Type(w, OnMe); else { vm.Question = OnMe; Labelled(w, at).Focus(NavigationMethod.Tab); Settle(w); }
+            Control Link() => w.GetVisualDescendants().OfType<Button>().First(b => b.IsEffectivelyVisible && (b.Content as string == at || AutomationProperties.GetName(b) == at));
+            var link = at == "Box" ? Box(w) : Link();
+            if (at == "Box") Type(w, OnMe); else { vm.Question = OnMe; link.Focus(NavigationMethod.Tab); Settle(w); }
             if (answers) wait.SetResult("ok"); else wait.SetException(new CoachTakeException(TakeState.Failed));
             Settle(w);
             Assert.Equal((true, OnMe), (vm.TalkOpen, Box(w).Text));
-            var focused = w.FocusManager!.GetFocusedElement() as Control;
-            Assert.True(at switch { "Settings" => focused == Labelled(w, "Settings"), "Box" => focused == Box(w), _ => focused == Labelled(w, "Back to the session") }, $"{at}: {focused}");
+            Assert.Same(link, w.FocusManager!.GetFocusedElement());
             w.Close();
         }
     });
@@ -196,8 +196,7 @@ public class AskJohnScreenshotTests
         vm.AskQuestion = (_, _, _) => wait.Task;
         var w = Open(vm);
         Ask(w, GoalsAgainst);
-        var ask = w.GetVisualDescendants().OfType<AskHero>().Single();
-        Assert.Equal(!running, ask.GetVisualDescendants().OfType<ProgressBar>().Any(b => b.IsEffectivelyVisible && b.IsIndeterminate));
+        Assert.Equal(!running, w.GetVisualDescendants().OfType<ProgressBar>().Any(b => b.IsEffectivelyVisible && b.IsIndeterminate));
         var presenter = Box(w).GetVisualDescendants().OfType<TextPresenter>().Single();
         var timer = (DispatcherTimer?)typeof(TextPresenter).GetField("_caretTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(presenter);
         Assert.Equal(!running, timer is { IsEnabled: true });
@@ -252,6 +251,7 @@ public class AskJohnScreenshotTests
         w.Close();
 
         var goal = GoalFixture.Running(played: 15, ask: (_, _) => Task.FromResult("Źle, ciągle tracę piłkę."));
+        goal.DashboardOpen = true;
         w = Open(goal);
         One(w, "Źle, ciągle tracę piłkę.");
         w.Close();

@@ -67,13 +67,15 @@ public partial class ScreenshotTests
             var vm = Judged(GameOf(stage));
             Assert.Equal(kind, vm.Latest!.Call!.Kind);
             Assert.True(vm.HeroTakes);
+            Assert.Equal((1, 1), (InTalk(vm, vm.Latest.Verdict), InTalk(vm, vm.Latest.VerdictMark))); // under the bubble
+            vm.DashboardOpen = true;
             if (stage == "06-loss-focus-clean") Assert.Equal("double_commits", vm.Latest.Call.Stat!.Key); // clean on the focus, so the fix is another stat
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"call {stage} {size}");
                 NextGameShows(w, kind == CallKind.Fix);
-                Assert.Equal(2, Showing(w, vm.Latest.Verdict)); // under the bubble and on the card
-                Assert.Equal(2, Showing(w, vm.Latest.VerdictMark));
+                Assert.Equal(1, Showing(w, vm.Latest.Verdict)); // on the card
+                Assert.Equal(1, Showing(w, vm.Latest.VerdictMark));
                 // the worst row keeps its place and loses its Marigold while there is nothing to fix
                 var name = w.GetVisualDescendants().OfType<Avalonia.Controls.TextBlock>().Single(t => t.Classes.Contains("name")
                     && t.FindAncestorOfType<Avalonia.Controls.Grid>() is { } row && row.Classes.Contains("worst"));
@@ -96,6 +98,7 @@ public partial class ScreenshotTests
         {
             var vm = Judged(GameOf("01"), now: SavedAt.AddMinutes(46));
             Assert.Equal(CallKind.KeepItUp, vm.Latest!.Call!.Kind);
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"call 08 after 45 min {size}");
@@ -121,6 +124,7 @@ public partial class ScreenshotTests
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(TakeState.Ready, vm.SummaryState);
             Assert.Equal(stage.StartsWith("04") ? "watching" : "proud", vm.JohnReaction);
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"call summary {stage} {size}");
@@ -143,10 +147,12 @@ public partial class ScreenshotTests
             var playing = ReportedGames.Played();
             while (!playing.IsCompleted) Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             var vm = playing.Result;
+            Assert.Equal(1, InTalk(vm, "Better than your usual loss: 5 of 5 shots on target.")); // under the bubble, and below on the card
+            vm.DashboardOpen = true;
             foreach (var (size, width, full) in BaselineSizes)
             {
                 var w = Open(() => new MainWindow { DataContext = vm }, width, 680, full, $"perfect shots {size}");
-                Assert.Equal(2, Showing(w, "Better than your usual loss: 5 of 5 shots on target."));
+                Assert.Equal(1, Showing(w, "Better than your usual loss: 5 of 5 shots on target."));
                 Assert.Equal(1, Showing(w, "Better than your usual win: 3 of 3 shots on target."));
                 Assert.Equal(2, Showing(w, "About your usual win. Nothing stands out."));
                 Keep(w, $"perfect-shots-{size}");

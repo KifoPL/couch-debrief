@@ -151,7 +151,8 @@ public class HistoryRestartsTests
         Assert.Equal("1 W · 2 L in 41 min", same.SummaryRecord); // played time from the play log
         Assert.Equal(("Tonight", "This session"), (same.When, same.SessionHeader));
         Assert.False(same.HeroSession); // John is back on his usual line
-        Assert.False(same.HeroVerdict);
+        Assert.IsType<TalkSummary>(same.Newest()); // said last, so no take under it still shows its verdict
+        Assert.DoesNotContain(same.Talk.OfType<TalkTake>(), t => t.ShowsVerdict);
         Assert.Equal($"“{SummaryText}”", same.StripTake);
         Shoot(same, "restart-01-same-night");
 
@@ -408,7 +409,7 @@ public class HistoryRestartsTests
 
     /// <summary>
     /// John's animated state agrees with the restored session: within the take's hold he is still on his newest take (the
-    /// line in the bubble, his roast in the header and tray), later he is back on the couch, never stuck taking notes.
+    /// line in the conversation, his roast in the header and tray), later he is back on the couch, never stuck taking notes.
     /// </summary>
     [Fact]
     public Task Restart_keeps_John_in_step_with_the_restored_session() => Stage(() =>
@@ -418,7 +419,7 @@ public class HistoryRestartsTests
         run.Clock = Now.AddMinutes(20);
         var same = Launch(run, running: false);
         Assert.True(same.Restored);
-        Assert.Equal(Tonight[2].Take, same.HeroLine); // the 20:24 loss's take still holds the bubble
+        Assert.Equal([Tonight[2].Take, SummaryText], same.Talk.TakeLast(2).Select(t => t.Text)); // the 20:24 loss's take, then the evening
         Assert.Equal(JohnState.Roasting, same.JohnState);
         Assert.StartsWith("roast-", same.JohnReaction);
         Assert.Equal("roast", same.HeroPose);
@@ -428,7 +429,7 @@ public class HistoryRestartsTests
         var morning = Launch(run, running: false);
         Assert.True(morning.Restored);
         Assert.Equal((JohnState.Idle, (string?)null), (morning.JohnState, morning.JohnReaction));
-        Assert.Equal(morning.Coach, morning.HeroLine); // his usual line, the summary waits in the strip
+        Assert.Equal(morning.Coach, Assert.IsType<TalkNow>(morning.Newest()).Text); // his usual line, the summary waits in the strip
         Assert.Equal(morning.Mood.ToString().ToLowerInvariant(), morning.HeroPose);
         Assert.Equal("John is on the couch until Rocket League starts.", morning.Status);
         Assert.True(morning.HasStripTake);

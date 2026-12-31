@@ -76,17 +76,18 @@ public class StillInGameTests
                     _ => new MainViewModel(WithKey) { Scan = (3, 40) },
                 };
                 vm.GameRunning = running;
+                vm.DashboardOpen = what == "goal"; // its verdict waits there
                 vm.Refresh();
                 if (what == "take") _ = vm.OnReplaySaved("a.replay");
                 var w = Front(vm);
-                bool Pending() => what == "take" ? vm.HeroPending : what == "goal" ? vm.GoalPending : vm.Scanning;
+                bool Pending() => what == "take" ? vm.Newest() is TalkTake { Ready: false } : what == "goal" ? vm.GoalPending : vm.Scanning;
                 for (var i = 0; i < 200 && !Pending(); i++) { Thread.Sleep(5); Settle(w); } // the replay is read on another thread
                 Settle(w);
                 Assert.True(Pending(), what); // the line that says so stays
                 Assert.True(Loops(w) == !running, $"{what}, game running: {running}");
                 Assert.False(EmptyBar(w), what); // it would read as 0%
 
-                if (what != "take") // a game that starts or closes takes the bubble away
+                if (what != "take") // a game that starts or closes ends the wait for a take
                 {
                     vm.GameRunning = !running;
                     Settle(w);
@@ -107,11 +108,11 @@ public class StillInGameTests
         }
     }
 
-    /// <summary>Everything that shows, its parents counted in, is fully there.</summary>
+    /// <summary>Everything that shows, its parents counted in, is fully there. The links beside an older take wait for the pointer or the focus.</summary>
     static void AllThere(MainWindow w, string when)
     {
         Settle(w);
-        var seen = w.GetVisualDescendants().Where(v => v.IsEffectivelyVisible && (v is TextBlock { Text.Length: > 0 } or ProgressBar || v is Border b && b.Classes.Contains("seg"))).ToList();
+        var seen = w.GetVisualDescendants().Where(v => v.IsEffectivelyVisible && !v.GetVisualAncestors().OfType<StackPanel>().Any(p => p.Classes.Contains("beside")) && (v is TextBlock { Text.Length: > 0 } or ProgressBar || v is Border b && b.Classes.Contains("seg"))).ToList();
         Assert.NotEmpty(seen);
         foreach (var v in seen)
         {
@@ -120,7 +121,8 @@ public class StillInGameTests
         }
     }
 
-    static TextBlock Bubble(MainWindow w) => w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("bubble"));
+    /// <summary>His words in the newest bubble.</summary>
+    static TextBlock Bubble(MainWindow w) => w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("words") && t.DataContext is TalkItem { Last: true });
 
     /// <summary>The empty bubble of dev .182: a fade that had not ended when the game started left the coach's next line at opacity 0 for good.</summary>
     [Theory]
@@ -131,14 +133,16 @@ public class StillInGameTests
         void Away(MainWindow w) { if (window == "hidden") w.Hide(); else if (window == "minimized") w.WindowState = WindowState.Minimized; }
         void Back(MainWindow w) { if (window == "hidden") w.Show(); else w.WindowState = WindowState.Normal; Frames(w, 400); }
 
-        var vm = AskFixture.Vm(running: true, pump: () => Dispatcher.UIThread.RunJobs());
+        var clock = AskFixture.Now;
+        var vm = AskFixture.Vm(running: true, pump: () => Dispatcher.UIThread.RunJobs(), then: () => clock = clock.AddSeconds(1)); // one thing after another
         var w = Front(vm);
         Frames(w, 400);
 
         Away(w);
         vm.GameRunning = false; // his summary and the Tonight strip
         Frames(w, ms);
-        var summary = Bubble(w).Text;
+        var summary = vm.Talk[^1].Text; // a window out of sight has not laid it out
+        Assert.Equal(vm.SummaryTake, summary);
         vm.GameRunning = true;
         Back(w);
         Assert.False(string.IsNullOrEmpty(Bubble(w).Text) || Bubble(w).Text == summary);
@@ -150,14 +154,14 @@ public class StillInGameTests
         Frames(w, ms);
         Back(w);
         Assert.True(vm.HeroTakes);
-        Assert.Equal(vm.HeroLine, Bubble(w).Text);
+        Assert.Equal(vm.Newest().Text, Bubble(w).Text);
         AllThere(w, "a take came");
 
         Away(w);
         vm.GameRunning = false;
         Frames(w, ms);
         Back(w);
-        Assert.Equal(vm.HeroLine, Bubble(w).Text);
+        Assert.Equal(vm.Newest().Text, Bubble(w).Text);
         AllThere(w, "the game closed");
         w.Close();
     });
@@ -183,6 +187,7 @@ public class StillInGameTests
                     _ => AskFixture.Vm(running: running, settings: WithKey with { SaveReminder = true }, pump: () => Dispatcher.UIThread.RunJobs()),
                 };
                 vm.GameRunning = running;
+                vm.DashboardOpen = what is "conceded" or "verdict" or "segment" or "bar";
                 var w = Front(vm);
                 Frames(w, 400);
                 switch (what)
@@ -194,7 +199,7 @@ public class StillInGameTests
                 }
                 bool Here() => what switch
                 {
-                    "error" => vm.HeroHasAction, "card" => vm.ReminderAsCard, "answer" => vm.Turn is { Answered: true }, "bar" => vm.GoalPending, "verdict" => vm.GoalDone, _ => true,
+                    "error" => vm.Newest().HasAction, "card" => vm.ReminderAsCard, "answer" => vm.Turn is { Answered: true }, "bar" => vm.GoalPending, "verdict" => vm.GoalDone, _ => true,
                 };
                 for (var i = 0; i < 400 && !Here(); i++) { Thread.Sleep(5); Settle(w); }
                 Assert.True(Here(), what);

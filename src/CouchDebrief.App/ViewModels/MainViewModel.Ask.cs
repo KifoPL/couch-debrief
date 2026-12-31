@@ -6,9 +6,10 @@ using CouchDebrief.RocketLeague;
 namespace CouchDebrief.App.ViewModels;
 
 /// <summary>One question and the coach's answer to it.</summary>
-public sealed partial class AskTurn(string question) : ObservableObject
+public sealed partial class AskTurn(string question, DateTime at) : ObservableObject
 {
     public string Question => question;
+    public DateTime At => at;
     [ObservableProperty] public partial string Answer { get; set; } = "";
     [ObservableProperty, NotifyPropertyChangedFor(nameof(Pending), nameof(Answered), nameof(Problem), nameof(Downloads))] public partial TakeState State { get; set; }
     /// <summary>The pending or error line.</summary>
@@ -26,7 +27,7 @@ public sealed partial class AskTurn(string question) : ObservableObject
     public bool Downloads => State == TakeState.NoRuntime && !HasAction;
 }
 
-/// <summary>Asking the coach about your games (issue #109). The talk lives in memory only.</summary>
+/// <summary>Asking the coach about your games (issue #109). The AI gets this session's talk only; answered questions stay in the conversation, also after a restart.</summary>
 public partial class MainViewModel
 {
     public const int MaxQuestion = 300;
@@ -36,7 +37,7 @@ public partial class MainViewModel
 
     public ObservableCollection<AskTurn> Turns { get; } = [];
     [ObservableProperty, NotifyCanExecuteChangedFor(nameof(SendQuestionCommand))] public partial string Question { get; set; } = "";
-    /// <summary>His bubble holds the last exchange instead of his take.</summary>
+    /// <summary>The last thing between you is a question, not his take on a newer game.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(AskNeedsSetup), nameof(AskShows))] public partial bool TalkOpen { get; private set; }
     public AskTurn? Turn => Turns.LastOrDefault();
     bool Thinking => Turn is { Pending: true };
@@ -44,18 +45,17 @@ public partial class MainViewModel
     bool AnyGames => ModeOptions.Count > 0;
     /// <summary>There is something to ask about, and someone to ask.</summary>
     public bool CanAsk => AnyGames && !NeedsKey && !RuntimeBlocks;
-    /// <summary>No AI yet: one line with the way to it, unless his bubble already comes with one.</summary>
+    /// <summary>No AI yet: one line with the way to it, unless his last words already come with one.</summary>
     public bool AskNeedsSetup => AnyGames && NeedsKey && (TalkOpen ? Turn?.Action : HeroAction) != Action(TakeState.NoKey);
     public string AskSetupLine => $"Set up the coach and you can ask {Settings.CoachFirst} about your games.";
     public bool AskShows => CanAsk || AskNeedsSetup;
     public string AskHint => Turns.Any(t => t.Answered) ? "Ask a follow-up" : $"Ask {Settings.CoachFirst} about your games";
-    public string BackLabel => HeroSession ? "Back to the session" : HeroTakes ? "Back to the take" : "Done";
     /// <summary>No blinking caret behind a running game.</summary>
     public TimeSpan CaretBlink => GameRunning ? TimeSpan.Zero : TimeSpan.FromMilliseconds(500);
 
     void NotifyAsk()
     {
-        foreach (var n in (string[])[nameof(Turn), nameof(CanAsk), nameof(AskNeedsSetup), nameof(AskShows), nameof(AskHint), nameof(BackLabel), nameof(CaretBlink), nameof(AskSetupLine)])
+        foreach (var n in (string[])[nameof(Turn), nameof(CanAsk), nameof(AskNeedsSetup), nameof(AskShows), nameof(AskHint), nameof(CaretBlink), nameof(AskSetupLine)])
             OnPropertyChanged(n);
         SendQuestionCommand.NotifyCanExecuteChanged();
     }
@@ -67,31 +67,28 @@ public partial class MainViewModel
     void SendQuestion()
     {
         if (!CanSend) return; // Execute does not check it
-        var turn = new AskTurn(Asked);
+        using var held = Together();
+        var turn = new AskTurn(Asked, Clock());
         Question = "";
-        if (Turn is { Problem: true } failed) Turns.Remove(failed); // a question that got no answer makes room for the next
+        if (Turn is { Problem: true } failed) { Turns.Remove(failed); _asked.Remove(failed); } // a question that got no answer makes room for the next
         Turns.Add(turn);
+        _asked.Add(turn);
         TalkOpen = true;
         _ = AskTurnAsync(turn);
     }
 
-    [RelayCommand] void LeaveTalk() => TalkOpen = false;
-
     void ClearTalk()
     {
         Turns.Clear();
+        _asked.RemoveAll(t => !t.Answered); // no answer comes any more
         TalkOpen = false;
         NotifyHero();
     }
 
-    [RelayCommand]
     void RunAskAction()
     {
         if (Turn is not { Problem: true } t) return;
-        if (t.State is TakeState.NoKey or TakeState.BadKey) ShowSettings();
-        else if (t.State == TakeState.NoRuntime) _ = Runtime.Start();
-        else if (t.State == TakeState.UsedUp) OpenUrl(SettingsViewModel.GptUsageUrl);
-        else _ = AskTurnAsync(t);
+        Act(t.State, () => AskTurnAsync(t));
     }
 
     /// <summary>The AI was set up anew: a question that failed on the old setup can go out again, when the player says so.</summary>
@@ -109,6 +106,7 @@ public partial class MainViewModel
         {
             using var timeout = new CancellationTokenSource(TakeTimeout);
             turn.Answer = await AskQuestion!(turn.Question, [.. Turns.Where(t => t.Answered).Select(t => (t.Question, t.Answer))], timeout.Token);
+            if (Turns.Contains(turn)) Remember(turn);
             SetTurn(turn, TakeState.Ready);
         }
         catch (CoachTakeException e) when (e.Kind == TakeState.NoRuntime)
@@ -122,7 +120,7 @@ public partial class MainViewModel
         if (Turns.Contains(turn)) // not cleared meanwhile
         {
             if (!AiSetup(Settings).Equals(setup)) OfferQuestionAgain(); // the old setup was refused, and a new one is saved
-            TalkOpen = true; // also when the player went back to the take: the answer was paid for
+            TalkOpen = true;
         }
     }
 

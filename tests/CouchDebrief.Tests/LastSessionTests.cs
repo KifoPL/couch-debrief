@@ -65,7 +65,11 @@ public class LastSessionTests
         Assert.Null(vm.Latest);
         Assert.Null(vm.Summary);
         Assert.Empty(vm.SummaryDots);
-        Assert.False(vm.HeroCanShare || vm.HeroVerdict || vm.HeroHasConceded || vm.HeroTakes || vm.HeroSession || vm.HeroPending || vm.HeroHasAction);
+        Assert.False(vm.HeroShare is not null || vm.HeroTakes || vm.HeroSession);
+        Assert.True(vm.Newest() is { HasBar: false, HasAction: false });
+        if (vm.GameRunning) Assert.IsType<TalkNow>(vm.Newest());
+        else Assert.True(vm.Newest() is TalkNow or TalkSummary, $"{vm.Newest()}"); // never a game of that session
+        Assert.DoesNotContain(vm.Talk.OfType<TalkTake>(), t => t.ShowsVerdict || t.LinksBelow);
         Assert.Equal(vm.GameRunning ? JohnState.Watching : JohnState.Idle, vm.JohnState);
         Assert.Equal(vm.GameRunning ? "John is watching. Save a replay and he'll have notes." : "John is on the couch until Rocket League starts.", vm.HeroNote);
     }
@@ -338,6 +342,7 @@ public class LastSessionTests
         rig.Words.Save(new SessionDebrief(Now.AddMinutes(-41), Now, [Game(null).File], 0, 1, "One loss."));
         var vm = rig.Launch();
         vm.Replays[0].ConcededOpen = true;
+        vm.DashboardOpen = true;
         var call = (vm.Replays[0].Verdict, vm.Replays[0].VerdictMark, vm.Replays[0].Take, vm.SummaryRecord, vm.SummaryLine, vm.StripTake);
         var w = new MainWindow { DataContext = vm, Width = 960, Height = 1500 };
         w.Show();

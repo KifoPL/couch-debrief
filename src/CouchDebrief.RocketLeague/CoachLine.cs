@@ -70,7 +70,7 @@ public static class CoachLine
                 : "Fresh session. Warm up with five minutes of free play before your first game.", CoachMood.Watching);
 
         if (stats.BiggestGap is { } gap)
-            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and {goal ?? "one stat sets your losses apart from your wins. It's right below."}",
+            return new($"{stats.WinRatePct:0}% wins over {stats.Games} games, and {goal ?? "one stat sets your losses apart from your wins. It's on the dashboard."}",
                 gap.LossGap >= 0.4 ? CoachMood.Unimpressed : CoachMood.Smug);
 
         return stats.WinRatePct is { } wr
