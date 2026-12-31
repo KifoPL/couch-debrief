@@ -38,7 +38,7 @@ public class ReplayWatchTests
     {
         var oldDir = Directory.CreateTempSubdirectory().FullName;
         var newDir = Directory.CreateTempSubdirectory().FullName;
-        var (watch, created) = Make(() => true);
+        var (watch, created) = Make(() => false); // no real folder watcher: on its own thread it could notice the file first, and the test's Notice would be no news
         using var _ = watch;
         var saved = new List<string>();
         watch.ReplaySaved += saved.Add;
@@ -46,8 +46,10 @@ public class ReplayWatchTests
         watch.ReplayAppeared += (path, _) => appeared.Add(path);
 
         watch.Watch(Game(oldDir));
+        created[0].Started(DateTime.UtcNow);
         Assert.True(watch.Watch(Game(newDir)));
         Assert.Equal(2, created.Count);
+        created[1].Started(DateTime.UtcNow);
         Assert.Same(created[1], watch.Current);
 
         var stale = Path.Combine(oldDir, "a.replay");
