@@ -40,7 +40,8 @@ Runs locally on your own replays the moment they are saved, no uploading to a we
 
 - Name: Couch Debrief. Domain: couchdebrief.com.
 - Mascot and coach: **John Debrief**, a gamepad analog thumbstick with a face, lounging on a couch, roasting your replays. The surname "Debrief" is fixed; users may rename the first name (Agnes Debrief, Jarvis Debrief).
-- Voice (confirmed): dry and teasing, never mean. Every joke carries a real stat, and one fix when something went wrong. No swearing by default. Roast-level settings are planned later.
+- Five more coaches to pick from, each with their own look and voice: Marzipan (soft and kind), Jason (calm and quiet), Vanessa (sassy and a diva), Yuki (acts like she doesn't care) and Tm8 (your average teammate). John (honest and funny) is the default. The numbers are the same with every coach.
+- Voice (confirmed): John is dry and teasing, never mean. The other coaches have voices of their own; Marzipan never roasts. Every joke carries a real stat, and one fix when something went wrong. No swearing.
 - Not affiliated with Psyonix or Epic Games; never use Rocket League logos or the name in branding.
 - Character must stay original: inspired by the idea of a cheeky animated guide, not a copy of any existing character.
 

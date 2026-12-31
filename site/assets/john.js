@@ -1,6 +1,7 @@
-/* John on the couch, alive: the idle-sit clip of the animation rig (issue #12),
-   with eyes that follow the visitor's mouse. Swaps itself over the static couch-smug.svg, which stays as the no-JS and
-   reduced-motion picture. Keys are [timeMs, value, ease]; the ease shapes the segment ending at that key. */
+/* The coach on the couch, alive: John's idle-sit clip of the animation rig (issue #12), with eyes that follow the
+   visitor's mouse. The rig sits over the still picture, which stays for no JS and reduced motion. The other five coaches
+   run on the same rig; their looks and clips are in coaches.js, loaded when the visitor first reaches for the picker.
+   Keys are [timeMs, value, ease]; the ease shapes the segment ending at that key. */
 (() => {
   'use strict';
   const box = document.querySelector('.john');
@@ -23,30 +24,23 @@
     smug: nums('M-42,0 C-26,8 -4,12 8,10 C22,8 36,-4 46,-20 C40,2 26,19 6,20 C-12,21 -32,13 -42,0 Z').concat(1),
     o: nums('M-7,2 C-7,-2.4 -2.1,-6 4,-6 C10.1,-6 15,-2.4 15,2 C15,6.4 10.1,10 4,10 C-2.1,10 -7,6.4 -7,2 Z').concat(0),
   };
-  // Tone moods held over the idle clip (the landing page's Gentle / Honest / Savage switch). Honest is the idle clip itself.
-  const MOODS = {
-    // number sets matching couch-gentle.svg / couch-savage.svg
-    gentle: { lids: [-38, -38, -5, 40, 40, -12, -38, -38, -5, 40, 40, -12], brows: [0, -5, 4, 0, -5, -4],
-      mouth: nums('M-34,-2 C-22,5 -10,8 0,8 C10,8 22,5 34,-2 C26,10 12,15 0,15 C-12,15 -26,10 -34,-2 Z').concat(0) },
-    savage: { lids: [-24, 0, 0, 46, 46, -4, 0, -24, 0, 46, 46, -4], brows: [0, 6, 11, 0, -15, -9],
-      mouth: nums('M-44,5 C-28,11 -6,13 8,10 C24,6 40,-8 51,-26 C45,0 29,20 6,22 C-14,23 -34,17 -44,5 Z').concat(1) },
-  };
   const DEF = {
     'body.x': 0, 'body.rot': 0, 'body.sq': 0, look: [10, 9], lids: LIDS.smug, blink: 0, brows: BROWS.smug,
-    mouth: MOUTH.smug, 'mouth.pos': [0, 0], 'mouth.s': [1, 1], cable: [0, 0],
+    mouth: MOUTH.smug, 'mouth.pos': [0, 0], 'mouth.s': [1, 1], cable: [0, 0], face: [0, 0], 'cap.s': 1,
   };
 
   const by = dy => [0, dy, 0, 0, dy, 0];
   const zeros = v => Array.isArray(v) ? v.map(() => 0) : 0;
-  function cyc(D, T, lag, hi, up = .45) {
+  const D = 8000;
+  function cyc(T, lag, hi, up = .45) {
     const keys = [];
     for (let i = -1; i * T < D + T; i++) keys.push([i * T + lag, zeros(hi), 'sine'], [i * T + lag + up * T, hi, 'sine']);
     return keys;
   }
-  function breath(D, n, a) {
+  function breath(n, a) {
     const T = D / n;
-    return { 'body.sq+breath': cyc(D, T, 0, a), 'brows+breath': cyc(D, T, 140, by(-110 * a)),
-      'mouth.pos+breath': cyc(D, T, 260, [0, -120 * a]), 'cable+breath': cyc(D, T, 420, [150 * a, -180 * a]) };
+    return { 'body.sq+breath': cyc(T, 0, a), 'brows+breath': cyc(T, 140, by(-110 * a)),
+      'mouth.pos+breath': cyc(T, 260, [0, -120 * a]), 'cable+breath': cyc(T, 420, [150 * a, -180 * a]) };
   }
   function blinks(list) {
     const b = [[0, 0]], br = [[0, by(0)]], lk = [[0, [0, 0]]];
@@ -66,9 +60,8 @@
     }
     return keys;
   }
-  const D = 8000;
   const TRACKS = {
-    ...breath(D, 2, .022),
+    ...breath(2, .022),
     ...blinks([3010, [4420, 'double'], 6180, 7560]),
     look: looks([10, 9], [[800, -12, 5], [1700, -9, -11], [3000, 16, -1], [3900, 13, 11], [4900, 0, 6], [6050, -15, 8], [6950, 10, 9]]),
     brows: [[0, BROWS.smug], [1580, BROWS.smug], [1760, BROWS.up, 'back'], [2850, BROWS.up], [3080, BROWS.smug, 'back'], [4800, BROWS.smug], [4990, BROWS.oneUp, 'back'], [5850, BROWS.oneUp], [6100, BROWS.smug]],
@@ -78,14 +71,23 @@
     'body.rot': [[0, 0], [950, 0], [1500, -1.2], [1850, -1.2], [2450, -2.4], [3150, -2.4], [3850, 1.6], [5050, 1.6], [5700, .4], [6200, .4], [7000, 0]],
     'body.x': [[0, 0], [950, 0], [1500, -2], [3150, -4], [3850, 3], [5050, 3], [5700, 0]],
     'body.sq': [[0, 0], [1780, 0], [1980, .018, 'out'], [2900, .018], [3200, 0], [7150, 0], [7350, -.014], [7800, 0]],
-    'cable+wind': cyc(D, 2000, 300, [5, 2], .5),
+    'cable+wind': cyc(2000, 300, [5, 2], .5),
   };
-  const CH = {};
-  for (const [name, keys] of Object.entries(TRACKS)) {
-    const [base, label] = name.split('+'), ks = keys.map(([t, v, e]) => [t, v, e || 'io']).sort((a, b) => a[0] - b[0]);
-    CH[base] ||= { base: null, adds: [] };
-    if (label) CH[base].adds.push(ks); else CH[base].base = ks;
+  function compile(tracks) {
+    const ch = {};
+    for (const [name, keys] of Object.entries(tracks)) {
+      const [base, label] = name.split('+'), ks = keys.map(([t, v, e]) => [t, v, e || 'io']).sort((a, b) => a[0] - b[0]);
+      ch[base] ||= { base: null, adds: [] };
+      if (label) ch[base].adds.push(ks); else ch[base].base = ks;
+    }
+    return ch;
   }
+  // A coach on the rig: rest values, clip, cable, and the shape the mouth opens to while they talk. John is the plain one.
+  const JOHN = {
+    id: 'j', def: DEF, ch: compile(TRACKS), len: 1, capMax: 23, lidRest: 8, talk: ['mouth', MOUTH.o],
+    cable: [[256, 126, 0], [256, 96, .08], [262, 78, .22], [286, 70, .42], [314, 61, .68], [330, 74, .84], [352, 60, 1]],
+  };
+  let C = JOHN, t0 = 0;   // the coach on the couch, and the time their clip started
 
   // ---------- evaluator ----------
   function sample(keys, t) {
@@ -95,31 +97,20 @@
     const a = keys[i - 1], b = keys[i], u = EASE[b[2]]((t - a[0]) / (b[0] - a[0]));
     return typeof a[1] === 'number' ? a[1] + (b[1] - a[1]) * u : a[1].map((x, j) => x + (b[1][j] - x) * u);
   }
-  const M = { to: null, from: null, at: -1e9, shown: null };
-  const TALK = { from: 0, until: -1 };   // virtual-time window in which John is saying his bubble   // held mood: target name, values when it changed, when
-  function pose(t) {
-    const raw = t;
-    t = ((t % D) + D) % D;
-    const v = {};
-    for (const name in DEF) {
-      const c = CH[name];
-      let x = c && c.base ? sample(c.base, t) : DEF[name];
+  const TALK = { from: 0, until: -1 };   // the time in which the coach is saying a bubble
+  function pose(raw) {
+    const t = (((raw - t0) / C.len) % D + D) % D, v = { t };
+    for (const name in C.def) {
+      const c = C.ch[name];
+      let x = c && c.base ? sample(c.base, t) : C.def[name];
       if (c) for (const add of c.adds) { const y = sample(add, t); x = typeof x === 'number' ? x + y : x.map((p, j) => p + y[j]); }
       v[name] = x;
     }
-    // blend toward the held mood (or back to the idle clip) over 420 ms
-    const u = EASE.out3(Math.min(1, Math.max(0, (raw - M.at) / 420))), tgt = M.to && MOODS[M.to];
-    for (const k of ['lids', 'brows', 'mouth']) {
-      const from = M.from ? M.from[k] : v[k], to = tgt ? tgt[k] : v[k];
-      v[k] = from.map((x, j) => x + (to[j] - x) * u);
-    }
-    if (u >= 1 && !tgt) M.from = null;
-    M.shown = { lids: v.lids, brows: v.brows, mouth: v.mouth };
-    // talking: while his bubble fills, the mouth flaps toward the open "o" in uneven syllables
+    // talking: while the bubble fills, the mouth flaps toward its open shape in uneven syllables
     if (raw > TALK.from && raw < TALK.until) {
       const k = raw - TALK.from, env = Math.min(1, k / 120, (TALK.until - raw) / 160);
-      const syl = Math.abs(Math.sin(k / 82)) * (0.55 + 0.45 * Math.sin(k / 247 + 1)) * env;
-      v.mouth = v.mouth.map((x, j) => x + (MOUTH.o[j] - x) * syl * 0.85);
+      const syl = Math.abs(Math.sin(k / 82)) * (0.55 + 0.45 * Math.sin(k / 247 + 1)) * env, [part, open] = C.talk;
+      v[part] = v[part].map((x, j) => x + (open[j] - x) * syl * 0.85);
       v['mouth.s'] = [v['mouth.s'][0], v['mouth.s'][1] * (1 + 0.12 * syl)];
     }
     return v;
@@ -147,7 +138,8 @@
     return { tip: b.at(352, 60), face: f, mouth: f, eyeL: lookTarget(v, EYE.L), eyeR: lookTarget(v, EYE.R) };
   }
   const S = { t: 0, st: {} };
-  { const T = targets(0); for (const k in SPRINGS) S.st[k] = { p: T[k].slice(), v: [0, 0] }; }
+  const settle = () => { const T = targets(S.t); for (const k in SPRINGS) S.st[k] = { p: T[k].slice(), v: [0, 0] }; };
+  settle();
   function step() {
     S.t += DT;
     const T = targets(S.t), h = DT / 1000;
@@ -158,38 +150,50 @@
   }
   const clampLen = (x, y, max) => { const d = Math.hypot(x, y); return d > max ? [x * max / d, y * max / d] : [x, y]; };
 
-  // ---------- the rig: the couch-smug.svg scene, John's parts as separate nodes ----------
+  // ---------- the rig: the scene of the still picture, the coach's parts as separate nodes ----------
   const SHELL = '#FF5B3A', SHADE = '#D43D22', INK = '#1D1B38', PAPER = '#FFF9F2';
-  const BROW = 'M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z';
-  const stick = s => `<g id="j-stick-${s}"><circle r="54" fill="${PAPER}"/>`
-    + `<g id="j-cap-${s}"><circle r="27" fill="${INK}"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="${PAPER}"/></g>`
-    + `<path id="j-lid-${s}" fill="${SHELL}"/><path id="j-lowlid-${s}" fill="${SHELL}"/>`
-    + `<path id="j-lidline-${s}" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>`
-    + `<circle r="57" fill="none" stroke="${SHADE}" stroke-width="9"/></g>`;
-  box.insertAdjacentHTML('beforeend', `<svg viewBox="0 108 512 384" aria-hidden="true" focusable="false">
+  Object.assign(JOHN, {
+    shell: SHELL, shade: SHADE, ink: INK, well: PAPER,
+    brow: 'M-46,-13 C-46,-21 -40,-26 -32,-26 L32,-26 C40,-26 46,-21 46,-13 L46,20 L-46,20 Z',
+    path: 'M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z',
+    details: `<path fill="${SHADE}" stroke="${SHADE}" stroke-width="6" stroke-linejoin="round" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z"/><circle cx="410" cy="298" r="13" fill="#FFC531"/><circle cx="438" cy="270" r="13" fill="#FFC531"/>`,
+    cap: `<circle r="27" fill="${INK}"/><circle r="16" fill="#3B3866"/><circle cx="-9" cy="-9" r="5.5" fill="${PAPER}"/>`,
+  });
+  /** One coach's scene. What a coach does not name is John's; ids start with the coach's id. */
+  function scene(o) {
+    const id = n => `id="${o.id}-${n}"`, line = o.line || o.ink, below = o.mouthShadow || o.shade;
+    const stick = s => `<g ${id('stick-' + s)}>${o.clipEyes ? `<clipPath ${id('well-' + s)}><circle r="55"/></clipPath><g clip-path="url(#${o.id}-well-${s})">` : '<g>'}<circle r="54" fill="${o.well}"/>`
+      + `<g ${id('cap-' + s)}>${o.cap}</g>`
+      + `<path ${id('lid-' + s)} fill="${o.lid || o.shell}"/><path ${id('lowlid-' + s)} fill="${o.shell}"/>`
+      + `<path ${id('lidline-' + s)} fill="none" stroke="${line}" stroke-width="${o.lineWidth || 7}" stroke-linecap="round"/></g>`
+      + `<circle r="57" fill="none" stroke="${o.shade}" stroke-width="9"/>${o.lash || ''}</g>`.replace('ID', `${o.id}-lash-${s}`);
+    return `<svg viewBox="0 108 512 384" aria-hidden="true" focusable="false">
 <g transform="translate(256,478)"><rect x="-196" y="-12" width="30" height="14" rx="4" fill="#175A63"/><rect x="166" y="-12" width="30" height="14" rx="4" fill="#175A63"/><rect x="-200" y="-236" width="400" height="200" rx="44" fill="#1F7781"/><rect x="-212" y="-100" width="424" height="90" rx="22" fill="#2E9CA3"/><rect x="-240" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/><rect x="164" y="-150" width="76" height="140" rx="34" fill="#2E9CA3"/></g>
 <rect x="-46" y="-46" width="92" height="92" rx="22" transform="translate(378,330) rotate(14)" fill="#FFC531"/>
-<ellipse cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/>
-<g transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)"><g id="j-pivot">
-<path id="j-cable" fill="none" stroke="${SHADE}" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
-<path id="j-brow-left" fill="${SHADE}" d="${BROW}"/><path id="j-brow-right" fill="${SHADE}" d="${BROW}"/>
-<path fill="${SHELL}" d="M256,122 L350,122 C424,122 462,152 470,214 C477,270 494,330 482,382 C473,420 428,430 402,404 C380,382 372,350 322,350 L190,350 C140,350 132,382 110,404 C84,430 39,420 30,382 C18,330 35,270 42,214 C50,152 88,122 162,122 Z"/>
-<path fill="${SHADE}" stroke="${SHADE}" stroke-width="6" stroke-linejoin="round" d="M70,274 h14 v-14 h16 v14 h14 v16 h-14 v14 h-16 v-14 h-14 Z"/>
-<circle cx="410" cy="298" r="13" fill="#FFC531"/><circle cx="438" cy="270" r="13" fill="#FFC531"/>
+<ellipse cx="226" cy="382" rx="128" ry="10" fill="#1F7781"/><g ${id('fx-back')}></g>
+<g transform="translate(226,262) rotate(-7) scale(0.66) translate(-256,-262)"><g ${id('pivot')}>${o.back || ''}
+<path ${id('cable')} fill="none" stroke="${o.shade}" stroke-width="${o.cableWidth || 9}" stroke-linecap="round" stroke-linejoin="round"${o.noCable ? ' display="none"' : ''}/>${o.tip || ''}
+<path ${id('brow-left')} fill="${o.shade}" d="${o.brow}"/><path ${id('brow-right')} fill="${o.shade}" d="${o.brow}"/>
+<path fill="${o.shell}" d="${o.path}"${o.outline ? ` stroke="${o.outline}" stroke-width="14" stroke-linejoin="round"` : ''}/>
+${o.details}
 ${stick('left')}${stick('right')}
-<g id="j-mouth"><path id="j-mouth-shadow" transform="translate(0,9)" fill="${SHADE}" stroke="${SHADE}" stroke-width="8" stroke-linejoin="round"/>
-<path id="j-mouth-dimple" d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/>
-<path id="j-mouth-shape" fill="${INK}" stroke="${INK}" stroke-width="8" stroke-linejoin="round"/></g>
-</g></g></svg>`);
-  const $ = id => document.getElementById('j-' + id), f = n => Math.round(n * 100) / 100;
+<g ${id('mouth')}>${o.mouth || `<path ${id('mouth-shadow')} transform="translate(0,9)" fill="${below}" stroke="${below}" stroke-width="8" stroke-linejoin="round"/>
+<path ${id('mouth-dimple')} d="M41,-33 C51,-32 58,-25 59,-14" fill="none" stroke="${o.ink}" stroke-width="7" stroke-linecap="round" stroke-opacity="0"/>
+<path ${id('mouth-shape')} fill="${o.ink}" stroke="${o.mouthLine || o.ink}" stroke-width="8" stroke-linejoin="round"/>${o.fangs || ''}`}</g>
+${o.front || ''}</g></g><g ${id('fx')}></g></svg>`;
+  }
+  const build = o => { box.insertAdjacentHTML('beforeend', scene(o)); o.svg = box.lastElementChild; };
+  build(JOHN);
+  const $ = id => document.getElementById(C.id + '-' + id), f = n => Math.round(n * 100) / 100;
   const set = (id, a, val) => $(id).setAttribute(a, val);
 
+  /** n joined curves from the flat numbers a, starting at o. */
+  const curves = (a, o, n) => { let d = `M${f(a[o])},${f(a[o + 1])}`; for (let i = 0; i < n; i++) { const j = o + 2 + i * 6; d += ` C${f(a[j])},${f(a[j + 1])} ${f(a[j + 2])},${f(a[j + 3])} ${f(a[j + 4])},${f(a[j + 5])}`; } return d; };
   function lidEdge(yl, yr, sag) {
     const R = 54; yl = Math.max(-R, Math.min(R, yl)); yr = Math.max(-R, Math.min(R, yr));
     const xl = -Math.sqrt(R * R - yl * yl), xr = Math.sqrt(R * R - yr * yr);
-    return { yl, yr, xr, curve: `C${f(.4 * xr)},${f(yr + sag)} ${f(.4 * xl)},${f(yl + sag)} ${f(xl)},${f(yl)}` };
+    return { yl, yr, xl, xr, sag, curve: `C${f(.4 * xr)},${f(yr + sag)} ${f(.4 * xl)},${f(yl + sag)} ${f(xl)},${f(yl)}` };
   }
-  const CABLE = [[256, 126, 0], [256, 96, .08], [262, 78, .22], [286, 70, .42], [314, 61, .68], [330, 74, .84], [352, 60, 1]];
   function apply(v) {
     const b = bodyXf(v), st = S.st;
     set('pivot', 'transform', `translate(${f(256 + v['body.x'])},424) rotate(${f(v['body.rot'])}) scale(${f(b.sx * 1000) / 1000},${f(b.sy * 1000) / 1000}) translate(-256,-424)`);
@@ -198,26 +202,28 @@ ${stick('left')}${stick('right')}
       return clampLen((dx * b.c + dy * b.s) / b.sx, (-dx * b.s + dy * b.c) / b.sy, max);
     };
     const tip = local('tip', [352, 60], 1, 46), fd = local('face', [256, 230], .55, 9), md = local('mouth', [256, 230], .6, 12);
-    const co = [tip[0] + v.cable[0], tip[1] + v.cable[1]], P = CABLE.map(([x, y, w]) => `${f(x + co[0] * w)},${f(y + co[1] * w)}`);
+    const co = [tip[0] + v.cable[0], tip[1] + v.cable[1]], P = C.cable.map(([x, y, w]) => `${f(x + co[0] * w)},${f(y + co[1] * w)}`);
     set('cable', 'd', `M${P[0]} C${P[1]} ${P[2]} ${P[3]} C${P[4]} ${P[5]} ${P[6]}`);
 
     // gaze: the keyed look, blended toward the spring-smoothed cursor look by W
     const k = v.look, mixLook = p => [k[0] + (p[0] - k[0]) * W, k[1] + (p[1] - k[1]) * W];
-    const cl = clampLen(...mixLook(st.eyeL.p), 23), cr = clampLen(...mixLook(st.eyeR.p), 23);
+    const cs = v['cap.s'], reach = C.capMax + (1 - cs) * 27, rest = C.def.look, ax = v.face[0], ay = v.face[1];
+    const cl = clampLen(...mixLook(st.eyeL.p), reach), cr = clampLen(...mixLook(st.eyeR.p), reach);
     const avg = [(cl[0] + cr[0]) / 2, (cl[1] + cr[1]) / 2];
-    const face = [fd[0] + .2 * (avg[0] - 10), fd[1] + .14 * (avg[1] - 9)], mface = [md[0] + .26 * (avg[0] - 10), md[1] + .14 * (avg[1] - 9)];
+    const face = [ax + fd[0] + .2 * (avg[0] - rest[0]), ay + fd[1] + .14 * (avg[1] - rest[1])], mface = [ax + md[0] + .26 * (avg[0] - rest[0]), ay + md[1] + .14 * (avg[1] - rest[1])];
 
     const blink = v.blink, L = v.lids, mix = (a, m) => a + (m - a) * blink;
     const eye = (side, cx, cap, o) => {
       set('stick-' + side, 'transform', `translate(${f(cx + face[0])},${f(206 + face[1])}) scale(${f(1 + .05 * blink)},${f(1 - .09 * blink)})`);
-      set('cap-' + side, 'transform', `translate(${f(cap[0])},${f(cap[1])})`);
-      const g = .35 * (cap[1] - 8);   // the upper lid rides the gaze
+      set('cap-' + side, 'transform', `translate(${f(cap[0])},${f(cap[1])}) scale(${f(cs)})`);
+      const g = .35 * (cap[1] - C.lidRest);   // the upper lid rides the gaze
       const u = [mix(L[o] + g, 10), mix(L[o + 1] + g, 10), mix(L[o + 2], 10)], lo = [mix(L[o + 3], 10), mix(L[o + 4], 10), mix(L[o + 5], 10)];
       lo[0] = Math.max(lo[0], u[0]); lo[1] = Math.max(lo[1], u[1]);
       const U = lidEdge(...u), Wd = lidEdge(...lo);
       set('lid-' + side, 'd', `M-60,-60 L60,-60 L60,${f(U.yr)} L${f(U.xr)},${f(U.yr)} ${U.curve} L-60,${f(U.yl)} Z`);
       set('lowlid-' + side, 'd', `M-60,60 L60,60 L60,${f(Wd.yr)} L${f(Wd.xr)},${f(Wd.yr)} ${Wd.curve} L-60,${f(Wd.yl)} Z`);
       set('lidline-' + side, 'd', `M${f(U.xr)},${f(U.yr)} ${U.curve}`);
+      if (C.eye) C.eye(set, side, U);
     };
     eye('left', 186, cl, 0); eye('right', 326, cr, 6);
 
@@ -225,16 +231,18 @@ ${stick('left')}${stick('right')}
     set('brow-left', 'transform', `translate(${f(186 + B[0] + face[0] * .5)},${f(117 + B[1] + face[1] * .5)}) rotate(${f(B[2])})`);
     set('brow-right', 'transform', `translate(${f(326 + B[3] + face[0] * .5)},${f(117 + B[4] + face[1] * .5)}) rotate(${f(B[5])})`);
 
-    const m = v.mouth, mp = v['mouth.pos'], ms = v['mouth.s'];
-    let d = `M${f(m[0])},${f(m[1])}`;
-    for (let i = 0; i < 4; i++) { const j = 2 + i * 6; d += ` C${f(m[j])},${f(m[j + 1])} ${f(m[j + 2])},${f(m[j + 3])} ${f(m[j + 4])},${f(m[j + 5])}`; }
+    const mp = v['mouth.pos'], ms = v['mouth.s'];
     set('mouth', 'transform', `translate(${f(256 + mface[0] + mp[0])},${f(300 + mface[1] + mp[1])}) scale(${f(ms[0])},${f(ms[1])})`);
-    set('mouth-shape', 'd', d + ' Z'); set('mouth-shadow', 'd', d + ' Z'); set('mouth-dimple', 'stroke-opacity', f(m[26]));
+    if (!C.mouth) {
+      const m = v.mouth, d = curves(m, 0, 4) + ' Z';
+      set('mouth-shape', 'd', d); set('mouth-shadow', 'd', d); set('mouth-dimple', 'stroke-opacity', f(m[26] || 0));
+    }
+    if (C.draw) C.draw(set, v, co, $);
   }
   apply(pose(0));
   box.classList.add('live');   // CSS now shows the rig instead of the picture (unless reduced motion)
 
-  // ---------- loop: only while motion is allowed, the tab is visible and John is on screen ----------
+  // ---------- loop: only while motion is allowed, the tab is visible and the coach is on screen ----------
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   let onScreen = true, running = false, raf = 0, vt = 0, last = 0;
   function tick(now) {
@@ -256,16 +264,33 @@ ${stick('left')}${stick('right')}
   if ('IntersectionObserver' in window) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; update(); }).observe(box);
   update();
 
-  // the page's tone switch: hold a mood's face over the idle clip; the static picture swaps for no-motion visitors
-  const pic = box.querySelector('img');
-  window.johnMood = name => {
-    const to = MOODS[name] ? name : null;
-    if (pic) pic.src = `assets/art/couch-${to || 'smug'}.svg`;
-    M.from = M.shown; M.to = to; M.at = vt;
-    if (!running) apply(pose(vt + 1000));
-  };
+  // the page's coach picker. The page has set the still picture already; the rig follows when its coach is ready.
+  const pic = box.querySelector('img'), rigs = { john: JOHN };
+  let wanted = 'john', loading;
+  const load = () => loading ||= import('./coaches.js')
+    .then(m => { Object.assign(rigs, m.default({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, compile, curves, f })); show(); },
+      () => { loading = null; });   // offline: the still picture stays
+  function show() {
+    const next = rigs[wanted];
+    if (!next) {   // keep the coach who is there until the new picture can be shown
+      if (!still.matches) load();
+      pic.decode().catch(() => {}).then(() => { if (C !== rigs[wanted]) box.classList.remove('live'); });
+      return;
+    }
+    if (next !== C) {
+      C.svg.style.display = 'none';
+      C = next; t0 = vt;
+      if (C.svg) C.svg.style.display = ''; else build(C);
+      settle(); apply(pose(vt));
+    }
+    box.classList.add('live');
+  }
+  still.addEventListener('change', show);
+  window.coachShow = name => { wanted = name; show(); };
+  const picker = document.querySelector('.coaches');
+  if (picker) for (const e of ['pointerover', 'focusin']) picker.addEventListener(e, () => { if (!still.matches) load(); }, { once: true });
   // the page's bubble: talk for ms milliseconds (nothing moves for no-motion visitors)
-  window.johnTalk = ms => { TALK.from = vt; TALK.until = vt + ms; };
+  window.coachTalk = ms => { TALK.from = vt; TALK.until = vt + ms; };
 
   // eyes follow a real mouse only (touch and pen keep the idle loop)
   addEventListener('pointermove', e => {
