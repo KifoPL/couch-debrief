@@ -97,7 +97,7 @@
     const a = keys[i - 1], b = keys[i], u = EASE[b[2]]((t - a[0]) / (b[0] - a[0]));
     return typeof a[1] === 'number' ? a[1] + (b[1] - a[1]) * u : a[1].map((x, j) => x + (b[1][j] - x) * u);
   }
-  const TALK = { from: 0, until: -1 };   // the time in which the coach is saying a bubble
+  const TALK = { from: 0, until: -1, ends: 0 };   // the time in which the coach is saying a bubble; ends is on the real clock
   function pose(raw) {
     const t = (((raw - t0) / C.len) % D + D) % D, v = { t };
     for (const name in C.def) {
@@ -247,6 +247,7 @@ ${o.front || ''}</g></g><g ${id('fx')}></g></svg>`;
   let onScreen = true, running = false, raf = 0, vt = 0, last = 0;
   function tick(now) {
     vt += Math.min(100, now - last); last = now;
+    if (vt < TALK.until) TALK.until = Math.min(TALK.until, vt + TALK.ends - now);   // the words went on while the rig stood still (hidden tab)
     const since = now - lastMove, w = since < 1000 ? 1 : Math.max(0, 1 - (since - 1000) / 550);
     W = w * w * (3 - 2 * w);
     while (S.t + DT <= vt) step();
@@ -266,10 +267,10 @@ ${o.front || ''}</g></g><g ${id('fx')}></g></svg>`;
 
   // the page's coach picker. The page has set the still picture already; the rig follows when its coach is ready.
   const pic = box.querySelector('img'), rigs = { john: JOHN };
-  let wanted = 'john', loading;
-  const load = () => loading ||= import('./coaches.js')
+  let wanted = 'john', loading, failed = 0;
+  const load = () => loading ||= import('./coaches.js' + (failed ? `?again=${failed}` : ''))   // browsers remember a failed address
     .then(m => { Object.assign(rigs, m.default({ DEF, LIDS, BROWS, MOUTH, JOHN, nums, breath, blinks, looks, compile, curves, f })); show(); },
-      () => { loading = null; });   // offline: the still picture stays
+      () => { loading = null; failed++; });   // offline: the still picture stays, the next pick tries again
   function show() {
     const next = rigs[wanted];
     if (!next) {   // keep the coach who is there until the new picture can be shown
@@ -290,7 +291,7 @@ ${o.front || ''}</g></g><g ${id('fx')}></g></svg>`;
   const picker = document.querySelector('.coaches');
   if (picker) for (const e of ['pointerover', 'focusin']) picker.addEventListener(e, () => { if (!still.matches) load(); }, { once: true });
   // the page's bubble: talk for ms milliseconds (nothing moves for no-motion visitors)
-  window.coachTalk = ms => { TALK.from = vt; TALK.until = vt + ms; };
+  window.coachTalk = ms => { TALK.from = vt; TALK.until = vt + ms; TALK.ends = performance.now() + ms; };
 
   // eyes follow a real mouse only (touch and pen keep the idle loop)
   addEventListener('pointermove', e => {
