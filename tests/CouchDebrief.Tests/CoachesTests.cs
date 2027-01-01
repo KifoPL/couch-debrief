@@ -241,11 +241,13 @@ public sealed class CoachesTests : IDisposable
     public void The_voices_say_what_was_decided()
     {
         string Of(CoachId c) => CoachPrompt.Manner(c, CoachPrompt.Moment.Fix);
-        Assert.All(["never sarcastic", "never a roast", "No pet names, no diminutives", "never a list of mistakes"], w => Assert.Contains(w, Of(CoachId.Marzipan)));
-        Assert.All(["few words", "yeah, bro, okay, alright and sure"], w => Assert.Contains(w, Of(CoachId.Jason)));
-        Assert.All(["drag queen diva", "Slay and yas queen", "not in every line"], w => Assert.Contains(w, Of(CoachId.Vanessa)));
-        Assert.All(["act like you don't care", "small teasing", "the care slips out"], w => Assert.Contains(w, Of(CoachId.Yuki)));
-        Assert.All(["solo queue", "no mercy", "never the person"], w => Assert.Contains(w, Of(CoachId.Tm8)));
+        Assert.All(["Candy-sweet", "mean every word", "never sarcastic", "never a roast", "never laughing at them", "No pet names, no diminutives", "never a list of mistakes"], w => Assert.Contains(w, Of(CoachId.Marzipan)));
+        Assert.All(["few words", "nonchalant", "never flirty", "yeah, bro, okay, alright and sure"], w => Assert.Contains(w, Of(CoachId.Jason)));
+        Assert.All(["most popular girl in school", "a young woman", "Slay and yas queen", "not in every line"], w => Assert.Contains(w, Of(CoachId.Vanessa)));
+        Assert.All(["act like you don't care", "small teasing", "the care slips out", "end in a full stop"], w => Assert.Contains(w, Of(CoachId.Yuki)));
+        Assert.All(["solo queue", "no mercy", "never the person", "roasts with a grin", "never creepy"], w => Assert.Contains(w, Of(CoachId.Tm8)));
+        Assert.All(Enum.GetValues<CoachPrompt.Moment>(), m => Assert.Contains("never creepy", CoachPrompt.Manner(CoachId.Tm8, m)));
+        Assert.DoesNotContain("drag", Of(CoachId.Vanessa), StringComparison.OrdinalIgnoreCase); // a woman, as decided on 2027-01-01
     }
 
     [Fact]
