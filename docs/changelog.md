@@ -9,6 +9,14 @@ use the app. Download any release from the
 summary, then "### Added", "### Changed" and "### Fixed" lists in plain words for players. CI publishes that
 section as the GitHub release notes. -->
 
+## [0.6.1] - 2027-01-01
+
+Five of the six coaches sound much more like themselves.
+
+### Changed
+- Marzipan is sweeter and always sincere, Jason is more laid-back and says less, Vanessa is the catty most popular
+  girl in school, Yuki is huffier, and Tm8 is a cocky charmer who roasts with a grin. John is the same as before (#134).
+
 ## [0.6.0] - 2026-12-31
 
 You can talk to your coach now, and there are six of them to pick from.
