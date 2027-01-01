@@ -205,7 +205,7 @@ public class StreamTalkTests
 
     // ---- How often ----
 
-    [Theory, InlineData(false, 12), InlineData(true, 2)]
+    [Theory, InlineData(false, 12), InlineData(true, 5)]
     public Task Updates_are_grouped(bool running, int most) => Ui(() =>
     {
         var n = new Night(running);
@@ -280,13 +280,14 @@ public class StreamTalkTests
     // ---- While Rocket League runs ----
 
     [Fact]
-    public Task While_the_game_runs_an_answer_grows_and_a_take_comes_whole() => Ui(() =>
+    public Task While_the_game_runs_a_take_and_an_answer_grow() => Ui(() =>
     {
         var n = new Night();
         n.Takes[0].Says("Call it before");
         var take = n.Bubble<TalkTake>();
-        Assert.Equal(("", "John is watching the replay…", false, false), Look(take));
-        n.Go(15); n.Takes[0].Says("Call it before you go"); n.Go(15); // its pieces still count against the silence
+        Assert.Equal(("Call it", "", false, false), Look(take)); // no bar
+        n.Go(15); n.Takes[0].Says("Call it before you go"); n.Go(15); // its pieces count against the silence
+        Assert.Equal("Call it before you", take.Text);
         n.Takes[0].Ends("Call it before you go.");
         Assert.Equal("Call it before you go.", take.Text);
 
@@ -344,7 +345,7 @@ public class StreamTalkTests
     });
 
     [Fact]
-    public Task A_take_on_screen_stands_still_when_the_game_starts_and_then_comes_whole() => Ui(() =>
+    public Task A_take_on_screen_goes_on_when_the_game_starts() => Ui(() =>
     {
         var n = new Night(running: false);
         var ai = n.Save();
@@ -352,14 +353,14 @@ public class StreamTalkTests
         var take = n.Bubble<TalkTake>();
         n.Vm.GameRunning = true; Pump();
         n.Go(1); ai.Says("Call it before you go"); n.Go(1);
-        Assert.Equal(("Call it", "", false, false), Look(take));
+        Assert.Equal(("Call it before you", "", false, false), Look(take));
         ai.Ends("Call it before you go.");
         Assert.Contains(take, n.Vm.Talk);
         Assert.Equal(("Call it before you go.", "", true, false), Look(take));
     });
 
     [Theory, InlineData(false), InlineData(true)]
-    public Task A_summary_on_screen_stays_when_the_game_starts_and_is_kept_when_it_is_whole(bool fails) => Ui(() =>
+    public Task A_summary_on_screen_goes_on_when_the_game_starts_and_is_kept_when_it_is_whole(bool fails) => Ui(() =>
     {
         var n = new Night(running: false);
         var ai = n.Sums[0];
@@ -370,12 +371,12 @@ public class StreamTalkTests
         n.Vm.GameRunning = true; Pump();
         n.Go(1); ai.Says("One win, no losses, good"); n.Go(1);
         Assert.Contains(sum, n.Vm.Talk);
-        Assert.Equal(("One win", "", false, false), Look(sum));
+        Assert.Equal(("One win, no losses", "", false, false), Look(sum));
         Assert.Equal((when, record, false, false), (sum.When, sum.Record, n.Vm.HasSummary, sum.CanShare));
         if (fails)
         {
             ai.Fails(TakeState.RateLimited);
-            Assert.Equal(("One win", "The AI says too many requests.", "Try now"), (sum.Text, sum.Note, sum.Action));
+            Assert.Equal(("One win, no losses", "The AI says too many requests.", "Try now"), (sum.Text, sum.Note, sum.Action));
             Assert.Null(Assert.Single(n.Words.Sessions()).Summary);
             n.Vm.RunTalkActionCommand.Execute(sum); Pump();
             Assert.Equal(("", "John is going over tonight…"), (sum.Text, sum.Note));
@@ -613,7 +614,7 @@ public class StreamTalkTests
     public Task Words_go_at_once_when_it_is_asked_again_while_pending() => Ui(() =>
     {
         var n = new Night();
-        n.Vm.GameRunning = false; Pump(); // its take first: words of a take show only while the game is closed
+        n.Vm.GameRunning = false; Pump(); // its take first, then the summary
         n.Takes[0].Says("Call it before");
         var take = n.Bubble<TalkTake>();
         Assert.Equal("Call it", take.Text);

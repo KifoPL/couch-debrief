@@ -507,7 +507,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             var take = await Listen((soFar, stop) => AskCoach(game, soFar, stop), text =>
             {
-                if (GameRunning || ask != entry.Asks) return; // nobody asked for it, and he may be in a match: then it comes whole
+                if (ask != entry.Asks) return;
                 Grow(entry, entry.SoFar = CoachPrompt.SoFar(text), entry.TakeNote);
             }, ct);
             if (ask != entry.Asks) return;
@@ -1029,7 +1029,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             var take = await Listen((soFar, stop) => AskSession(asked.Numbers, soFar, stop), text =>
             {
-                if (GameRunning || asked != _summing && asked != _late) return; // as in AskTake
+                if (asked != _summing && asked != _late) return;
                 Grow(asked.Session.Start, asked.SoFar = CoachPrompt.SoFar(text), SummaryLineFor(TakeState.Pending, ""));
             }, ct);
             SetSummary(asked, TakeState.Ready, take);
