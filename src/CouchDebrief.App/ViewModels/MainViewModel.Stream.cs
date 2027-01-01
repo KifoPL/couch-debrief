@@ -8,8 +8,8 @@ public partial class MainViewModel
 {
     /// <summary>A reply that keeps moving still ends here.</summary>
     public static readonly TimeSpan LongestReply = TimeSpan.FromMinutes(2);
-    /// <summary>The time between two changes of a growing bubble: about 12 a second, and 2 a second while Rocket League runs.</summary>
-    TimeSpan GrowsEvery => TimeSpan.FromMilliseconds(GameRunning ? 500 : 85);
+    /// <summary>The time between two changes of a growing bubble: about 12 a second, and 5 a second while Rocket League runs (a take is there in a second or two).</summary>
+    TimeSpan GrowsEvery => TimeSpan.FromMilliseconds(GameRunning ? 200 : 85);
     /// <summary>Times the pieces of a reply; tests bring their own.</summary>
     internal TimeProvider Time { get; init; } = TimeProvider.System;
 

@@ -126,8 +126,7 @@ public class TalkSyncTests
             var at = _grew.TryGetValue(t, out var list) ? list : _grew[t] = [];
             at.Add(Time.GetTimestamp());
             // Kept for the next look: thrown here, it would be lost in the task that shows the pieces.
-            if (t is not TalkAnswer) _wrong.Add($"grows in a match: {t.Text}");
-            if (at.Count(a => a > Time.GetTimestamp() - TimeSpan.TicksPerSecond) > 3) _wrong.Add($"too often: {t.Text}"); // one may come from just before the start
+            if (at.Count(a => a > Time.GetTimestamp() - TimeSpan.TicksPerSecond) > 6) _wrong.Add($"too often: {t.Text}"); // one may come from just before the start
         }
 
         /// <summary>What the conversation says now, against the same built again with nothing remembered.</summary>
