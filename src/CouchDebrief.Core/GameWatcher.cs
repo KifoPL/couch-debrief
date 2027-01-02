@@ -74,10 +74,14 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
         if (appeared) ReplayAppeared?.Invoke(path, written!.Value);
     }
 
+    /// <summary>The game wrote it in this run. Steam puts an account's old replays back as new files with their old write time: those are not news,
+    /// the next scan reads them.</summary>
+    bool IsNew(FileInfo f) => f.CreationTimeUtc >= _sinceUtc && f.LastWriteTimeUtc >= _sinceUtc;
+
     /// <summary>When the file was last written; null when it is not there or was made before the game started.</summary>
     DateTime? WrittenIfNew(string path)
     {
-        try { return new FileInfo(path) is { Exists: true } f && f.CreationTimeUtc >= _sinceUtc ? f.LastWriteTimeUtc : null; }
+        try { return new FileInfo(path) is { Exists: true } f && IsNew(f) ? f.LastWriteTimeUtc : null; }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
@@ -97,7 +101,7 @@ public sealed class GameWatcher(GameDefinition game, Func<bool>? isRunning = nul
             try
             {
                 var info = new FileInfo(file);
-                if (!info.Exists || _seen.Contains(file) || info.CreationTimeUtc < _sinceUtc) { Drop(file); continue; }
+                if (!info.Exists || _seen.Contains(file) || !IsNew(info)) { Drop(file); continue; }
                 settled = nowUtc - info.LastWriteTimeUtc >= _settle;
             }
             catch (IOException) { } // still locked by the game: try again later

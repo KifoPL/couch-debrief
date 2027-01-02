@@ -154,13 +154,15 @@ public class TalkSyncTests
     public Task A_take_that_comes_after_its_game_left_the_list_is_shown_at_once() => Ui(() =>
     {
         var n = new Night();
+        n.Started = n.Clock.AddMinutes(-20);
         n.Vm.GameRunning = true;
         n.Save();
         Night.Pop(n.Reads).SetResult(n.Played()); n.Pump();
         n.Vm.GameRunning = false; n.Pump();
-        n.Clock = n.Clock.AddMinutes(2);
+        n.Started = n.Clock = n.Clock.AddMinutes(2);
         n.Vm.GameRunning = true; n.Pump();
         n.Save(); // drops the last session from the list
+        n.Vm.OpenPiles(); // and folds it in the conversation
         n.Complete.Add("Late, but here.");
         Night.Pop(n.Takes).SetResult("Late, but here."); n.Pump();
         Assert.Contains(n.Vm.Talk.OfType<TalkTake>(), t => t is { Ready: true, Text: "Late, but here." });
@@ -171,6 +173,7 @@ public class TalkSyncTests
     public Task A_recount_puts_overtime_on_takes_of_games_no_longer_listed() => Ui(() =>
     {
         var n = new Night();
+        n.Vm.OpenPiles();
         Assert.DoesNotContain(n.Vm.Talk.OfType<TalkTake>(), t => t.Label!.Overtime);
         foreach (var g in n.History.AllGames()) n.History.Add(g with { Overtime = true }, Dashboard.PlayedAt(g)!.Value);
         n.Vm.Refresh(); n.Vm.ShowRecounted(); // as the app does after a recount
@@ -183,6 +186,7 @@ public class TalkSyncTests
     {
         var n = new Night();
         void Boom(object? s, System.ComponentModel.PropertyChangedEventArgs e) { if (e.PropertyName == nameof(ReplayEntry.TakeState)) throw new InvalidOperationException("boom"); }
+        n.Started = n.Clock.AddMinutes(-20);
         n.Vm.GameRunning = true;
         n.Save();
         Night.Pop(n.Reads).SetResult(n.Played()); n.Pump();

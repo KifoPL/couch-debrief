@@ -188,8 +188,8 @@ public class CoachTakeTests
     }
 
     [Theory]
-    [InlineData(true, "proud", "On your 20:24 win, 3–1.")]
-    [InlineData(false, "unimpressed", "On your 20:24 loss, 1–3.")]
+    [InlineData(true, "proud", "On your 20:18 win, 3–1.")]
+    [InlineData(false, "unimpressed", "On your 20:18 loss, 1–3.")]
     public async Task The_take_holds_johns_bubble_for_45_minutes(bool win, string pose, string note)
     {
         var now = Now;

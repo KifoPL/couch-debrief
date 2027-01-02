@@ -319,7 +319,7 @@ public class FairVerdictTests
         {
             Vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
             {
-                History = history, Clock = () => night.Clock, Debriefs = new InMemoryDebriefStore(),
+                History = history, Clock = () => night.Clock, GameStartedAt = DashboardFixture.Started(Dashboard.PlayedAt(games[0])!.Value.AddMinutes(-10)), Debriefs = new InMemoryDebriefStore(),
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games.Single(g => g.File == path)),
                 AskCoach = (_, _, _) => Task.FromResult("Take."),
                 AskSession = (s, _, _) => { night.Asked.Add(s); return Task.FromResult("Summary."); },
@@ -633,7 +633,7 @@ public class FairVerdictTests
     {
         var history = GameHistory.InMemory();
         var game = T(10, false, dc: 2, missed: 6, shots: 2);
-        var vm = new MainViewModel(new Settings()) { History = history, Clock = () => Now, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game) };
+        var vm = new MainViewModel(new Settings()) { History = history, Clock = () => Now, GameStartedAt = () => Now.AddMinutes(-41), Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game) };
         vm.GameRunning = true;
         await vm.OnReplaySaved(game.File);
         vm.GameRunning = false;

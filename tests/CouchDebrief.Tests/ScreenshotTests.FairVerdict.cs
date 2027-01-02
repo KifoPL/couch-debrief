@@ -19,7 +19,7 @@ public partial class ScreenshotTests
             history.Add(DashboardFixture.Game(Now.AddDays(-3 - i).AddHours(-4), win: false, dc: 5, missed: 9), Now.AddDays(-3 - i).AddHours(-4).ToUniversalTime());
         var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
         {
-            History = history, Clock = () => clock, GameRunning = true, PlaySessions = [new(Now.AddMinutes(-41), Now)],
+            History = history, Clock = () => clock, GameStartedAt = () => Now.AddMinutes(-41), GameRunning = true, PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game), AskCoach = (_, _, _) => Task.FromResult(take),
             AskSession = (_, _, _) => Task.FromResult(take),
         };

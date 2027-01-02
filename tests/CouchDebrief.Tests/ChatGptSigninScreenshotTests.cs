@@ -124,7 +124,7 @@ public class ChatGptSigninScreenshotTests
                 var game = DashboardFixture.Game(new(2026, 12, 17, 20, 24, 0), win: false, dc: 4);
                 var vm = new MainViewModel(state == TakeState.NoKey ? SavedPlanOff : Saved)
                 {
-                    History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
+                    History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameStartedAt = () => now.AddMinutes(-41), GameRunning = true,
                     PlaySessions = [new(now.AddMinutes(-41), now)],
                     Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game),
                     AskCoach = (_, _, _) => throw new CoachTakeException(state),

@@ -376,7 +376,7 @@ public class PlayerPickerTests
         var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
         var vm = new MainViewModel(new Settings())
         {
-            History = history, GameRunning = true, Debriefs = new InMemoryDebriefStore(),
+            History = history, GameStartedAt = () => new(2026, 12, 17, 19, 50, 0), GameRunning = true, Debriefs = new InMemoryDebriefStore(),
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game with { PlayerId = "old" }),
         };
         await vm.OnReplaySaved("live.replay");
@@ -471,7 +471,7 @@ public class PlayerPickerTests
         var game = DashboardFixture.Game(new DateTime(2026, 12, 17, 20, 0, 0), win: true);
         var vm = new MainViewModel(new Settings())
         {
-            History = history, GameRunning = true, Debriefs = new InMemoryDebriefStore(),
+            History = history, GameStartedAt = () => new(2026, 12, 17, 19, 50, 0), GameRunning = true, Debriefs = new InMemoryDebriefStore(),
             // the old player won this one; the new player is not in it
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(history.PlayerId == "old" ? game with { PlayerId = "old" } : null),
         };

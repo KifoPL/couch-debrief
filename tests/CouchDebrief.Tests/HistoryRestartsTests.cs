@@ -99,7 +99,7 @@ public class HistoryRestartsTests
     static Run PlayedTonight(bool key = true, bool summaryFails = false)
     {
         var run = NewRun();
-        var vm = Launch(run, running: true, key: key, summaryFails: summaryFails);
+        var vm = Launch(run, running: true, key: key, gameStartedAt: Now.AddMinutes(-41), summaryFails: summaryFails);
         for (var i = 0; i < 3; i++) Save(run, vm, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
         Close(vm);
         return run;
@@ -250,7 +250,7 @@ public class HistoryRestartsTests
     {
         var run = NewRun();
         var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay", LengthSeconds = Tonight[0].Game.LengthSeconds + 3 };
-        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
+        var vm = Launch(run, running: true, gameStartedAt: Now.AddMinutes(-41), games: p => p == "copy" ? copy : Tonight[int.Parse(p)].Game);
         Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
         Save(run, vm, "1", Dashboard.PlayedAt(Tonight[1].Game)!.Value);
         Save(run, vm, "copy", Now.AddMinutes(-2));
@@ -279,7 +279,7 @@ public class HistoryRestartsTests
     {
         var run = NewRun();
         var copy = Tonight[0].Game with { File = "B1A2C3D4E5F60718293A4B5C6D7E8F90.replay" };
-        var vm = Launch(run, running: true, games: p => p == "copy" ? copy : Tonights(p));
+        var vm = Launch(run, running: true, gameStartedAt: Now.AddMinutes(-41), games: p => p == "copy" ? copy : Tonights(p));
         Save(run, vm, "0", Dashboard.PlayedAt(Tonight[0].Game)!.Value);
         Assert.Equal("20:07", vm.Replays[0].Time);
 
@@ -444,7 +444,7 @@ public class HistoryRestartsTests
     {
         var run = NewRun();
         var last = new TaskCompletionSource<RocketLeagueMetrics?>();
-        var vm = Launch(run, running: true, analyze: p => p == "2" ? last.Task : null);
+        var vm = Launch(run, running: true, gameStartedAt: Now.AddMinutes(-41), analyze: p => p == "2" ? last.Task : null);
         for (var i = 0; i < 2; i++) Save(run, vm, i.ToString(), Dashboard.PlayedAt(Tonight[i].Game)!.Value);
 
         run.Clock = Dashboard.PlayedAt(Tonight[2].Game)!.Value;

@@ -126,12 +126,11 @@ public sealed class TwoViewsTests : IDisposable
         var before = vm.Talk.OfType<TalkTake>().ToList();
         Assert.Equal(["20:05", "20:14", "20:26"], before.Select(t => t.Label!.When));
         Ask(vm, OnMe);
-        vm.Replays.Remove(vm.Replays.Single(r => r.Game == Tonight[1])); // so it comes in as a new one
-        Save(vm, "1");
+        Save(vm, "now");
         Settle(w);
         var places = Places(w);
         Assert.Same(vm.Talk[^1], places[^1].Item);
-        Assert.Equal(Tonight[1], Assert.IsType<TalkTake>(places[^1].Item).Entry.Game);
+        Assert.Equal(vm.Latest, Assert.IsType<TalkTake>(places[^1].Item).Entry);
         Assert.Equal(places.Select(p => p.Item.At), places.Select(p => p.Item.At).Order());
         for (var i = 1; i < places.Count; i++) Assert.True(places[i].Top >= places[i - 1].Bottom);
         Assert.Contains(places, p => p.Item is TalkQuestion);
@@ -262,6 +261,8 @@ public sealed class TwoViewsTests : IDisposable
         Ask(vm, "one");
         Ask(vm, "two");
         Assert.Equal([0, 1], asked);
+        Assert.Equal(["one", "two"], vm.Talk.OfType<TalkQuestion>().Select(t => t.Text));
+        vm.OpenPiles(); // the old one is in its own session
         Assert.Equal(["An old one?", "one", "two"], vm.Talk.OfType<TalkQuestion>().Select(t => t.Text));
     });
 
@@ -408,8 +409,9 @@ public sealed class TwoViewsTests : IDisposable
         var words = new InMemoryDebriefStore();
         for (var i = 0; i < questions; i++) words.Save(new QuestionDebrief(Now.AddDays(-1).AddMinutes(i), $"Question {i}?", string.Join(" ", Enumerable.Repeat($"Answer {i}.", 1 + i % 5 * 9))));
         var vm = One(Game(Now.AddMinutes(-8), true, "3-1"), words);
+        vm.OpenPiles();
         var w = Open(vm);
-        Assert.Equal(Math.Min(40, 2 * questions + 1), vm.Talk.Count(t => t is not (TalkDay or TalkNow)));
+        Assert.Equal(Math.Min(40, 2 * questions + 1), vm.Talk.Count(t => t is not (TalkDay or TalkNow or TalkSession)));
         var view = Thread_(w);
         Assert.True(view.Offset.Y >= view.Extent.Height - view.Viewport.Height - 2); // it opens at the newest
         view.Offset = view.Offset.WithY(view.Extent.Height / 2);
@@ -491,7 +493,7 @@ public sealed class TwoViewsTests : IDisposable
         var goals = Tonight[^1];
         var vm = new MainViewModel(error switch { TakeState.Failed => WithKey, TakeState.NoKey => new Settings { SaveReminderAsked = true }, _ => new Settings { UseCopilot = true, CopilotTokenProtected = "x", SaveReminderAsked = true } })
         {
-            History = GameHistory.InMemory(), Clock = () => Now, GameStartedAt = () => Now.AddMinutes(-20), GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(goals),
+            History = GameHistory.InMemory(), Clock = () => Now, GameStartedAt = () => Now.AddHours(-1), GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(goals),
             AskCoach = (_, _, _) => throw new CoachTakeException(error), AskSession = (_, _, _) => Task.FromResult("A loss."),
         };
         vm.Refresh();

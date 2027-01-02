@@ -336,7 +336,7 @@ public class AskJohnTests
         Assert.Equal(["Thu 12-17 20:26", "Thu 12-17 20:14", "Thu 12-17 20:05"], session.Select(g => (string?)g!["played"])); // with the day: they may be older
         Assert.All(t.Vm.Replays[0].ConcededRows.Take(3), r => Assert.True(r.CanShow));
 
-        await t.Vm.OnReplaySaved("0");
+        await t.Vm.OnReplaySaved("now");
         Assert.False(t.Vm.LastSession);
         Assert.Single(t.Vm.Facts().Session);
     }

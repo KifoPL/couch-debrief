@@ -21,7 +21,9 @@ public sealed record MatchLabel(string Text, int? Team, bool Overtime, string Wh
 public abstract partial class TalkItem(object key, DateTime at) : ObservableObject
 {
     public object Key => key;
-    public DateTime At => at;
+    public virtual DateTime At => at;
+    /// <summary>It belongs to an earlier session: grey.</summary>
+    [ObservableProperty] public partial bool Old { get; set; }
     /// <summary>The newest one: the coach sits next to it, and its links show.</summary>
     [ObservableProperty] public partial bool Last { get; set; }
     /// <summary>His words, also while they are still coming or when they broke off.</summary>
@@ -56,6 +58,9 @@ public sealed class TalkNow() : TalkItem("now", DateTime.MaxValue);
 public sealed partial class TalkTake(ReplayEntry entry) : TalkItem(entry, entry.Saved)
 {
     public ReplayEntry Entry => entry;
+    public override DateTime At => entry.Played;
+    /// <summary>A replay saved late went in between older ones.</summary>
+    [ObservableProperty] public partial bool JustAdded { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLabel))] public partial MatchLabel? Label { get; set; }
     public bool HasLabel => Label is not null;
     [ObservableProperty] public partial bool ShowsVerdict { get; set; }
@@ -98,7 +103,7 @@ public partial class MainViewModel
     [RelayCommand] void ToggleView() => DashboardOpen = !DashboardOpen;
     [RelayCommand] void ShowDashboard() => DashboardOpen = true;
 
-    public bool NoGamesYet => !AnyGames && !Talk.OfType<TalkTake>().Any();
+    public bool NoGamesYet => !AnyGames && !_all.OfType<TalkTake>().Any();
     /// <summary>Nothing said yet: he is in the middle, large.</summary>
     public bool TalkEmpty => Talk.All(t => t is TalkNow or TalkDay);
     /// <summary>A goal has one line here; the rest of it is on the dashboard.</summary>
@@ -126,7 +131,7 @@ public partial class MainViewModel
     void BuildTalk()
     {
         var now = Clock();
-        var old = Talk.ToDictionary(t => t.Key);
+        var old = _all.ToDictionary(t => t.Key); // also what is folded away
         T Keep<T>(object key, Func<T> make) where T : TalkItem => old.GetValueOrDefault(key) as T ?? make();
         var all = new List<TalkItem>();
         TalkTake Take(ReplayEntry e) => Keep(e, () =>
@@ -143,11 +148,19 @@ public partial class MainViewModel
         foreach (var e in Replays.Reverse()) // the newest is on top there
         {
             if (e.Duplicate) continue;
-            if (e.Game?.File is { } file) _told[file] = e;
+            if ((e.Game?.File ?? e.Path) is { } key) _told[key] = e; // still being read, it has only its path
             if (e.Game is not null && e.TakeState == TakeState.None && !e.Reading) continue; // on the dashboard, without words of his
             all.Add(ShowTake(Take(e), null));
         }
+        foreach (var (path, e) in _told.Where(t => t.Value.Game is { } g && !t.Key.Equals(g.File, StringComparison.OrdinalIgnoreCase)).ToList())
+        {
+            _told.Remove(path);
+            _told[e.Game!.File] = e;
+        }
         var listed = Replays.Select(r => r.Game?.File).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // He is still reading or writing about a game that left the list, or the AI broke off: its bubble stays in its session. One that only waits for a key or a download goes.
+        foreach (var (file, e) in _told.Where(t => (t.Value.Reading || t.Value.TakeState is not (TakeState.None or TakeState.Ready or TakeState.NoKey or TakeState.NoRuntime)) && !Replays.Contains(t.Value)))
+            if (listed.Add(file)) all.Add(ShowTake(Take(e), null));
         var before = Debriefs.Games().Where(d => d.Take is not null && !listed.Contains(d.File)).TakeLast(TalkLength).ToList();
         List<string> files = [.. before.Select(d => d.File)];
         if (_found.Changes != History.Changes || !files.SequenceEqual(_found.Files)) _found = (History.Changes, files, History.Find(files));
@@ -185,16 +198,21 @@ public partial class MainViewModel
             all.Add(Say(Keep((turn, "answer"), () => new TalkAnswer(turn)), turn.State, turn.Answer, turn.Note, turn.SoFar));
         }
 
-        all = [.. all.OrderBy(t => t.At).TakeLast(TalkLength)];
+        // What was said last stays, in the order it was played: a game saved late was just said.
+        all = [.. all.OrderBy(t => t is TalkTake { Entry.Saved: var at } ? at : t.At).TakeLast(TalkLength).OrderBy(t => t.At)];
+        MarkLate(all);
         // His usual line shows when nothing was said for 45 minutes, or not yet in the session that just started.
         var last = all.LastOrDefault();
-        var fresh = last is not null && (last is TalkAnswer { Ready: false } || now - last.At < TakeHold)
-                    && (last is TalkTake { Entry: var newest } ? !LastSession && Replays.Contains(newest) : !(GameRunning && last.At <= SessionStart));
+        // A take counts from when he said it: the match can be from long before, when its replay was saved late.
+        var fresh = last is not null && (last is TalkAnswer { Ready: false } || now - (last is TalkTake { Entry.Saved: var said } ? said : last.At) < TakeHold)
+                    && (last is TalkTake { Entry: var newest } ? !LastSession && Replays.Contains(newest) && !(GameRunning && last.At < SessionStart) : !(GameRunning && last.At <= SessionStart));
         // An answer that was coming in when this game started stays the last thing, also once it is complete: the line stands above its question.
         var carried = GameRunning && last?.At <= SessionStart && Turn is { } asked && last.Key.Equals((asked, "answer"));
+        List<TalkItem> carriedOver = carried ? all[^2..] : [];
         if (!fresh || JohnUpdates && last is not TalkAnswer) all.Insert(carried ? all.Count - 2 : all.Count, SayNow(Keep("now", () => new TalkNow())));
 
-        Show(WithDays(all, now, day => Keep(("day", day), () => new TalkDay(day))));
+        _all = all;
+        Show(Fold(all, carriedOver, now, day => Talk.OfType<TalkDay>().FirstOrDefault(d => d.At == day) ?? new TalkDay(day)));
         foreach (var n in (string[])[nameof(NoGamesYet), nameof(TalkEmpty), nameof(GoalLineShows), nameof(GoalLine), nameof(CoachFirst), nameof(SwitchName)]) OnPropertyChanged(n);
         LayoutChanged();
     }
@@ -217,7 +235,7 @@ public partial class MainViewModel
     /// <summary>The wait before the next try counts down every second, also while a game runs: only its line.</summary>
     void NoteInTalk(ReplayEntry e)
     {
-        if (Talk.OfType<TalkTake>().FirstOrDefault(t => t.Entry == e) is { Ready: false } t && Needs(e) != TakeState.NoRuntime) t.Note = e.TakeNote;
+        if (_all.OfType<TalkTake>().FirstOrDefault(t => t.Entry == e) is { Ready: false } t && Needs(e) != TakeState.NoRuntime) t.Note = e.TakeNote;
     }
 
     /// <summary>A take that was refused, with Copilot's files gone since: asking again needs those first.</summary>
@@ -256,7 +274,7 @@ public partial class MainViewModel
     {
         foreach (var t in shown)
         {
-            t.Last = t == shown[^1];
+            t.Last = t == shown[^1] && !t.Old;
             if (t is not TalkTake k) continue;
             k.ShowsVerdict = t.Last && k.Ready && k.Entry.HasVs;
             k.LinksBelow = t.Last && (k.CanShare || k.HasGoals);
@@ -269,7 +287,7 @@ public partial class MainViewModel
             if (Talk.IndexOf(shown[i]) is >= 0 and var at) Talk.Move(at, i); else Talk.Insert(i, shown[i]);
         }
 
-        var said = shown.Where(t => t is { Ready: true } and not (TalkNow or TalkDay or TalkQuestion)).Select(t => t.Key).ToHashSet();
+        var said = _all.Where(t => t is { Ready: true } and not (TalkNow or TalkDay or TalkQuestion)).Select(t => t.Key).ToHashSet();
         HasNews = !TalkShows && (HasNews || !said.IsSubsetOf(_seen));
         if (TalkShows) _seen = said;
     }

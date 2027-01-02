@@ -621,7 +621,7 @@ public static class ReplayAnalyzer
         return new RocketLeagueMetrics
         {
             File = file,
-            Date = Str(props, "Date"),
+            Date = ReplayDate.Local(Str(props, "Date"), ReplayDate.Epoch(props), TimeZoneInfo.Local),
             Map = Str(props, "MapName"),
             TeamSize = props.TryGetProperty("TeamSize", out var ts) ? ts.GetInt32() : null,
             Me = myName,

@@ -69,6 +69,7 @@ public class StillInGameTests
                 {
                     "take" => new MainViewModel(WithKey)
                     {
+                        Clock = () => AskFixture.Now, GameStartedAt = () => AskFixture.Now.AddMinutes(-49),
                         Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
                         AskCoach = (_, _, _) => new TaskCompletionSource<string>().Task,
                     },
@@ -149,7 +150,7 @@ public class StillInGameTests
         AllThere(w, "the game started");
 
         Away(w);
-        var saving = vm.OnReplaySaved("1"); // a new line while the game runs
+        var saving = vm.OnReplaySaved("now"); // a new line while the game runs
         while (!saving.IsCompleted) Frames(w, 5);
         Frames(w, ms);
         Back(w);
@@ -181,7 +182,7 @@ public class StillInGameTests
                     "bar" => GoalFixture.Running(played: 15, ask: (_, _) => new TaskCompletionSource<string>().Task),
                     "error" => new MainViewModel(WithKey)
                     {
-                        Clock = () => AskFixture.Now, Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
+                        Clock = () => AskFixture.Now, GameStartedAt = () => AskFixture.Now.AddMinutes(-49), Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
                         AskCoach = (_, _, _) => Task.FromException<string>(new CoachTakeException(TakeState.Failed)),
                     },
                     _ => AskFixture.Vm(running: running, settings: WithKey with { SaveReminder = true }, pump: () => Dispatcher.UIThread.RunJobs()),

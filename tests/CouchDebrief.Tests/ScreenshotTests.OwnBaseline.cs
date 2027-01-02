@@ -38,7 +38,7 @@ public partial class ScreenshotTests
         var clock = Now;
         var vm = new MainViewModel((key ? new Settings { AiModel = "x", AiKeyProtected = "x" } : new Settings()) with { Coach = coach })
         {
-            History = PastGames(past), Clock = () => clock, PlaySessions = [new(Now.AddMinutes(-41), Now)],
+            History = PastGames(past), Clock = () => clock, GameStartedAt = () => Now.AddMinutes(-41), PlaySessions = [new(Now.AddMinutes(-41), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Session3[int.Parse(path)].Game),
             AskCoach = (game, _, _) => Task.FromResult(Session3.Single(t => t.Game == game).Take),
             // John's canned summary has to agree with the night it sums up.

@@ -128,9 +128,13 @@ sealed class FakeReplay(int teamSize = 2)
         return this;
     }
 
+    /// <summary>The header's date, and its match start in seconds since 1970 (UTC; rrrocket writes 64-bit numbers as text).</summary>
+    public FakeReplay Dated(string date, long? matchStartEpoch = null) { (_date, _epoch) = (date, matchStartEpoch?.ToString(System.Globalization.CultureInfo.InvariantCulture)); return this; }
+    string? _date, _epoch;
+
     public JsonElement Build() => JsonSerializer.SerializeToElement(new
     {
-        properties = new { TeamSize = teamSize, PlayerStats = _stats, Goals = _goals },
+        properties = new { TeamSize = teamSize, PlayerStats = _stats, Goals = _goals, Date = _date ?? "", MatchStartEpoch = _epoch ?? "0" },
         objects = Objects,
         network_frames = new { frames = _frames },
     });

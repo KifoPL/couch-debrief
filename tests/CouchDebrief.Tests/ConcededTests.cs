@@ -238,7 +238,7 @@ public class ConcededTests
 
     static MainViewModel Vm(Func<RocketLeagueMetrics> game) => new(new Settings())
     {
-        History = GameHistory.InMemory(), Clock = () => GoalFixture.Now, GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game()),
+        History = GameHistory.InMemory(), Clock = () => GoalFixture.Now, GameStartedAt = () => GoalFixture.Now.AddMinutes(-41), GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(game()),
     };
 
     [Fact]

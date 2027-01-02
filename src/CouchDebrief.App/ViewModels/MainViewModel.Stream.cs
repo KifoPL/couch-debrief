@@ -49,7 +49,7 @@ public partial class MainViewModel
     /// <summary>The next words of a reply go into its bubble, and nothing else changes.</summary>
     void Grow(object key, string words, string waiting)
     {
-        if (Talk.FirstOrDefault(t => t.Key.Equals(key)) is { Ready: false } t) Words(t, words, waiting);
+        if (_all.FirstOrDefault(t => t.Key.Equals(key)) is { Ready: false } t) Words(t, words, waiting);
     }
 
     /// <summary>Unfinished words take the place of the waiting line; a screen reader keeps that line until they are complete.</summary>

@@ -9,7 +9,8 @@ namespace CouchDebrief.App.ViewModels;
 
 public partial class ReplayEntry(string time, string title) : ObservableObject
 {
-    public string Time { get; } = time;
+    /// <summary>When the match was played; until the replay is read, when it was saved.</summary>
+    [ObservableProperty] public partial string Time { get; set; } = time;
     [ObservableProperty] public partial string Title { get; set; } = title;
     [ObservableProperty] public partial string Details { get; set; } = "Reading the replay…";
     [ObservableProperty] public partial bool IsWin { get; set; }
@@ -20,6 +21,8 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
 
     /// <summary>When the replay was saved; the take holds his face, and keeps his usual line away, for a while after this.</summary>
     public DateTime Saved { get; init; }
+    /// <summary>When the match was played, so a replay saved late takes its place among the others; until it is read, when it was saved.</summary>
+    public DateTime Played => Game is { } g && Dashboard.PlayedAt(g) is { } played ? played : Saved;
     /// <summary>The replay file, so it can be read again for a newly picked player.</summary>
     public string? Path { get; init; }
     /// <summary>Put back from the history rather than read live, so it follows the history when old games are counted again.</summary>
@@ -173,7 +176,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         : Settings.UseCopilot ? string.IsNullOrEmpty(Settings.CopilotTokenProtected)
         : string.IsNullOrEmpty(Settings.AiKeyProtected) || string.IsNullOrWhiteSpace(Settings.AiModel);
 
-    public string Status => (GameRunning, LastSession ? 0 : Replays.Count(r => !r.Duplicate)) switch
+    public string Status => (GameRunning, LastSession ? 0 : Replays.Count(r => r.Game is { } g ? OfSession(g) : r.Reading)) switch // the games of the record, and the one being read
     {
         // a replay saved after the game closed: he has the notepad out, so the line says so
         (false, _) when Latest is { Reading: true } or { TakeState: TakeState.Pending } => $"{Settings.CoachFirst} is taking notes.",
@@ -547,7 +550,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     /// no longer on the list.</summary>
     void AskOnce(ReplayEntry entry, TakeState state)
     {
-        if (Replays.TakeWhile(r => r != entry).Any(r => r.TakeState == state)) { SetTake(entry, TakeState.None); return; }
+        // The game saved last is the one he talks about, also when it was played before others on the list.
+        if (entry != Latest && Replays.TakeWhile(r => r != entry).Append(Latest).Any(r => r?.TakeState == state)) { SetTake(entry, TakeState.None); return; }
         foreach (var r in Replays.Where(r => r != entry && r.TakeState == state)) SetTake(r, TakeState.None);
         SetTake(entry, state);
     }
@@ -593,7 +597,8 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         Restored = LastSession = false; // a restored session was the old player's: it goes, rather than being read again for the new one
         ClearTalk();
         List<ReplayEntry> tonight = restored ? [] : [.. Replays.Reverse().Where(r => r.Path is not null)]; // oldest first
-        foreach (var r in Replays) r.Asks++;
+        foreach (var r in Replays.Union(_told.Values)) r.Asks++;
+        _told.Clear();
         _summing = _late = null;
         Summary = null;
         SummaryTake = "";
@@ -668,7 +673,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
                 entry.Reading = false; // nothing left to read or ask: the notepad goes away with it
                 entry.Title = "Saved twice";
                 var at = Dashboard.PlayedAt(first);
-                var when = at is not { } t ? "" : t.Date == Clock().Date ? $"{Clock24(t)} " : $"{t.ToString("ddd", CultureInfo.InvariantCulture)} {Clock24(t)} ";
+                var when = at is not { } t ? "" : t.Date == Clock().Date ? $"{Clock24(t)} " : $"{DayAndTime(t)} ";
                 entry.Details = $"Same match as your {when}{(first.Result == "W" ? "win" : "loss")}. Counted once.";
                 if (Latest == entry) Latest = Replays.FirstOrDefault(r => r != entry && r.Game is not null);
                 OnPropertyChanged(nameof(Status));
@@ -677,6 +682,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             }
             using (Together())
             {
+                Place(entry);
                 entry.Vs = Baseline.Compare(game, History.AllGames());
                 Refresh();
                 entry.Call = GameCall.For(game, entry.Vs, FocusFor(game));
@@ -691,6 +697,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         {
             if (generation == _generation) Settled(ct);
             if (!(analysed && askTake)) entry.Reading = false;
+            OnPropertyChanged(nameof(Status)); // an old game, or one that could not be read, does not count
         }
         if (analysed && askTake)
         {
@@ -698,6 +705,16 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             entry.Reading = false;
             await asking;
         }
+    }
+
+    /// <summary>The list goes by when the matches were played, newest first: one saved late moves down to its place.</summary>
+    void Place(ReplayEntry entry)
+    {
+        entry.Time = entry.Game is { } game && !OfSession(game) ? DayAndTime(entry.Played) : Clock24(entry.Played);
+        var from = Replays.IndexOf(entry);
+        if (from < 0) return; // a new session took the list's place meanwhile
+        var to = Replays.Where((r, i) => r.Played > entry.Played || r.Played == entry.Played && i < from).Count();
+        if (to != from) Replays.Move(from, to);
     }
 
     /// <summary>The game closed while replays were still being read: once the last one is in, sum up the whole session.</summary>
@@ -789,7 +806,10 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     static string Played(TimeSpan t) => t.TotalMinutes < 60 ? $"{Math.Max(1, (int)t.TotalMinutes)} min" : CoachLine.Duration(t);
 
     /// <summary>This session's analysed games, oldest first.</summary>
-    IReadOnlyList<RocketLeagueMetrics> SessionGames() => LastSession ? [] : [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Reverse()];
+    IReadOnlyList<RocketLeagueMetrics> SessionGames() => LastSession ? [] : [.. Replays.Select(r => r.Game).OfType<RocketLeagueMetrics>().Where(OfSession).Reverse()];
+
+    /// <summary>Not a game from before this session whose replay was saved during it. A session put back from file is what the file says.</summary>
+    bool OfSession(RocketLeagueMetrics game) => Restored || LastSession || !(Dashboard.PlayedAt(game) < SessionStart);
 
     /// <summary>The call already made on a game of this session.</summary>
     GameCall? CallOf(RocketLeagueMetrics game) => Replays.FirstOrDefault(r => ReferenceEquals(r.Game, game))?.Call;
@@ -870,7 +890,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
             ShowNumbers(e, g, all);
             if (Debriefs.Game(g.File)?.Take is { } take) { e.Take = take; e.TakeState = TakeState.Ready; }
             var i = 0;
-            while (i < Replays.Count && Replays[i].Saved > at) i++; // newest first, also between games saved in this run
+            while (i < Replays.Count && Replays[i].Played > at) i++; // newest first, also between games saved in this run
             Replays.Insert(i, e);
         }
         if (Replays.Count > 0 && (Latest is null || Replays[0].Saved > Latest.Saved)) Latest = Replays[0];
@@ -902,6 +922,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     }
 
     /// <summary>Times on cards: always 24-hour with a colon, whatever the machine's time separator.</summary>
+    static string DayAndTime(DateTime t) => $"{t.ToString("ddd", CultureInfo.InvariantCulture)} {Clock24(t)}";
     static string Clock24(DateTime t) => t.ToString("HH':'mm", CultureInfo.InvariantCulture);
 
     /// <summary>A replay file's full path (App: in the watched folder), so a game put back on the list can be read again.</summary>

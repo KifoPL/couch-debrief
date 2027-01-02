@@ -380,7 +380,7 @@ public class SettingsSectionsTests
     {
         var vm = new MainViewModel(AskFixture.WithKey with { ReplayFolderOverride = ScreenshotTests.FakeReplayFolder, PlayerId = "k", PlayerName = AskFixture.Name })
         {
-            GameRunning = true, Clock = () => AskFixture.Now, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Tonight[0]),
+            Clock = () => AskFixture.Now, GameStartedAt = () => AskFixture.Now.AddMinutes(-49), GameRunning = true, Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Tonight[0]),
             AskCoach = (_, _, _) => where == "take" ? throw new CoachTakeException(TakeState.BadKey) : Task.FromResult("Nice."),
             AskSession = (_, _, _) => where == "summary" ? throw new CoachTakeException(TakeState.BadKey) : Task.FromResult("Nice."),
         };

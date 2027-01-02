@@ -16,7 +16,7 @@ static class ReportedGames
         var at = saved.AddSeconds(-length);
         return new()
         {
-            File = $"{at:yyyyMMddHHmmss}.replay", Date = at.ToString("yyyy-MM-dd HH-mm-ss"), Map = "Stadium_P", Me = "me",
+            File = $"{at:yyyyMMddHHmmss}.replay", Date = saved.ToString("yyyy-MM-dd HH-mm-ss"), Map = "Stadium_P", Me = "me",
             Result = win ? "W" : "L", Score = score, LengthSeconds = length, TeamSize = 2, MyTeam = 0, Conceded = [],
             Players = new Dictionary<string, IReadOnlyDictionary<string, double>>
             {
@@ -64,7 +64,7 @@ static class ReportedGames
         vm.GameRunning = true;
         foreach (var g in Tonight)
         {
-            clock = Dashboard.PlayedAt(g)!.Value.AddSeconds(g.LengthSeconds);
+            clock = Dashboard.PlayedAt(g)!.Value;
             await vm.OnReplaySaved(g.File);
         }
         clock = Day.AddHours(18).AddMinutes(5);

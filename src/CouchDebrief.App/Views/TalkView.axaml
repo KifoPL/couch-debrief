@@ -60,6 +60,35 @@
         <Style Selector="Border.verdict TextBlock"><Setter Property="FontSize" Value="13" /><Setter Property="FontWeight" Value="SemiBold" /><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
         <Style Selector="Border.verdict.better"><Setter Property="BorderBrush" Value="{StaticResource WinBrush}" /></Style>
         <Style Selector="Border.verdict.better TextBlock"><Setter Property="Foreground" Value="{StaticResource WinBrush}" /></Style>
+        <!-- An earlier session: outlines in place of cushions, quiet words. The result stays in the label's words. -->
+        <Style Selector="Grid.said.old Border.bubble"><Setter Property="Background" Value="Transparent" /><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="Padding" Value="17,11,17,13" /></Style>
+        <Style Selector="Grid.said.old TextBlock.words"><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="Grid.said.old Border.match"><Setter Property="Background" Value="{StaticResource PlayerBrush}" /></Style>
+        <Style Selector="Grid.said.old Border.match TextBlock, Grid.said.old Border.fact TextBlock"><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="Grid.said.old Border.fact"><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /></Style>
+        <Style Selector="Border.asked.old"><Setter Property="Background" Value="Transparent" /></Style>
+        <Style Selector="Border.asked.old TextBlock"><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
+        <Style Selector="Path.turn">
+            <Setter Property="Data" Value="M0,0 L4,4 L0,8" /><Setter Property="Stroke" Value="{StaticResource MutedTextBrush}" /><Setter Property="StrokeThickness" Value="1.75" />
+            <Setter Property="StrokeLineCap" Value="Round" /><Setter Property="StrokeJoin" Value="Round" /><Setter Property="Width" Value="6" /><Setter Property="Height" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="RenderTransform" Value="rotate(0deg)" />
+        </Style>
+        <Style Selector="Path.turn.up"><Setter Property="RenderTransform" Value="rotate(-90deg)" /></Style>
+        <Style Selector="Path.turn.down"><Setter Property="RenderTransform" Value="rotate(90deg)" /></Style>
+        <!-- A whole session as one pile of bubbles. -->
+        <Style Selector="Button.pile">
+            <Setter Property="Cursor" Value="Hand" /><Setter Property="FocusAdorner" Value="{x:Null}" /><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="Margin" Value="13,0,0,0" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="top" Background="{StaticResource RoomBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="18" Padding="17,10">
+                        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="Button.pile:pointerover /template/ Border#top"><Setter Property="Background" Value="{StaticResource CushionBrush}" /></Style>
+        <Style Selector="Button.pile:focus-visible /template/ Border#top"><Setter Property="BorderBrush" Value="{StaticResource PaperBrush}" /><Setter Property="BorderThickness" Value="2" /><Setter Property="Padding" Value="16,9" /></Style>
+        <Style Selector="Border.under"><Setter Property="Height" Value="7" /><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /><Setter Property="BorderThickness" Value="1,0,1,1" /><Setter Property="CornerRadius" Value="0,0,12,12" /></Style>
         <!-- An older take keeps its links; they show under the pointer or the focus. -->
         <Style Selector="StackPanel.beside"><Setter Property="Grid.Column" Value="1" /><Setter Property="Opacity" Value="0" /></Style>
         <!-- A narrow bubble has no room for them beside the time: they take its place. -->
@@ -79,14 +108,51 @@
                             <TextBlock Classes="label" HorizontalAlignment="Center" Margin="0,8,0,0" Text="{Binding Text}" />
                         </DataTemplate>
 
+                        <!-- Above the newest pile: it stays where it is, and the sessions before open above it. -->
+                        <DataTemplate x:DataType="vm:TalkOlder">
+                            <Button Classes="quiet" HorizontalAlignment="Center" Margin="0,8,0,4" Click="OnFold" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).ToggleOlderCommand, FallbackValue={x:Null}}">
+                                <StackPanel Orientation="Horizontal" Spacing="9">
+                                    <Path Classes="turn up" Classes.down="{Binding Open}" />
+                                    <TextBlock Text="{Binding Label}" />
+                                    <Ellipse Width="8" Height="8" Fill="{StaticResource ShellBrush}" VerticalAlignment="Center" IsVisible="{Binding HasNews}" />
+                                    <TextBlock Text="{Binding News}" IsVisible="{Binding HasNews}" />
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+
+                        <DataTemplate x:DataType="vm:TalkSession">
+                            <StackPanel HorizontalAlignment="Left">
+                                <Button Classes="pile" Click="OnFold" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Name}" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).ToggleSessionCommand, FallbackValue={x:Null}}">
+                                    <!-- In a narrow pane the results go under the name. -->
+                                    <WrapPanel ItemSpacing="10" LineSpacing="6">
+                                        <Path Classes="turn" Classes.down="{Binding Open}" />
+                                        <TextBlock FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Text="{Binding Title}" />
+                                        <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Record}" />
+                                        <ItemsControl ItemsSource="{Binding Results}" IsVisible="{Binding Piled}" VerticalAlignment="Center" AutomationProperties.AccessibilityView="Raw">
+                                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="4" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:ResultDot"><Border Classes="dot" Classes.win="{Binding Win}" Width="20" Height="20"><TextBlock FontSize="11" Text="{Binding Letter}" /></Border></DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" IsVisible="{Binding HasNews}">
+                                            <Ellipse Width="8" Height="8" Fill="{StaticResource ShellBrush}" VerticalAlignment="Center" />
+                                            <TextBlock FontSize="13" FontWeight="SemiBold" Text="{Binding News}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </Button>
+                                <Border Classes="under" Margin="29,0,16,0" IsVisible="{Binding Piled}" />
+                                <Border Classes="under" Margin="45,0,32,0" IsVisible="{Binding Piled}" />
+                            </StackPanel>
+                        </DataTemplate>
+
                         <DataTemplate x:DataType="vm:TalkQuestion">
-                            <Border Background="{StaticResource PlayerBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="18" Padding="15,9" MaxWidth="460" HorizontalAlignment="Right">
+                            <Border Classes="asked" Classes.old="{Binding Old}" Background="{StaticResource PlayerBrush}" BorderBrush="{StaticResource SeamBrush}" BorderThickness="1" CornerRadius="18" Padding="15,9" MaxWidth="460" HorizontalAlignment="Right">
                                 <TextBlock TextWrapping="Wrap" LineHeight="20" Text="{Binding Text}" />
                             </Border>
                         </DataTemplate>
 
                         <DataTemplate x:DataType="vm:TalkTake">
-                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                            <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
                                 <Border Grid.Column="1" Classes="bubble">
                                     <StackPanel Spacing="8">
@@ -98,6 +164,7 @@
                                                 <Border Classes="fact" IsVisible="{Binding Label.Overtime, FallbackValue=False}" ToolTip.Tip="Overtime"><TextBlock Text="OT" AutomationProperties.Name="Overtime" /></Border>
                                                 <TextBlock Classes="muted when" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Label.When, FallbackValue=''}" IsVisible="{Binding HasLabel}" />
                                                 <TextBlock Classes="muted when" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Entry.Time}" IsVisible="{Binding !HasLabel}" />
+                                                <TextBlock Classes="when" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Text="Just added" IsVisible="{Binding JustAdded}" />
                                             </StackPanel>
                                             <StackPanel Classes="beside" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.FontSize="13" IsVisible="{Binding LinksBeside}">
                                                 <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take" CommandParameter="{Binding Entry}"
@@ -127,7 +194,7 @@
                         </DataTemplate>
 
                         <DataTemplate x:DataType="vm:TalkSummary">
-                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                            <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
                                 <Border Grid.Column="1" Classes="bubble">
                                     <StackPanel Spacing="8">
@@ -148,7 +215,7 @@
 
                         <!-- An answer, and his usual line: his words without a match. -->
                         <DataTemplate x:DataType="vm:TalkItem">
-                            <Grid Classes="said" Classes.last="{Binding Last}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                            <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Grid.ColumnSpan="2" Classes="tail up" Data="M0,14 L12,0 L24,14 Z" HorizontalAlignment="Center" Margin="0,0,0,-1" />
                                 <Path Grid.Row="1" Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,14" />
                                 <Border Grid.Row="1" Grid.Column="1" Classes="bubble">
@@ -162,6 +229,14 @@
                 </ItemsControl>
             </StackPanel>
         </ScrollViewer>
+
+        <!-- A replay saved late went to its own place, out of sight. The view shows this, in room of its own above the thread. -->
+        <Border Name="Late" Grid.Column="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="0,0,12,0" Background="{StaticResource PlayerBrush}" CornerRadius="17" Padding="16,6" IsVisible="False">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock FontSize="13" FontWeight="SemiBold" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding LateLine}" AutomationProperties.LiveSetting="Polite" />
+                <Button Classes="link" FontSize="13" Content="Show" AutomationProperties.Name="Show the added game" Command="{Binding ShowLateCommand}" />
+            </StackPanel>
+        </Border>
 
         <john:JohnView Name="John" IsVisible="{Binding TalkShows}" VerticalAlignment="Bottom" Width="168" Height="126" AutomationProperties.Name="{Binding CoachName}" AutomationProperties.HelpText="{Binding Status}"
                        Reaction="{Binding JohnReaction}" Asleep="{Binding JohnAsleep}" GameRunning="{Binding GameRunning}" Coach="{Binding Settings.Coach}" />
