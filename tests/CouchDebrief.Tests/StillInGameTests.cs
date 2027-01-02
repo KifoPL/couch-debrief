@@ -9,8 +9,9 @@ using CouchDebrief.Core;
 
 namespace CouchDebrief.Tests;
 
-/// <summary>Nothing in the coach's window moves while Rocket League runs, also with the window in front on a second monitor: a loop there costs
-/// the game frames. With the game closed John and the bars do move, so these tests see what they look for. What comes in is there at once, always. The question field has its own test
+/// <summary>What stands still while Rocket League runs, also with the window in front on a second monitor: a loop there costs the game frames. With the
+/// game closed John and the bars do move, so these tests see what they look for. What does move in a game, the coach's newest bubble, is in <see cref="CoachBubbleTests"/>.
+/// What comes in is there at once, always. The question field has its own test
 /// in <see cref="AskJohnScreenshotTests"/>.</summary>
 [Collection(HeadlessUi.Name)]
 public class StillInGameTests
@@ -62,38 +63,28 @@ public class StillInGameTests
     [Fact]
     public Task No_pending_bar_loops_while_the_game_runs() => Ui(() =>
     {
-        foreach (var what in new[] { "take", "goal", "scan" })
+        foreach (var what in new[] { "goal", "scan" })
             foreach (var running in new[] { false, true })
             {
                 var vm = what switch
                 {
-                    "take" => new MainViewModel(WithKey)
-                    {
-                        Clock = () => AskFixture.Now, GameStartedAt = () => AskFixture.Now.AddMinutes(-49),
-                        Analyze = (_, _) => Task.FromResult<RocketLeague.RocketLeagueMetrics?>(AskFixture.Tonight[0]),
-                        AskCoach = (_, _, _) => new TaskCompletionSource<string>().Task,
-                    },
                     "goal" => GoalFixture.Running(played: 15, ask: (_, _) => new TaskCompletionSource<string>().Task),
                     _ => new MainViewModel(WithKey) { Scan = (3, 40) },
                 };
                 vm.GameRunning = running;
                 vm.DashboardOpen = what == "goal"; // its verdict waits there
                 vm.Refresh();
-                if (what == "take") _ = vm.OnReplaySaved("a.replay");
                 var w = Front(vm);
-                bool Pending() => what == "take" ? vm.Newest() is TalkTake { Ready: false } : what == "goal" ? vm.GoalPending : vm.Scanning;
-                for (var i = 0; i < 200 && !Pending(); i++) { Thread.Sleep(5); Settle(w); } // the replay is read on another thread
+                bool Pending() => what == "goal" ? vm.GoalPending : vm.Scanning;
+                for (var i = 0; i < 200 && !Pending(); i++) { Thread.Sleep(5); Settle(w); }
                 Settle(w);
                 Assert.True(Pending(), what); // the line that says so stays
                 Assert.True(Loops(w) == !running, $"{what}, game running: {running}");
                 Assert.False(EmptyBar(w), what); // it would read as 0%
 
-                if (what != "take") // a game that starts or closes ends the wait for a take
-                {
-                    vm.GameRunning = !running;
-                    Settle(w);
-                    Assert.True(Loops(w) == running, $"{what}, then game running: {!running}");
-                }
+                vm.GameRunning = !running;
+                Settle(w);
+                Assert.True(Loops(w) == running, $"{what}, then game running: {!running}");
                 w.Close();
             }
     });

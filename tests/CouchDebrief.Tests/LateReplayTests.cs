@@ -153,7 +153,7 @@ public class LateReplayTests
         for (var i = 0; i < 500 && !bubble.Ready; i++) await Task.Delay(5);
         vm.ToggleSessionCommand.Execute(pile);
         Assert.Contains(bubble, vm.Talk);
-        Assert.Equal(("All of it.", true, false, true), (bubble.Text, bubble.Ready, bubble.Moves, bubble.Old));
+        Assert.Equal(("All of it.", true, false, true), (bubble.Text, bubble.Ready, bubble.Typing, bubble.Old));
     });
 
     /// <summary>The app was started after the first match: Windows says when Rocket League started, so that match is of this session.</summary>

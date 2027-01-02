@@ -248,12 +248,12 @@ public class CoachTakeTests
         while (vm.Latest!.TakeState != TakeState.Pending) await Task.Delay(5);
 
         var item = vm.Newest();
-        Assert.Equal((false, true, true, false), (item.Ready, item.Moves, item.HasBar, item.HasAction));
+        Assert.Equal((false, TalkStage.Dots, false, false), (item.Ready, item.Stage, item.ShowsNote, item.HasAction));
         Assert.Equal(("John is watching the replay…", "John is watching the replay…"), (vm.HeroNote, item.Note));
 
         answer.SetResult("Done.");
         await saving;
-        Assert.Equal((true, false, "Done."), (item.Ready, item.HasBar, item.Text));
+        Assert.Equal((true, TalkStage.None, "Done."), (item.Ready, item.Stage, item.Text));
     }
 
     [Fact]

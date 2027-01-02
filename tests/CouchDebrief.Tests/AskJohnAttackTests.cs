@@ -269,9 +269,9 @@ public class AskJohnAttackTests
         if (answers) wait.SetResult("late answer"); else wait.SetException(new CoachTakeException(TakeState.Timeout));
         Settle(w);
         var seen = w.GetVisualDescendants().OfType<TextBlock>().Any(t => t.IsEffectivelyVisible && t.Text == (answers ? "late answer" : "No answer from the AI in 20 seconds."));
-        var state = (vm.TalkOpen, seen, Box(w).IsFocused, Box(w).Text, Box(w).CaretIndex, vm.Turn!.Moves);
+        var state = (vm.TalkOpen, seen, Box(w).IsFocused, Box(w).Text, Box(w).CaretIndex);
         w.Close();
-        Assert.Equal((true, true, true, "next", 4, false), state);
+        Assert.Equal((true, true, true, "next", 4), state);
     });
 
     /// <summary>A stat that older games lack is not a 0 in "your usual loss" either: the Tonight card and his takes use it.</summary>

@@ -13,7 +13,7 @@ public class TalkSyncTests
 {
     const BindingFlags Hidden = BindingFlags.Instance | BindingFlags.NonPublic;
 
-    static string Line(TalkItem t) => string.Join(" | ", t.GetType().Name, t.At.ToString("dd HH:mm"), t.Text, t.Spoken, t.Note, t.Action, $"ready {t.Ready} last {t.Last} key {t.KeyAction} moves {t.Moves} download {(t.Downloads ? t.Percent : null)}",
+    static string Line(TalkItem t) => string.Join(" | ", t.GetType().Name, t.At.ToString("dd HH:mm"), t.Text, t.Spoken, t.Note, t.Action, $"ready {t.Ready} last {t.Last} key {t.KeyAction} stage {t.Stage} download {(t.Downloads ? t.Percent : null)}",
         t switch
         {
             TalkTake k => $"{k.Label} verdict {k.ShowsVerdict} below {k.LinksBelow} beside {k.LinksBeside} share {k.CanShare} goals {k.HasGoals}",

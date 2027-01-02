@@ -1,20 +1,21 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:CouchDebrief.App.ViewModels" xmlns:v="using:CouchDebrief.App.Views"
              xmlns:john="using:CouchDebrief.App.John" x:Class="CouchDebrief.App.Views.TalkView" x:DataType="vm:MainViewModel">
-    <!-- The coach alone, as a conversation. No text fades or hides here: a stopped animation could leave a bubble empty (see MainWindow). -->
+    <!-- The coach alone, as a conversation. No text is ever at the mercy of an animation: every control here holds the complete text at full
+         opacity, and words that come in are only drawn differently (JohnWords), so a stopped animation leaves a complete bubble (see MainWindow). -->
     <UserControl.Resources>
-        <!-- What he says, growing while it comes in; before that the pending line, and after a failure the error line with its one action. -->
+        <!-- What he says, growing while it comes in; before that the drawing of CoachBubble, and after a failure the error line with its one action. -->
         <DataTemplate x:Key="Words" x:DataType="vm:TalkItem">
             <StackPanel Spacing="8">
                 <v:JohnWords Classes="display words" Classes.coming="{Binding !Ready}" IsVisible="{Binding HasText}" v:JohnText.Text="{Binding Text}" v:JohnText.Spoken="{Binding Spoken}" />
-                <WrapPanel ItemSpacing="12" IsVisible="{Binding HasNote}">
+                <WrapPanel ItemSpacing="12" IsVisible="{Binding ShowsNote}">
                     <TextBlock Classes="muted note" Classes.quiet="{Binding Downloads}" FontFeatures="tnum" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Note}" />
                     <Button Classes="link" Click="OnPressed" Content="{Binding Action}" IsVisible="{Binding HasAction}" CommandParameter="{Binding}"
                             Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).RunTalkActionCommand, FallbackValue={x:Null}}" />
                     <Button Classes="link" Content="Use an API key" IsVisible="{Binding KeyAction}"
                             Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).UseApiKeyInsteadCommand, FallbackValue={x:Null}}" />
                 </WrapPanel>
-                <ProgressBar IsIndeterminate="{Binding Moves}" Minimum="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding HasBar}" Background="{StaticResource SeamBrush}"
-                             Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" AutomationProperties.Name="{Binding BarName}" />
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent}" IsVisible="{Binding Downloads}" Background="{StaticResource SeamBrush}"
+                             Foreground="{StaticResource ShellBrush}" Width="96" MinWidth="0" Height="3" MinHeight="3" HorizontalAlignment="Left" AutomationProperties.Name="Download" />
             </StackPanel>
         </DataTemplate>
     </UserControl.Resources>
@@ -29,7 +30,11 @@
             <Setter Property="Background" Value="{StaticResource CushionBrush}" />
             <Setter Property="CornerRadius" Value="18" />
             <Setter Property="Padding" Value="18,12,18,14" />
+            <!-- As wide as its words: a longer line under it does not pull it wider when it comes. -->
+            <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
+        <!-- A word slides in from a little left of its place. -->
+        <Style Selector="Border.bubble ContentControl"><Setter Property="ClipToBounds" Value="False" /></Style>
         <Style Selector="Grid.said"><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="MaxWidth" Value="600" /></Style>
         <!-- Where the app asks something, the answers are beside it; in a narrow pane they are under it. -->
         <Style Selector="StackPanel.answers"><Setter Property="Grid.Column" Value="1" /></Style>
@@ -42,6 +47,7 @@
         <Style Selector="Path.tail"><Setter Property="Fill" Value="{StaticResource CushionBrush}" /><Setter Property="IsVisible" Value="False" /></Style>
         <Style Selector="Path.tail.left"><Setter Property="IsVisible" Value="True" /><Setter Property="Opacity" Value="0" /></Style>
         <Style Selector="Path.tail.left.last"><Setter Property="Opacity" Value="1" /></Style>
+        <Style Selector="v|TalkView.watches ItemsControl.thread Path.tail.left.last"><Setter Property="Opacity" Value="0" /></Style>
         <Style Selector="v|TalkView.greet Path.tail"><Setter Property="IsVisible" Value="False" /></Style>
         <Style Selector="v|TalkView.greet Path.tail.up"><Setter Property="IsVisible" Value="True" /></Style>
         <Style Selector=":is(Panel).more"><Setter Property="Margin" Value="18,8,0,0" /></Style>
@@ -154,7 +160,7 @@
                         <DataTemplate x:DataType="vm:TalkTake">
                             <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
-                                <Border Grid.Column="1" Classes="bubble">
+                                <Border Grid.Column="1" Classes="bubble"><v:CoachBubble>
                                     <StackPanel Spacing="8">
                                         <Grid Classes.links="{Binding LinksBeside}" ColumnDefinitions="Auto,*" ColumnSpacing="24">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -175,10 +181,9 @@
                                         </Grid>
                                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
                                     </StackPanel>
-                                </Border>
+                                </v:CoachBubble></Border>
                                 <!-- Under the newest one only: how it compares, and what to do with it. -->
-                                <StackPanel Grid.Row="1" Grid.Column="1" Classes="more" Spacing="6">
-                                    <StackPanel.IsVisible><MultiBinding Converter="{x:Static BoolConverters.Or}"><Binding Path="ShowsVerdict" /><Binding Path="LinksBelow" /></MultiBinding></StackPanel.IsVisible>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Classes="more" Spacing="6" IsVisible="{Binding ShowsMore}">
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="{Binding ShowsVerdict}">
                                         <Border Classes="verdict" Classes.better="{Binding Entry.VerdictBetter}"><TextBlock Text="{Binding Entry.VerdictMark}" /></Border>
                                         <TextBlock Grid.Column="1" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center" Text="{Binding Entry.Verdict}" />
@@ -196,7 +201,7 @@
                         <DataTemplate x:DataType="vm:TalkSummary">
                             <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
-                                <Border Grid.Column="1" Classes="bubble">
+                                <Border Grid.Column="1" Classes="bubble"><v:CoachBubble>
                                     <StackPanel Spacing="8">
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Border Classes="fact"><TextBlock Text="{Binding When}" /></Border>
@@ -204,9 +209,8 @@
                                         </StackPanel>
                                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
                                     </StackPanel>
-                                </Border>
-                                <WrapPanel Grid.Row="1" Grid.Column="1" Classes="more" ItemSpacing="16">
-                                    <WrapPanel.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="Last" /><Binding Path="CanShare" /></MultiBinding></WrapPanel.IsVisible>
+                                </v:CoachBubble></Border>
+                                <WrapPanel Grid.Row="1" Grid.Column="1" Classes="more" ItemSpacing="16" IsVisible="{Binding ShowsMore}">
                                     <Button Classes="link" Content="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeLabel, FallbackValue=Copy}" CommandParameter="{x:Null}" AutomationProperties.Name="Copy the summary" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}" />
                                     <Button Classes="link" Content="Save as image" CommandParameter="{x:Null}" Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).SaveTakeCommand, FallbackValue={x:Null}}" />
                                 </WrapPanel>
@@ -218,15 +222,20 @@
                             <Grid Classes="said" Classes.last="{Binding Last}" Classes.old="{Binding Old}" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                                 <Path Grid.ColumnSpan="2" Classes="tail up" Data="M0,14 L12,0 L24,14 Z" HorizontalAlignment="Center" Margin="0,0,0,-1" />
                                 <Path Grid.Row="1" Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,14" />
-                                <Border Grid.Row="1" Grid.Column="1" Classes="bubble">
+                                <Border Grid.Row="1" Grid.Column="1" Classes="bubble"><v:CoachBubble>
                                     <StackPanel Spacing="8">
                                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource Words}" />
                                     </StackPanel>
-                                </Border>
+                                </v:CoachBubble></Border>
                             </Grid>
                         </DataTemplate>
                     </ItemsControl.DataTemplates>
                 </ItemsControl>
+                <!-- Under the last thing said while Rocket League runs: only his eyes. -->
+                <Grid Name="Watching" Classes="said" IsVisible="False" Margin="0,14,0,0" ColumnDefinitions="Auto,*">
+                    <Path Classes="tail left last" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,14" />
+                    <Border Grid.Column="1" Classes="bubble"><v:CoachBubble DataContext="{Binding Watch}" /></Border>
+                </Grid>
             </StackPanel>
         </ScrollViewer>
 

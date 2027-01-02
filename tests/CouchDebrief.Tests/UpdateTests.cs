@@ -104,7 +104,7 @@ public class UpdateTests
         Assert.Equal(0, github.Downloads); // nothing downloads until the click
 
         var seen = new List<(UpdateStage, string, bool)>();
-        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.UpdateProgress)) seen.Add((vm.Update, vm.Newest().Text, vm.Newest().HasBar)); };
+        vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(MainViewModel.UpdateProgress)) seen.Add((vm.Update, vm.Newest().Text, vm.Newest().Downloads)); };
         vm.Press();
         await WaitFor(() => github.Applied > 0);
 

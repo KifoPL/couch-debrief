@@ -175,8 +175,8 @@ public partial class MainViewModel
         static string In(string title) => title.Split(' ')[0] is "Last" or "Earlier" or "Yesterday" ? char.ToLowerInvariant(title[0]) + title[1..] : title; // a day's name keeps its capital
     }
 
-    /// <summary>A take or a summary he is still writing.</summary>
-    bool Coming(TalkItem t) => t is TalkTake { Entry: { Reading: true } or { TakeState: TakeState.Pending } }
+    /// <summary>A take or a summary he is still writing, or whose last words still come in.</summary>
+    bool Coming(TalkItem t) => t.Typing || t is TalkTake { Entry: { Reading: true } or { TakeState: TakeState.Pending } }
         || t is TalkSummary && _late is { State: TakeState.Pending } late && t.Key.Equals(late.Session.Start);
 
     readonly TalkOlder _olderButton = new();

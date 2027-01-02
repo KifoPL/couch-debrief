@@ -168,8 +168,8 @@ public class CopilotRuntimeTests
         await w.Save("a.replay");
         await w.Save("b.replay");
         Assert.Equal([TakeState.NoRuntime, TakeState.None], w.Main.Replays.Select(r => r.TakeState));
-        Assert.Equal(("Downloading Copilot… 42%. John's take comes right after.", true, 42, false, JohnState.Notes),
-            (w.Main.HeroNote, w.Main.Newest().Downloads, w.Main.Newest().Percent, w.Main.Newest().Moves, w.Main.JohnState));
+        Assert.Equal(("Downloading Copilot… 42%. John's take comes right after.", true, 42, TalkStage.None, JohnState.Notes),
+            (w.Main.HeroNote, w.Main.Newest().Downloads, w.Main.Newest().Percent, w.Main.Newest().Stage, w.Main.JohnState));
         w.At(RuntimeStage.Installing);
         Assert.Equal("Installing Copilot… John's take comes right after.", w.Main.HeroNote);
         Assert.Empty(w.Asked);
@@ -447,7 +447,7 @@ public class CopilotRuntimeTests
         vm.PropertyChanged += (_, e) => settings.Add(e.PropertyName);
         w.At(RuntimeStage.Downloading, 2);
         Assert.Equal([nameof(MainViewModel.HeroNote)], main); // the tray
-        Assert.Equal([nameof(TalkItem.HasNote), nameof(TalkItem.Note), nameof(TalkItem.Percent)], bubble.Order());
+        Assert.Equal([nameof(TalkItem.Note), nameof(TalkItem.Percent), nameof(TalkItem.ShowsNote)], bubble.Order());
         Assert.Equal(("Downloading Copilot… 2%", 2), (item.Note, item.Percent));
         Assert.Empty(settings);
     }

@@ -66,7 +66,7 @@ public class LastSessionTests
         Assert.Null(vm.Summary);
         Assert.Empty(vm.SummaryDots);
         Assert.False(vm.HeroShare is not null || vm.HeroTakes || vm.HeroSession);
-        Assert.True(vm.Newest() is { HasBar: false, HasAction: false });
+        Assert.True(vm.Newest() is { Downloads: false, HasAction: false });
         if (vm.GameRunning) Assert.IsType<TalkNow>(vm.Newest());
         else Assert.True(vm.Newest() is TalkNow or TalkSummary, $"{vm.Newest()}"); // never a game of that session
         Assert.DoesNotContain(vm.Talk.OfType<TalkTake>(), t => t.ShowsVerdict || t.LinksBelow);
