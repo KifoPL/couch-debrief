@@ -62,13 +62,13 @@ public partial class MainViewModel
     /// <summary>The view brings this bubble into sight.</summary>
     public event Action<TalkItem>? Reveal;
 
-    /// <summary>A game read just now, with one played after it that was saved before it: it did not come in at the end.</summary>
+    /// <summary>A game read just now that did not come in at the end: one played after it was saved before it, or it is from before this session.</summary>
     void MarkLate(List<TalkItem> all)
     {
         var takes = all.OfType<TalkTake>().ToList();
         foreach (var t in takes.Where(t => t.Entry is { FromHistory: false, Reading: false, Game: not null } && Replays.Contains(t.Entry) && _placed.Add(t.Entry)))
         {
-            if (takes.Any(o => o != t && o.Entry.Game is not null && o.At > t.At && o.Entry.Saved < t.Entry.Saved)) { t.JustAdded = true; _unseen.Add(t); }
+            if (t.At < SessionStart || takes.Any(o => o != t && o.Entry.Game is not null && o.At > t.At && o.Entry.Saved < t.Entry.Saved)) { t.JustAdded = true; _unseen.Add(t); }
             else if (_unseen.Count == 0) foreach (var o in takes) o.JustAdded = false; // the next game came in as usual
         }
         _unseen.RemoveAll(t => !takes.Contains(t));

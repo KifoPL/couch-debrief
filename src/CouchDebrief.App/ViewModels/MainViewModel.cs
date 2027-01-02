@@ -711,6 +711,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     void Place(ReplayEntry entry)
     {
         entry.Time = entry.Game is { } game && !OfSession(game) ? DayAndTime(entry.Played) : Clock24(entry.Played);
+        OnPropertyChanged(nameof(SessionHeader)); // an old game changes it
         var from = Replays.IndexOf(entry);
         if (from < 0) return; // a new session took the list's place meanwhile
         var to = Replays.Where((r, i) => r.Played > entry.Played || r.Played == entry.Played && i < from).Count();
@@ -772,9 +773,9 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
     };
     string WhenOf => When is "Tonight" or "Last night" ? When.ToLowerInvariant() : When;
 
-    /// <summary>"This session" while it is today's; a restored older one says when it was, and so does the last one while the next has no games.</summary>
+    /// <summary>"This session" while it is today's, "Saved this session" with a game from before it on the list; a restored older one says when it was, and so does the last one while the next has no games.</summary>
     public string SessionHeader => LastSession ? WhenWas(Replays[^1].Saved) is not "Tonight" and var was ? $"{was}'s session" : "Last session"
-        : GameRunning || When == "Tonight" ? "This session" : $"{When}'s session";
+        : GameRunning || When == "Tonight" ? Replays.Any(r => r.Game is { } g && !OfSession(g)) ? "Saved this session" : "This session" : $"{When}'s session";
 
     /// <summary>After a restart John's summary is also in the strip as a quote, and he says his usual line.</summary>
     public string StripTake => Restored && SummaryState == TakeState.Ready ? $"“{SummaryTake}”" : "";
