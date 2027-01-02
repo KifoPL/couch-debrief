@@ -18,7 +18,7 @@ namespace CouchDebrief.App.John;
 /// In the background the couch shows <see cref="JohnRest"/>'s resting still, so the app reads as paused, not frozen; a tile stops where it is.
 /// All coaches of a window share one <see cref="FrameClock"/>.
 /// </summary>
-public sealed class JohnView : Control
+public sealed class JohnView : Control, IFramed
 {
     /// <summary>The reaction clip of the state (watching, notes, win, laugh, loss), null while idle.</summary>
     public static readonly StyledProperty<string?> ReactionProperty = AvaloniaProperty.Register<JohnView, string?>(nameof(Reaction));
@@ -31,6 +31,8 @@ public sealed class JohnView : Control
     /// <summary>On a tile: how far into idle (ms) it starts.</summary>
     public static readonly StyledProperty<double> StartAtProperty = AvaloniaProperty.Register<JohnView, double>(nameof(StartAt));
 
+    /// <summary>He writes: a small keyboard is on his lap. It moves on its own, also while he holds still.</summary>
+    public static readonly StyledProperty<bool> TypingProperty = AvaloniaProperty.Register<JohnView, bool>(nameof(Typing));
     public static readonly StyledProperty<bool> GameRunningProperty = AvaloniaProperty.Register<JohnView, bool>(nameof(GameRunning));
 
     public string? Reaction { get => GetValue(ReactionProperty); set => SetValue(ReactionProperty, value); }
@@ -39,9 +41,11 @@ public sealed class JohnView : Control
     public Scene Scene { get => GetValue(SceneProperty); set => SetValue(SceneProperty, value); }
     public bool Picked { get => GetValue(PickedProperty); set => SetValue(PickedProperty, value); }
     public double StartAt { get => GetValue(StartAtProperty); set => SetValue(StartAtProperty, value); }
+    public bool Typing { get => GetValue(TypingProperty); set => SetValue(TypingProperty, value); }
     public bool GameRunning { get => GetValue(GameRunningProperty); set => SetValue(GameRunningProperty, value); }
 
     FrameClock? _ticks;
+    CoachKeys? _keys;
     readonly Stopwatch _clock = new();
     readonly JohnSim _sim = new();
     JohnDirector? _director;
@@ -73,7 +77,15 @@ public sealed class JohnView : Control
         CoachProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart(fresh: true));
         AsleepProperty.Changed.AddClassHandler<JohnView>((v, _) => { if (v._director is null) v.Restart(); });
         GameRunningProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart());
-        IsVisibleProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Restart());
+        IsVisibleProperty.Changed.AddClassHandler<JohnView>((v, _) => { v.Restart(); v._keys?.Sight(); });
+        TypingProperty.Changed.AddClassHandler<JohnView>((v, _) => v.Type());
+    }
+
+    void Type()
+    {
+        if (_keys is null) VisualChildren.Add(_keys = new CoachKeys()); // most coaches never type: the tiles in Settings
+        _keys.Show(Typing);
+        if (Reaction == "notes" || !InFront) Retarget();
     }
 
     protected override Size MeasureOverride(Size availableSize) => Scene == Scene.Couch ? new(168, 126) : new(124, 124);
@@ -106,14 +118,14 @@ public sealed class JohnView : Control
 
     void OnWindowChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) Restart();
+        if (e.Property == Visual.IsVisibleProperty || e.Property == Window.WindowStateProperty || e.Property == WindowBase.IsActiveProperty) { Restart(); _keys?.Sight(); }
     }
 
     bool InFront => _window is { IsVisible: true, IsActive: true } w && w.WindowState != WindowState.Minimized;
     bool ShouldRun => MainWindow.Motion && IsVisible && InFront && !GameRunning;
 
-    /// <summary>What to play besides idle.</summary>
-    string? Target => Scene switch { Scene.Couch => Reaction, Scene.Tile when Picked => "win", _ => null };
+    /// <summary>What to play besides idle. At the keyboard he has no notepad: it is in the same place.</summary>
+    internal string? Target => Scene switch { Scene.Couch => Typing && Reaction == "notes" ? "watching" : Reaction, Scene.Tile when Picked => "win", _ => null };
 
     void Retarget()
     {
@@ -138,7 +150,7 @@ public sealed class JohnView : Control
             var away = _window is not null && !InFront;
             if (away && Scene != Scene.Couch && _director is not null && !fresh) return; // stops where it is and goes on from there
             _director = null;
-            if (away && Scene == Scene.Couch)
+            if (away && Scene == Scene.Couch && !Typing) // not at rest while he writes
             {
                 if (Resting && !fresh) return; // already drawn: state changes while away cost nothing
                 Resting = true;
@@ -167,7 +179,7 @@ public sealed class JohnView : Control
         _ticks!.Add(this);
     }
 
-    internal void Tick()
+    void IFramed.Tick()
     {
         if (_director is null) return;
         var elapsed = _clock.Elapsed.TotalMilliseconds;

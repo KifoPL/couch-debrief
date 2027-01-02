@@ -28,7 +28,7 @@ public partial class ReplayEntry(string time, string title) : ObservableObject
     /// <summary>Put back from the history rather than read live, so it follows the history when old games are counted again.</summary>
     internal bool FromHistory { get; init; }
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ConcededRows), nameof(HasConceded), nameof(ConcededLabel), nameof(ConcededNote), nameof(HasConcededNote),
+    [NotifyPropertyChangedFor(nameof(ConcededRows), nameof(HasConceded), nameof(ConcededLabel), nameof(ConcededLink), nameof(ConcededNote), nameof(HasConcededNote),
         nameof(ConcededMissing), nameof(HasConcededMissing), nameof(CanShowGoals))]
     public partial RocketLeagueMetrics? Game { get; set; }
 

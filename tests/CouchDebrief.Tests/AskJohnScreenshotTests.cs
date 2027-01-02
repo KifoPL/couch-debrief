@@ -187,16 +187,16 @@ public class AskJohnScreenshotTests
         }
     });
 
-    /// <summary>With animations on, as in the app: no bar and no blinking caret behind a running game; both when it is closed.</summary>
+    /// <summary>With animations on, as in the app: no blinking caret behind a running game. The bubble has its dots, and no bar.</summary>
     [Theory, InlineData(true), InlineData(false)]
-    public Task Nothing_animates_while_the_game_runs(bool running) => ScreenshotTests.Session.Dispatch(() =>
+    public Task The_caret_does_not_blink_while_the_game_runs(bool running) => ScreenshotTests.Session.Dispatch(() =>
     {
         var vm = Shown(running);
         var wait = new TaskCompletionSource<string>();
         vm.AskQuestion = (_, _, _, _) => wait.Task;
         var w = Open(vm);
         Ask(w, GoalsAgainst);
-        Assert.Equal(!running, w.GetVisualDescendants().OfType<ProgressBar>().Any(b => b.IsEffectivelyVisible && b.IsIndeterminate));
+        Assert.DoesNotContain(w.GetVisualDescendants().OfType<ProgressBar>(), b => b.IsEffectivelyVisible);
         var presenter = Box(w).GetVisualDescendants().OfType<TextPresenter>().Single();
         var timer = (DispatcherTimer?)typeof(TextPresenter).GetField("_caretTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(presenter);
         Assert.Equal(!running, timer is { IsEnabled: true });

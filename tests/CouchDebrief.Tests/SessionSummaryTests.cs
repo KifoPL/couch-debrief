@@ -103,7 +103,7 @@ public class SessionSummaryTests
         Assert.True(vm.HasSummary);
         Assert.Equal((1, 2), (vm.Summary!.Wins, vm.Summary.Losses));
         Assert.Equal(TakeState.Pending, vm.SummaryState);
-        Assert.True(vm.Newest() is TalkSummary { Ready: false, Moves: true });
+        Assert.True(vm.Newest() is TalkSummary { Ready: false, Stage: TalkStage.Dots });
         Assert.Equal("John is going over tonight…", vm.HeroNote);
         Assert.Same(vm.Summary, Assert.Single(coach.Asked));
 

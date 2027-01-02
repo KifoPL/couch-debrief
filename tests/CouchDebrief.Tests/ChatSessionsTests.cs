@@ -241,8 +241,8 @@ public class ChatSessionsTests
             Keep(w, "late-tonight-01-added", size);
             Apart(w);
             // The line is there exactly when the bubble cannot be read where it stands.
-            Assert.Equal(size == "720", Line(w).IsVisible);
-            Assert.Equal(size == "720" ? "Loss 2–3 added at 20:16" : "", e.Vm.LateLine);
+            Assert.Equal(size != "full", Line(w).IsVisible); // his eyes under the last take need some of the room
+            Assert.Equal(size != "full" ? "Loss 2–3 added at 20:16" : "", e.Vm.LateLine);
             if (e.Vm.HasLateLine)
             {
                 e.Vm.ShowLateCommand.Execute(null);
@@ -327,8 +327,8 @@ public class ChatSessionsTests
         e.Save(LateTonight, On(17, 20, 58)); // goes in above it, under a bubble that is cut off at the top
         Assert.Equal(before, Y(w, Bubble(w, reading)), 1.0);
         Assert.True(Line(w).IsVisible);
-        Thread_(w).Offset = Thread_(w).Offset.WithY(Thread_(w).Offset.Y - 120); // scrolled up to it: the line goes, and nothing jumps
-        before += 120;
+        Thread_(w).Offset = Thread_(w).Offset.WithY(Thread_(w).Offset.Y - 180); // scrolled up to it (his eyes are at the end, so it is further up): the line goes, and nothing jumps
+        before += 180;
         Pump();
         Assert.False(Line(w).IsVisible);
         Assert.Equal(before, Y(w, Bubble(w, reading)), 1.0);

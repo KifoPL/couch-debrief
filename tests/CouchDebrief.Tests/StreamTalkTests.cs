@@ -73,7 +73,7 @@ public class StreamTalkTests
     static void Settle(Window w) { for (var i = 0; i < 4; i++) { Pump(); w.UpdateLayout(); } }
 
     /// <summary>One reply on its way: the test sends its pieces and its end.</summary>
-    sealed class Reply(Action<string> soFar, CancellationToken stop, IReadOnlyList<(string Question, string Answer)>? earlier = null)
+    internal sealed class Reply(Action<string> soFar, CancellationToken stop, IReadOnlyList<(string Question, string Answer)>? earlier = null)
     {
         readonly TaskCompletionSource<string> _end = new();
         public IReadOnlyList<(string Question, string Answer)>? Earlier => earlier;
@@ -85,13 +85,15 @@ public class StreamTalkTests
         public void Fails(TakeState kind) { _end.TrySetException(new CoachTakeException(kind)); Pump(); }
     }
 
-    sealed class Night
+    internal sealed class Night
     {
         public readonly FakeTime Time = new();
         public readonly List<Reply> Takes = [], Sums = [], Answers = [];
         public readonly InMemoryDebriefStore Words = new();
         public DateTime Clock = Now;
         public readonly MainViewModel Vm;
+        /// <summary>A replay is being read until this is done.</summary>
+        public TaskCompletionSource Read = new();
         int _saved;
 
         public Night(bool running = true, Settings? settings = null, int older = 0, DateTime? start = null)
@@ -103,11 +105,12 @@ public class StreamTalkTests
                 history.Add(g, Now.AddHours(-12 * i));
                 if (i <= 30) Words.Save(new GameDebrief(g.File, Now.AddHours(-12 * i), g.Result, $"Take {i}."));
             }
+            Read.SetResult();
             static T Add<T>(List<T> list, T item) { list.Add(item); return item; }
             Vm = new MainViewModel(settings ?? WithKey)
             {
                 Time = Time, Clock = () => Clock, GameStartedAt = start is null ? DashboardFixture.Started(Now.AddMinutes(-40)) : () => start, History = history, HistoryRead = true, Debriefs = Words, GameRunning = true,
-                Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Game(Now.AddMinutes(int.Parse(path)), true, "2-1")),
+                Analyze = async (path, _) => { await Read.Task; return Game(Now.AddMinutes(int.Parse(path)), true, "2-1"); },
                 AskCoach = (_, f, ct) => Add(Takes, new(f, ct)).Task, AskSession = (_, f, ct) => Add(Sums, new(f, ct)).Task,
                 AskQuestion = (_, earlier, f, ct) => Add(Answers, new(f, ct, earlier)).Task,
             };
@@ -132,7 +135,7 @@ public class StreamTalkTests
         public TalkAnswer Answer => Bubble<TalkAnswer>();
     }
 
-    static (string Text, string Note, bool Ready, bool Moves) Look(TalkItem t) => (t.Text, t.Note, t.Ready, t.Moves);
+    static (string Text, string Note, bool Ready, TalkStage Stage) Look(TalkItem t) => (t.Text, t.Note, t.Ready, t.Stage);
 
     // ---- The bubble ----
 
@@ -142,17 +145,17 @@ public class StreamTalkTests
         var n = new Night(running: false);
         var ai = n.Ask();
         var (bubble, pose, state) = (n.Answer, n.Vm.HeroPose, n.Vm.JohnState);
-        Assert.Equal(("", "John is going over your games…", false, true), Look(bubble));
+        Assert.Equal(("", "John is going over your games…", false, TalkStage.Dots), Look(bubble));
         ai.Says("You");
-        Assert.Equal(("", "John is going over your games…", false, true), Look(bubble)); // no whole word yet
+        Assert.Equal(("", "John is going over your games…", false, TalkStage.Dots), Look(bubble)); // no whole word yet
         n.Go(0.1); ai.Says("You were last");
-        Assert.Equal(("You were", "", false, true), Look(bubble));
+        Assert.Equal(("You were", "", false, TalkStage.Dots), Look(bubble));
         n.Go(0.1); ai.Says("You were last back, ");
         Assert.Equal("You were last back", bubble.Text);
         Assert.Equal((pose, state, true), (n.Vm.HeroPose, n.Vm.JohnState, n.Vm.Turn!.Pending));
         ai.Ends("You were last back, twice.");
         Assert.Same(bubble, n.Answer);
-        Assert.Equal(("You were last back, twice.", "", true, false), Look(bubble));
+        Assert.Equal(("You were last back, twice.", "", true, TalkStage.None), Look(bubble));
         Assert.Null(bubble.Spoken);
     });
 
@@ -186,7 +189,7 @@ public class StreamTalkTests
         n.Ask().Says("You were last");
         n.Vm.Settings = n.Vm.Settings with { Coach = CoachId.Vanessa };
         Pump();
-        Assert.Equal(("You were", "", false, true), Look(n.Answer));
+        Assert.Equal(("You were", "", false, TalkStage.Dots), Look(n.Answer));
         Assert.Equal($"{n.Vm.Settings.CoachFirst} is going over your games…", n.Answer.Spoken);
         Assert.NotEqual("John", n.Vm.Settings.CoachFirst);
     });
@@ -285,14 +288,14 @@ public class StreamTalkTests
         var n = new Night();
         n.Takes[0].Says("Call it before");
         var take = n.Bubble<TalkTake>();
-        Assert.Equal(("Call it", "", false, false), Look(take)); // no bar
+        Assert.Equal(("Call it", "", false, TalkStage.Dots), Look(take));
         n.Go(15); n.Takes[0].Says("Call it before you go"); n.Go(15); // its pieces count against the silence
         Assert.Equal("Call it before you", take.Text);
         n.Takes[0].Ends("Call it before you go.");
         Assert.Equal("Call it before you go.", take.Text);
 
         n.Ask().Says("You were last");
-        Assert.Equal(("You were", "", false, false), Look(n.Answer)); // no bar
+        Assert.Equal(("You were", "", false, TalkStage.Dots), Look(n.Answer));
         Assert.Equal(TimeSpan.Zero, n.Vm.CaretBlink);
     });
 
@@ -309,7 +312,7 @@ public class StreamTalkTests
         Assert.Same(bubble, n.Vm.Talk[^1]); // nothing comes under it: his usual line is above the question
         Assert.IsType<TalkQuestion>(n.Vm.Talk[^2]);
         Assert.IsType<TalkNow>(n.Vm.Talk[^3]);
-        Assert.Equal(("You were", "", false, false), Look(bubble));
+        Assert.Equal(("You were", "", false, TalkStage.Dots), Look(bubble));
         Assert.Same(n.Vm.Turn, Assert.Single(n.Vm.Turns));
         n.Go(0.5); ai.Says("You were last back ");
         Assert.Equal("You were last back", bubble.Text);
@@ -353,10 +356,10 @@ public class StreamTalkTests
         var take = n.Bubble<TalkTake>();
         n.Vm.GameRunning = true; Pump();
         n.Go(1); ai.Says("Call it before you go"); n.Go(1);
-        Assert.Equal(("Call it before you", "", false, false), Look(take));
+        Assert.Equal(("Call it before you", "", false, TalkStage.Dots), Look(take));
         ai.Ends("Call it before you go.");
         Assert.Contains(take, n.Vm.Talk);
-        Assert.Equal(("Call it before you go.", "", true, false), Look(take));
+        Assert.Equal(("Call it before you go.", "", true, TalkStage.None), Look(take));
     });
 
     [Theory, InlineData(false), InlineData(true)]
@@ -371,7 +374,7 @@ public class StreamTalkTests
         n.Vm.GameRunning = true; Pump();
         n.Go(1); ai.Says("One win, no losses, good"); n.Go(1);
         Assert.Contains(sum, n.Vm.Talk);
-        Assert.Equal(("One win, no losses", "", false, false), Look(sum));
+        Assert.Equal(("One win, no losses", "", false, TalkStage.Dots), Look(sum));
         Assert.Equal((when, record, false, false), (sum.When, sum.Record, n.Vm.HasSummary, sum.CanShare));
         if (fails)
         {
@@ -384,7 +387,7 @@ public class StreamTalkTests
         }
         ai.Ends("One win, no losses.");
         Assert.Contains(sum, n.Vm.Talk);
-        Assert.Equal(("One win, no losses.", "", true, false), Look(sum));
+        Assert.Equal(("One win, no losses.", "", true, TalkStage.None), Look(sum));
         Assert.Equal("One win, no losses.", Assert.Single(n.Words.Sessions()).Summary);
         Assert.Equal(TakeState.None, n.Vm.SummaryState); // the running session has none
 
@@ -460,7 +463,7 @@ public class StreamTalkTests
         first.Says("One two "); first.Ends("One two three.");
         void Late(Reply ai) { ai.Says("Late late late "); n.Go(1); ai.Says("Late late late late "); n.Go(1); }
         Late(first);
-        Assert.Equal(("One two three.", "", true, false), Look(n.Answer));
+        Assert.Equal(("One two three.", "", true, TalkStage.None), Look(n.Answer));
 
         var second = n.Ask("Second?");
         Late(first);
@@ -625,7 +628,7 @@ public class StreamTalkTests
         Assert.Equal("Call it", take.Text);
         n.Takes[0].Fails(TakeState.NoRuntime);
         Assert.Equal(2, n.Takes.Count);
-        Assert.Equal(("", "John is watching the replay…", false, true), Look(take));
+        Assert.Equal(("", "John is watching the replay…", false, TalkStage.None), Look(take)); // the summary under it has the dots
         n.Takes[1].Ends("Call it.");
 
         n.Sums[0].Says("One win, no");
@@ -693,7 +696,8 @@ public class StreamTalkTests
     [Theory, InlineData(true, true), InlineData(true, false), InlineData(false, true), InlineData(false, false)]
     public Task The_newest_line_stays_in_sight_and_a_reading_place_holds(bool atEnd, bool running) => ScreenshotTests.Session.Dispatch(() =>
     {
-        // With motion on: a growing bubble must not push.
+        // With motion on: a growing bubble must not push. Its words come in by the frames that are run here.
+        using var frames = new Frames();
         var n = new Night(running, older: 40);
         if (running) n.Takes[0].Ends("Call it.");
         n.Vm.OpenPiles(); // more than one screen
@@ -702,13 +706,13 @@ public class StreamTalkTests
         var thread = In<ScrollViewer>(w, "Thread");
         var slide = (TranslateTransform)In<StackPanel>(w, "Lines").RenderTransform!;
         double End() => thread.Extent.Height - thread.Viewport.Height;
-        ai.Says("One two "); Settle(w);
+        ai.Says("One two "); Settle(w); frames.Run(w, 1500);
         thread.Offset = new(0, atEnd ? End() : End() - 200); Settle(w);
         var place = thread.Offset.Y;
         slide.Transitions = null; slide.Y = 0;
         for (var i = 1; i < 20; i++)
         {
-            n.Go(0.5); ai.Says(Long(i)); Settle(w);
+            n.Go(0.5); ai.Says(Long(i)); frames.Run(w, 300);
             Assert.Equal((0d, null), (slide.Y, slide.Transitions));
             if (atEnd) Assert.InRange(End() - thread.Offset.Y, -1, 1); else Assert.Equal(place, thread.Offset.Y);
         }
@@ -855,11 +859,11 @@ public class StreamTalkTests
         var w = Open(n.Vm);
         ai.Says(Answer(GoalsAgainst)[..120]); Settle(w);
         ScreenshotTests.Keep(w, "stream-growing");
-        var bar = w.GetVisualDescendants().OfType<ProgressBar>().Single(b => b.IsEffectivelyVisible);
-        Assert.True(bar.DataContext is TalkAnswer);
+        Assert.DoesNotContain(w.GetVisualDescendants().OfType<ProgressBar>(), b => b.IsEffectivelyVisible); // the keyboard says that there is more
+        Assert.True(In<CouchDebrief.App.John.JohnView>(w, "John").Typing);
         ai.Fails(TakeState.Failed); Settle(w);
         ScreenshotTests.Keep(w, "stream-broken-off");
-        Assert.DoesNotContain(w.GetVisualDescendants().OfType<ProgressBar>(), b => b.IsEffectivelyVisible);
+        Assert.False(In<CouchDebrief.App.John.JohnView>(w, "John").Typing);
         var words = w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Classes.Contains("words") && t.DataContext is TalkAnswer);
         var note = w.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == "The rest of the answer never came.");
         Assert.True(note.TranslatePoint(default, w)!.Value.Y >= words.TranslatePoint(new(0, words.Bounds.Height), w)!.Value.Y);

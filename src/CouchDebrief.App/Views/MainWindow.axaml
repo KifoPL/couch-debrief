@@ -12,7 +12,7 @@
         Title="Couch Debrief">
 
     <Window.Styles>
-        <!-- Nothing here fades in. Avalonia leaves a stopped fade at the opacity it had, and a paused one shows nothing: his line was lost that way. Only a new bubble moves the thread up (TalkView). -->
+        <!-- Nothing here fades in. Avalonia leaves a stopped fade at the opacity it had, and a paused one shows nothing: his line was lost that way. Only a new bubble moves the thread up (TalkView), and the coach's newest one is alive (CoachBubble), over text that is always complete. -->
         <!-- A match saved twice stays on the list as one quiet line: counted once, no take. -->
         <Style Selector="Border.cushion.dupe">
             <Setter Property="Background" Value="Transparent" />

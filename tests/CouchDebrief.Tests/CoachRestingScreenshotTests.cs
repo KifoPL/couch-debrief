@@ -37,7 +37,7 @@ public class CoachRestingScreenshotTests
     }
 
     /// <summary>Another app (the game) comes to the front: the headless window has no public way to lose focus.</summary>
-    static void Away(Window w)
+    internal static void Away(Window w)
     {
         var deactivated = typeof(Avalonia.Platform.IWindowBaseImpl).GetProperty("Deactivated")!;
         ((Action)deactivated.GetValue(w.PlatformImpl)!).Invoke();

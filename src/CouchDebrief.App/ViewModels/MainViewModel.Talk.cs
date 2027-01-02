@@ -17,6 +17,9 @@ public sealed record MatchLabel(string Text, int? Team, bool Overtime, string Wh
     public string Name => Team is null ? Text : $"{Text}, {(Orange ? "orange" : "blue")} team";
 }
 
+/// <summary>What the coach does in a bubble before there are words: he watches the match, he watches the replay, or he is about to write.</summary>
+public enum TalkStage { None, Eyes, Replay, Dots }
+
 /// <summary>One thing in the conversation. <paramref name="key"/> finds it again, so a bubble on screen is changed and not replaced.</summary>
 public abstract partial class TalkItem(object key, DateTime at) : ObservableObject
 {
@@ -25,7 +28,7 @@ public abstract partial class TalkItem(object key, DateTime at) : ObservableObje
     /// <summary>It belongs to an earlier session: grey.</summary>
     [ObservableProperty] public partial bool Old { get; set; }
     /// <summary>The newest one: the coach sits next to it, and its links show.</summary>
-    [ObservableProperty] public partial bool Last { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsMore))] public partial bool Last { get; set; }
     /// <summary>His words, also while they are still coming or when they broke off.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasText))] public partial string Text { get; set; } = "";
     public bool HasText => Text.Length > 0;
@@ -33,20 +36,28 @@ public abstract partial class TalkItem(object key, DateTime at) : ObservableObje
     [ObservableProperty] public partial bool Ready { get; set; }
     /// <summary>What a screen reader finds instead of words that are still coming.</summary>
     [ObservableProperty] public partial string? Spoken { get; set; }
+    /// <summary>What he does for it. Only the newest bubble he works on draws it (<see cref="Stage"/>); any other has its line, or the words so far.</summary>
+    internal TalkStage Wants { get; set; }
+    /// <summary>He is at it in this session: words come in one after another, also in a bubble above the newest one.</summary>
+    internal bool Works => Wants != TalkStage.None && !Old;
+    /// <summary>A drawing stands for the note while he watches the replay or is about to write; it stays that while his words come in.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsNote))] public partial TalkStage Stage { get; set; }
+    /// <summary>Waits for the AI: a screen reader gets the note.</summary>
+    public bool Waits => Stage is TalkStage.Replay or TalkStage.Dots;
+    /// <summary>The coach is at the keyboard: the dots are on screen, or his words still come in there. Set by the bubble.</summary>
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsMore))] public partial bool Typing { get; set; }
+    /// <summary>What belongs under the bubble shows, once the words are all in.</summary>
+    public virtual bool ShowsMore => false;
     /// <summary>The pending or error line.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasNote))] public partial string Note { get; set; } = "";
-    public bool HasNote => Note.Length > 0;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsNote))] public partial string Note { get; set; } = "";
+    public bool ShowsNote => Note.Length > 0 && !Waits;
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasAction))] public partial string Action { get; set; } = "";
     public bool HasAction => Action.Length > 0;
     /// <summary>A ChatGPT plan at its limit also offers the player's own API key.</summary>
     [ObservableProperty] public partial bool KeyAction { get; set; }
-    /// <summary>The bar loops while the AI is asked, only while Rocket League is closed.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBar))] public partial bool Moves { get; set; }
     /// <summary>The bar follows a download. The note changes with every percent, so a screen reader stays quiet.</summary>
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(HasBar), nameof(BarName))] public partial bool Downloads { get; set; }
+    [ObservableProperty] public partial bool Downloads { get; set; }
     [ObservableProperty] public partial int Percent { get; set; }
-    public bool HasBar => Moves || Downloads;
-    public string BarName => Downloads ? "Download" : this switch { TalkTake => "Waiting for the take", TalkSummary => "Waiting for the summary", _ => "Waiting for the answer" };
 }
 
 public sealed class TalkDay(DateTime day) : TalkItem(("day", day), day);
@@ -54,6 +65,8 @@ public sealed class TalkQuestion(AskTurn turn) : TalkItem((turn, "question"), tu
 public sealed class TalkAnswer(AskTurn turn) : TalkItem((turn, "answer"), turn.At);
 /// <summary>His usual line: what he says now, not something he said. It is never kept.</summary>
 public sealed class TalkNow() : TalkItem("now", DateTime.MaxValue);
+/// <summary>Only his eyes, under the last thing said while Rocket League runs. Not in the conversation itself: that one stays the last.</summary>
+public sealed class TalkWatch() : TalkItem("watch", DateTime.MaxValue);
 
 public sealed partial class TalkTake(ReplayEntry entry) : TalkItem(entry, entry.Saved)
 {
@@ -63,10 +76,11 @@ public sealed partial class TalkTake(ReplayEntry entry) : TalkItem(entry, entry.
     [ObservableProperty] public partial bool JustAdded { get; set; }
     [ObservableProperty, NotifyPropertyChangedFor(nameof(HasLabel))] public partial MatchLabel? Label { get; set; }
     public bool HasLabel => Label is not null;
-    [ObservableProperty] public partial bool ShowsVerdict { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsMore))] public partial bool ShowsVerdict { get; set; }
     [ObservableProperty] public partial bool HasGoals { get; set; }
     [ObservableProperty] public partial bool CanShare { get; set; }
-    [ObservableProperty] public partial bool LinksBelow { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsMore))] public partial bool LinksBelow { get; set; }
+    public override bool ShowsMore => (ShowsVerdict || LinksBelow) && !Typing;
     [ObservableProperty] public partial bool LinksBeside { get; set; }
 }
 
@@ -74,7 +88,8 @@ public sealed partial class TalkSummary(DateTime start, DateTime end) : TalkItem
 {
     [ObservableProperty] public partial string When { get; set; } = "";
     [ObservableProperty] public partial string Record { get; set; } = "";
-    [ObservableProperty] public partial bool CanShare { get; set; }
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(ShowsMore))] public partial bool CanShare { get; set; }
+    public override bool ShowsMore => Last && CanShare && !Typing;
 }
 
 /// <summary>The window's two views (issue #119): the conversation with the coach, and the dashboard behind a button.</summary>
@@ -84,6 +99,9 @@ public partial class MainViewModel
     const int TalkLength = 40;
 
     public ObservableCollection<TalkItem> Talk { get; } = [];
+    public TalkWatch Watch { get; } = new() { Stage = TalkStage.Eyes };
+    /// <summary>He watches the match, and no bubble in the conversation says so.</summary>
+    [ObservableProperty] public partial bool Watches { get; private set; }
     /// <summary>The questions in the conversation, those of earlier runs too. The AI gets only <see cref="Turns"/>, this session's.</summary>
     readonly List<AskTurn> _asked = [];
     IReadOnlyList<QuestionDebrief> _stored = [];
@@ -272,6 +290,8 @@ public partial class MainViewModel
 
     void Show(List<TalkItem> shown)
     {
+        var live = shown.LastOrDefault(t => t.Works);
+        foreach (var t in _all.Where(t => t is not TalkNow)) t.Stage = t == live ? t.Wants : TalkStage.None;
         foreach (var t in shown)
         {
             t.Last = t == shown[^1] && !t.Old;
@@ -286,6 +306,13 @@ public partial class MainViewModel
             if (i < Talk.Count && ReferenceEquals(Talk[i], shown[i])) continue;
             if (Talk.IndexOf(shown[i]) is >= 0 and var at) Talk.Move(at, i); else Talk.Insert(i, shown[i]);
         }
+
+        // One pair of eyes at the bottom: in his usual line when that is the last thing, else under it. A line about an update or a download wins.
+        var now = shown.OfType<TalkNow>().FirstOrDefault();
+        var eyes = GameRunning && live is null;
+        now?.Stage = eyes && now.Last && !JohnUpdates && !RuntimeBlocks ? TalkStage.Eyes : TalkStage.None;
+        Watch.Note = Status;
+        Watches = eyes && now is not { Last: true } && !(RuntimeBlocks && !shown[^1].Ready);
 
         var said = _all.Where(t => t is { Ready: true } and not (TalkNow or TalkDay or TalkQuestion)).Select(t => t.Key).ToHashSet();
         HasNews = !TalkShows && (HasNews || !said.IsSubsetOf(_seen));
@@ -302,7 +329,7 @@ public partial class MainViewModel
         return t;
     }
 
-    TalkItem Say(TalkItem t, TakeState state, string words, string note, string? soFar = "")
+    TalkItem Say(TalkItem t, TakeState state, string words, string note, string? soFar = "", TalkStage waits = TalkStage.Dots)
     {
         t.Ready = state == TakeState.Ready; // first: only complete words are read out
         if (state == TakeState.Pending) Words(t, soFar ?? "", note);
@@ -314,7 +341,7 @@ public partial class MainViewModel
         }
         t.Action = t.Ready ? "" : state == TakeState.NoRuntime ? RuntimeAction : Action(state);
         t.KeyAction = state == TakeState.UsedUp && Settings.UseChatGpt;
-        t.Moves = state == TakeState.Pending && !GameRunning;
+        t.Wants = state == TakeState.Pending ? waits : TalkStage.None;
         (t.Downloads, t.Percent) = (state == TakeState.NoRuntime && Runtime.IsBusy, Runtime.Percent);
         return t;
     }
@@ -326,7 +353,8 @@ public partial class MainViewModel
         t.CanShare = Share(e) is not null;
         t.HasGoals = e.HasConceded && Replays.Contains(e); // the list is on its card
         var state = e is { Reading: true, TakeState: TakeState.None } ? TakeState.Pending : Needs(e);
-        return Say(t, state, e.Take, state == TakeState.Pending ? $"{Settings.CoachFirst} is watching the replay…" : e.TakeNote.Length > 0 ? e.TakeNote : e.Details, e.SoFar);
+        return Say(t, state, e.Take, state == TakeState.Pending ? $"{Settings.CoachFirst} is watching the replay…" : e.TakeNote.Length > 0 ? e.TakeNote : e.Details, e.SoFar,
+            e.TakeState == TakeState.None ? TalkStage.Replay : TalkStage.Dots);
     }
 
     static MatchLabel? Label(ReplayEntry e, string? storedResult)
