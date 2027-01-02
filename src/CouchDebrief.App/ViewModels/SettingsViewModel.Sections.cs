@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace CouchDebrief.App.ViewModels;
 
 /// <summary>The sections of Settings, in the order of the list.</summary>
-public enum SettingsSection { You, RocketLeague, Coach, Ai, App }
+public enum SettingsSection { You, RocketLeague, Coach, Ai, Appearance, App }
 
 /// <summary>One row of the list. The mark says that something in the section waits for the player.</summary>
 public sealed partial class SettingsTab(string title) : ObservableObject
@@ -23,6 +23,7 @@ public partial class SettingsViewModel
     public SettingsTab RocketLeagueTab { get; } = new("Rocket League");
     public SettingsTab CoachTab { get; } = new("Your coach");
     public SettingsTab AiTab { get; } = new("AI connection");
+    public SettingsTab AppearanceTab { get; } = new("Appearance");
     public SettingsTab AppTab { get; } = new("App");
 
     [ObservableProperty]

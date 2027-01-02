@@ -139,6 +139,7 @@ public partial class MainViewModel(Settings settings) : ViewModelBase
         RefreshGoal(); // the coach's name is in the offer; also calls NotifyHero
         FollowShowMe();
         NameNotes();
+        if (oldValue.OneColumn != newValue.OneColumn) SyncTalk(); // also brings the layout up to date
         // Only a new setup can turn a refused take into a good one; settings are also saved for a name, a folder or a download answer.
         if (AiSetup(oldValue).Equals(AiSetup(newValue))) return;
         // A key was just added or fixed in Settings: the newest game gets its take now.

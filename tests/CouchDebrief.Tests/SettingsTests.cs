@@ -42,6 +42,23 @@ public sealed class SettingsTests : IDisposable
         Assert.Equal(on, Settings.Load(_path));
     }
 
+    [Fact]
+    public void A_file_from_before_the_wide_layout_loads_side_by_side()
+    {
+        File.WriteAllText(_path, """{ "CoachFirstName": "Agnes" }""");
+        var old = Settings.Load(_path);
+        Assert.False(old.OneColumn);
+        var vm = new SettingsViewModel(old);
+        Assert.True(vm.SideBySide);
+        Settings? saved = null;
+        vm.Saved += s => saved = s;
+        vm.SideBySide = false;
+        vm.SaveCommand.Execute(null);
+        saved!.Save(_path);
+        Assert.True(Settings.Load(_path).OneColumn);
+        Assert.False(new SettingsViewModel(Settings.Load(_path)).SideBySide);
+    }
+
     [Theory]
     [InlineData("true")]
     [InlineData("false")]

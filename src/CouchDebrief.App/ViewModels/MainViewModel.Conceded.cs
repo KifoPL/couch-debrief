@@ -44,6 +44,6 @@ public partial class MainViewModel
         if ((entry ?? Latest) is not { HasConceded: true } l) return;
         l.ConcededOpen = true;
         ConcededShown?.Invoke(l);
-        DashboardOpen = true;
+        if (!SideBySide) DashboardOpen = true; // side by side it is in sight already, and the view to go back to stays the player's
     }
 }

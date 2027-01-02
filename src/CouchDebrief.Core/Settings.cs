@@ -58,6 +58,9 @@ public sealed record Settings
     /// <summary>The player's own pronouns, for the coach's words.</summary>
     public PlayerPronouns PlayerPronouns { get; init; }
 
+    /// <summary>The main window stays one column, also where there is room for the conversation and the dashboard side by side.</summary>
+    public bool OneColumn { get; init; }
+
     /// <summary>The coach speaks up on the score screen when no replay was saved.</summary>
     public bool SaveReminder { get; init; }
     /// <summary>The reminder also plays a short sound.</summary>

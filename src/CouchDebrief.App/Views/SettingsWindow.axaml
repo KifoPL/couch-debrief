@@ -203,6 +203,7 @@
         <Style Selector="TabItem.section.coach /template/ Path#icon"><Setter Property="Data" Value="M5.2 4.5h7.6c2 0 3 1.5 3.4 3.8l.4 3c.3 1.7-.6 2.9-1.9 2.9c-1 0-1.6-.6-2.2-1.6l-.5-.9h-6l-.5.9c-.6 1-1.2 1.6-2.2 1.6c-1.3 0-2.2-1.2-1.9-2.9l.4-3c.4-2.3 1.4-3.8 3.4-3.8z M6.3 7.6h.01 M11.7 7.6h.01 M7.7 9.5c.8.6 1.8.6 2.6 0" /></Style>
         <Style Selector="TabItem.section.ai /template/ Path#icon"><Setter Property="Data" Value="M9 12.1a3.3 3.3 0 1 1-6.6 0a3.3 3.3 0 0 1 6.6 0z M8.1 9.7l7.3-7.3 M12.3 5.5l2.2 2.2 M14.6 3.2l1.7 1.7" /></Style>
         <Style Selector="TabItem.section.app /template/ Path#icon"><Setter Property="Data" Value="M4.5 2.5h9a2.5 2.5 0 0 1 2.5 2.5v8a2.5 2.5 0 0 1-2.5 2.5h-9a2.5 2.5 0 0 1-2.5-2.5v-8a2.5 2.5 0 0 1 2.5-2.5z M2 5.7h14 M9 13.1v-4.6 M6.4 11.1l2.6-2.6l2.6 2.6" /></Style>
+        <Style Selector="TabItem.section.appearance /template/ Path#icon"><Setter Property="Data" Value="M4.5 3h9a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-9a2.5 2.5 0 0 1-2.5-2.5v-7a2.5 2.5 0 0 1 2.5-2.5z M7.8 3v12 M10.8 6.6h2.4 M10.8 9.4h2.4" /></Style>
         <Style Selector="TabItem.section, TabItem.section:pointerover"><Setter Property="Foreground" Value="{StaticResource MutedTextBrush}" /></Style>
         <Style Selector="TabItem.section.first /template/ Border#line"><Setter Property="IsVisible" Value="True" /></Style>
         <Style Selector="TabItem.section:pointerover /template/ Border#row"><Setter Property="BorderBrush" Value="{StaticResource SeamBrush}" /></Style>
@@ -596,7 +597,21 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem Classes="section first app" Header="{Binding AppTab.Title}" Tag="{Binding AppTab.Waits}"
+            <TabItem Classes="section first appearance" Header="{Binding AppearanceTab.Title}" Tag="{Binding AppearanceTab.Waits}"
+                     AutomationProperties.Name="{Binding AppearanceTab.AccessibleName}">
+                <ScrollViewer>
+                    <StackPanel Classes="page">
+                        <TextBlock Classes="display" FontSize="22" Text="{Binding AppearanceTab.Title}" AutomationProperties.HeadingLevel="1" />
+                        <StackPanel Spacing="8">
+                            <TextBlock Classes="label" Text="Wide window" />
+                            <ToggleSwitch IsChecked="{Binding SideBySide}" AutomationProperties.Name="Chat and dashboard side by side"
+                                          OnContent="Chat and dashboard side by side" OffContent="Chat and dashboard side by side" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Classes="section app" Header="{Binding AppTab.Title}" Tag="{Binding AppTab.Waits}"
                      AutomationProperties.Name="{Binding AppTab.AccessibleName}">
                 <ScrollViewer>
                     <StackPanel Classes="page">

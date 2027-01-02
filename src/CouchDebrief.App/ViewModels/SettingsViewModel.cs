@@ -20,6 +20,7 @@ public partial class SettingsViewModel : ViewModelBase
         PlayerPronouns = settings.PlayerPronouns;
         CoachFirstName = settings.CoachFirstName ?? "";
         StartWithWindows = settings.StartWithWindows;
+        SideBySide = !settings.OneColumn;
         ReplayFolder = settings.ReplayFolderOverride ?? RocketLeague.RocketLeague.DefaultReplayFolder;
         AiBaseUrl = settings.AiBaseUrl;
         AiModel = settings.AiModel;
@@ -49,6 +50,8 @@ public partial class SettingsViewModel : ViewModelBase
     public partial string CoachFirstName { get; set; }
 
     [ObservableProperty] public partial bool StartWithWindows { get; set; }
+    /// <summary>The conversation and the dashboard next to each other when the window is wide.</summary>
+    [ObservableProperty] public partial bool SideBySide { get; set; }
     [ObservableProperty] public partial string ReplayFolder { get; set; }
     [ObservableProperty] public partial string AiBaseUrl { get; set; }
     partial void OnAiBaseUrlChanged(string value) => ClearError(SettingsSection.Ai);
@@ -107,6 +110,7 @@ public partial class SettingsViewModel : ViewModelBase
             DetectedPlayerId = now.Detected, // a pick keeps who detection found, for going back to automatic
             CoachFirstName = CoachFirstName.Trim(),
             StartWithWindows = StartWithWindows,
+            OneColumn = !SideBySide,
             StartupAsked = true, // the toggle was right there: saving Settings answers the question
             ReplayFolderOverride = folder == RocketLeague.RocketLeague.DefaultReplayFolder ? null : folder,
             // Endpoint, model and key belong together. With a plan picked their fields are hidden and may hold another provider's: all three stay as saved.

@@ -56,6 +56,6 @@ public class KeyStorageTests
             w.Close();
         }
         Assert.Empty(unnamed);
-        Assert.Equal(10, fields); // folder; reminder, sound, volume, Show me; name; endpoint, key, model; start with Windows
+        Assert.Equal(11, fields); // folder; reminder, sound, volume, Show me; name; endpoint, key, model; side by side; start with Windows
     }, CancellationToken.None);
 }

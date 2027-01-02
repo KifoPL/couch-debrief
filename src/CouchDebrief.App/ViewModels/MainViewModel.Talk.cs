@@ -87,8 +87,7 @@ public partial class MainViewModel
     /// <summary>The games of takes that are no longer on the session list, read again only when the history or those takes changed.</summary>
     (int Changes, List<string> Files, IReadOnlyDictionary<string, RocketLeagueMetrics> Games) _found = (-1, [], new Dictionary<string, RocketLeagueMetrics>());
 
-    [ObservableProperty, NotifyPropertyChangedFor(nameof(TalkShows), nameof(SwitchName))] public partial bool DashboardOpen { get; set; }
-    public bool TalkShows => !DashboardOpen;
+    [ObservableProperty, NotifyPropertyChangedFor(nameof(TalkShows), nameof(DashboardShows), nameof(SwitchName))] public partial bool DashboardOpen { get; set; }
     /// <summary>He said something while the dashboard was up: a mark on the way back. The view never changes by itself.</summary>
     [ObservableProperty, NotifyPropertyChangedFor(nameof(SwitchName))] public partial bool HasNews { get; private set; }
     public string SwitchName => !DashboardOpen ? "Show the dashboard" : $"Back to {Settings.CoachFirst}{(HasNews ? ", something new" : "")}";
@@ -197,6 +196,7 @@ public partial class MainViewModel
 
         Show(WithDays(all, now, day => Keep(("day", day), () => new TalkDay(day))));
         foreach (var n in (string[])[nameof(NoGamesYet), nameof(TalkEmpty), nameof(GoalLineShows), nameof(GoalLine), nameof(CoachFirst), nameof(SwitchName)]) OnPropertyChanged(n);
+        LayoutChanged();
     }
 
     /// <summary>The newest game's changes come through <see cref="LatestChanged"/>; an older one can still get its take.</summary>
@@ -270,8 +270,8 @@ public partial class MainViewModel
         }
 
         var said = shown.Where(t => t is { Ready: true } and not (TalkNow or TalkDay or TalkQuestion)).Select(t => t.Key).ToHashSet();
-        HasNews = DashboardOpen && (HasNews || !said.IsSubsetOf(_seen));
-        if (!DashboardOpen) _seen = said;
+        HasNews = !TalkShows && (HasNews || !said.IsSubsetOf(_seen));
+        if (TalkShows) _seen = said;
     }
 
     TalkItem SayNow(TalkNow t)
