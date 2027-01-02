@@ -31,6 +31,12 @@
             <Setter Property="Padding" Value="18,12,18,14" />
         </Style>
         <Style Selector="Grid.said"><Setter Property="HorizontalAlignment" Value="Left" /><Setter Property="MaxWidth" Value="600" /></Style>
+        <!-- Where the app asks something, the answers are beside it; in a narrow pane they are under it. -->
+        <Style Selector="StackPanel.answers"><Setter Property="Grid.Column" Value="1" /></Style>
+        <Style Selector="v|TalkView.tight StackPanel.asked"><Setter Property="Grid.ColumnSpan" Value="2" /></Style>
+        <Style Selector="v|TalkView.tight StackPanel.answers"><Setter Property="Grid.Row" Value="1" /><Setter Property="Grid.Column" Value="0" /><Setter Property="Grid.ColumnSpan" Value="2" /><Setter Property="HorizontalAlignment" Value="Right" /><Setter Property="Margin" Value="0,10,0,0" /></Style>
+        <!-- Side by side on a wide window. Still under 90 characters a line. -->
+        <Style Selector="v|TalkView.beside Grid.said"><Setter Property="MaxWidth" Value="800" /></Style>
         <Style Selector="TextBlock.words"><Setter Property="FontSize" Value="17" /><Setter Property="LineHeight" Value="24" /><Setter Property="TextWrapping" Value="Wrap" /></Style>
         <!-- The tail: on the newest bubble only, toward the coach. -->
         <Style Selector="Path.tail"><Setter Property="Fill" Value="{StaticResource CushionBrush}" /><Setter Property="IsVisible" Value="False" /></Style>
@@ -55,7 +61,11 @@
         <Style Selector="Border.verdict.better"><Setter Property="BorderBrush" Value="{StaticResource WinBrush}" /></Style>
         <Style Selector="Border.verdict.better TextBlock"><Setter Property="Foreground" Value="{StaticResource WinBrush}" /></Style>
         <!-- An older take keeps its links; they show under the pointer or the focus. -->
-        <Style Selector="StackPanel.beside"><Setter Property="Opacity" Value="0" /></Style>
+        <Style Selector="StackPanel.beside"><Setter Property="Grid.Column" Value="1" /><Setter Property="Opacity" Value="0" /></Style>
+        <!-- A narrow bubble has no room for them beside the time: they take its place. -->
+        <Style Selector="v|TalkView.tight StackPanel.beside"><Setter Property="Grid.Column" Value="0" /><Setter Property="Grid.ColumnSpan" Value="2" /></Style>
+        <Style Selector="v|TalkView.tight Grid.links"><Setter Property="MinWidth" Value="268" /></Style>
+        <Style Selector="v|TalkView.tight Border.bubble:pointerover Grid.links TextBlock.when, v|TalkView.tight Grid.links:focus-within TextBlock.when"><Setter Property="Opacity" Value="0" /></Style>
         <Style Selector="Border.bubble:pointerover StackPanel.beside, StackPanel.beside:focus-within"><Setter Property="Opacity" Value="1" /></Style>
     </UserControl.Styles>
 
@@ -80,16 +90,16 @@
                                 <Path Classes="tail left" Classes.last="{Binding Last}" Data="M14,0 L0,12 L14,24 Z" VerticalAlignment="Bottom" Margin="0,0,-1,22" />
                                 <Border Grid.Column="1" Classes="bubble">
                                     <StackPanel Spacing="8">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="24">
+                                        <Grid Classes.links="{Binding LinksBeside}" ColumnDefinitions="Auto,*" ColumnSpacing="24">
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <Border Classes="match" Classes.blue="{Binding Label.Blue, FallbackValue=False}" Classes.orange="{Binding Label.Orange, FallbackValue=False}" IsVisible="{Binding HasLabel}">
                                                     <TextBlock Text="{Binding Label.Text, FallbackValue=''}" AutomationProperties.Name="{Binding Label.Name, FallbackValue=''}" />
                                                 </Border>
                                                 <Border Classes="fact" IsVisible="{Binding Label.Overtime, FallbackValue=False}" ToolTip.Tip="Overtime"><TextBlock Text="OT" AutomationProperties.Name="Overtime" /></Border>
-                                                <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Label.When, FallbackValue=''}" IsVisible="{Binding HasLabel}" />
-                                                <TextBlock Classes="muted" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Entry.Time}" IsVisible="{Binding !HasLabel}" />
+                                                <TextBlock Classes="muted when" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Label.When, FallbackValue=''}" IsVisible="{Binding HasLabel}" />
+                                                <TextBlock Classes="muted when" FontSize="13" FontFeatures="tnum" VerticalAlignment="Center" Text="{Binding Entry.Time}" IsVisible="{Binding !HasLabel}" />
                                             </StackPanel>
-                                            <StackPanel Grid.Column="1" Classes="beside" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.FontSize="13" IsVisible="{Binding LinksBeside}">
+                                            <StackPanel Classes="beside" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center" TextElement.FontSize="13" IsVisible="{Binding LinksBeside}">
                                                 <Button Classes="link" Content="Copy" AutomationProperties.Name="Copy this take" CommandParameter="{Binding Entry}"
                                                         Command="{Binding $parent[v:TalkView].((vm:MainViewModel)DataContext).CopyTakeCommand, FallbackValue={x:Null}}" />
                                                 <Button Classes="link" Content="Save as image" AutomationProperties.Name="Save this take as an image" CommandParameter="{Binding Entry}"
@@ -174,24 +184,24 @@
             </StackPanel>
 
             <Border Classes="cushion" Padding="18,12" IsVisible="{Binding AskStartup}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                    <StackPanel Classes="asked" Spacing="2" VerticalAlignment="Center">
                         <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="Start Couch Debrief with Windows?" />
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="It waits in the tray and only wakes up when Rocket League starts. You can change this in Settings." />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <StackPanel Classes="answers" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <Button Classes="quiet" Content="Not now" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:False}" />
                         <Button Classes="primary" Content="Start with Windows" Command="{Binding AnswerStartupCommand}" CommandParameter="{x:True}" />
                     </StackPanel>
                 </Grid>
             </Border>
             <Border Classes="cushion" Padding="18,12" IsVisible="{Binding ReminderAsCard}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
-                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                    <StackPanel Classes="asked" Spacing="2" VerticalAlignment="Center">
                         <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding ReminderTitle}" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding ReminderText}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ReminderOffered}">
+                    <StackPanel Classes="answers" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center" IsVisible="{Binding ReminderOffered}">
                         <Button Classes="quiet" Content="Not now" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:False}" />
                         <Button Classes="primary" Content="{Binding ReminderYes}" Command="{Binding AnswerReminderCommand}" CommandParameter="{x:True}" />
                     </StackPanel>

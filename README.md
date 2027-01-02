@@ -9,7 +9,7 @@ Your AI coach, roasting your replays from the couch.
 Couch Debrief sits in the Windows tray, waits for Rocket League to start, and picks up every replay you save.
 Each game gets a short debrief from your coach. Pick one of six in Settings, each with a voice of its own: **John** (honest and funny), **Marzipan** (soft and kind), **Jason** (calm and quiet), **Vanessa** (sassy and a diva), **Yuki** (acts like she doesn't care) or **Tm8** (your average teammate). Rename them to whatever you like; the surname, Debrief, stays. Your own pronouns are optional.
 
-Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), your coach has a take on each game you save, and you can ask them about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers for 7 days, 30 days or all time are behind the *Dashboard* button.
+Status: early. The watcher, tray, replay analysis and dashboard work; with the coach set up (a ChatGPT or Copilot plan, or an API key), your coach has a take on each game you save, and you can ask them about your games. Any take can be copied or saved as a picture. The window opens on this conversation; your numbers for 7 days, 30 days or all time are behind the *Dashboard* button, or right beside the conversation when the window is wide (you can turn that off in Settings).
 
 ## How it works
 

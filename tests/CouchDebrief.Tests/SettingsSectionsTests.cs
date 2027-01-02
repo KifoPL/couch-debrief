@@ -15,7 +15,7 @@ using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
 
-/// <summary>Settings in five sections (#126): what is where, how the window opens, the keyboard, and a Save that is refused.</summary>
+/// <summary>Settings in sections (#126): what is where, how the window opens, the keyboard, and a Save that is refused.</summary>
 [Collection(HeadlessUi.Name)]
 public class SettingsSectionsTests
 {
@@ -70,7 +70,7 @@ public class SettingsSectionsTests
             vm.Section = s;
             Settle(w);
             var title = Assert.Single(Shown<TextBlock>(w), t => AutomationProperties.GetHeadingLevel(t) == 1);
-            Assert.Equal(((SettingsTab[])[vm.YouTab, vm.RocketLeagueTab, vm.CoachTab, vm.AiTab, vm.AppTab])[(int)s].Title, title.Text);
+            Assert.Equal(((SettingsTab[])[vm.YouTab, vm.RocketLeagueTab, vm.CoachTab, vm.AiTab, vm.AppearanceTab, vm.AppTab])[(int)s].Title, title.Text);
             Assert.Contains("John Debrief is listening.", Shown<TextBlock>(w).Select(t => t.Text)); // with every section
             seen[s] =
             [
@@ -83,6 +83,7 @@ public class SettingsSectionsTests
         Assert.Equal(["Remind me to save the replay", "Play a sound with the reminder", "Reminder volume", "Hear the reminder sound", "Let Show me open goals in Rocket League"], seen[SettingsSection.RocketLeague]);
         Assert.Equal(["John", "Marzipan", "Jason", "Vanessa", "Yuki", "Tm8", "Coach's name"], seen[SettingsSection.Coach]);
         Assert.Equal(["ChatGPT", "GitHub Copilot", "OpenAI", "Anthropic", "Gemini", "Custom", "Get an OpenAI key", "API key", "Forget key", "Model"], seen[SettingsSection.Ai]);
+        Assert.Equal(["Chat and dashboard side by side"], seen[SettingsSection.Appearance]);
         Assert.Equal(["Start with Windows, in the tray", "Check for updates", "What's new", "Report a problem"], seen[SettingsSection.App]);
     });
 
@@ -104,16 +105,16 @@ public class SettingsSectionsTests
     });
 
     [Fact]
-    public Task The_list_is_five_named_tabs_with_the_five_icons() => Ui(() =>
+    public Task The_list_is_six_named_tabs_with_their_own_icons() => Ui(() =>
     {
         var vm = Vm();
         var w = Open(vm);
         var rows = Rows(w);
-        Assert.Equal(["You and replays", "Rocket League", "Your coach", "AI connection", "App"], rows.Select(AutomationProperties.GetName));
+        Assert.Equal(["You and replays", "Rocket League", "Your coach", "AI connection", "Appearance", "App"], rows.Select(AutomationProperties.GetName));
         Assert.All(rows, r => Assert.Equal(AutomationControlType.TabItem, ControlAutomationPeer.CreatePeerForElement(r).GetAutomationControlType()));
         var icons = rows.Select(r => r.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single(p => p.Name == "icon")).ToList();
         Assert.All(icons, i => Assert.True(i.IsEffectivelyVisible && i.Data is not null));
-        Assert.Equal(5, icons.Select(i => i.Data!.Bounds).Distinct().Count());
+        Assert.Equal(6, icons.Select(i => i.Data!.Bounds).Distinct().Count());
         w.Close();
     });
 
@@ -158,7 +159,7 @@ public class SettingsSectionsTests
             Assert.Equal((SettingsSection.Ai, "AI connection"), (vm.Section, Focused(w)));
             Press(w, PhysicalKey.Tab, RawInputModifiers.Control | RawInputModifiers.Shift);
             Assert.Equal(SettingsSection.Coach, vm.Section);
-            Press(w, PhysicalKey.Tab, RawInputModifiers.Control); Press(w, PhysicalKey.Tab, RawInputModifiers.Control); Press(w, PhysicalKey.Tab, RawInputModifiers.Control);
+            for (var i = 0; i < 4; i++) Press(w, PhysicalKey.Tab, RawInputModifiers.Control);
             Assert.Equal(SettingsSection.You, vm.Section); // round the end
             w.Close();
         }
@@ -185,6 +186,8 @@ public class SettingsSectionsTests
         Shown<RadioButton>(w).Single(r => AutomationProperties.GetName(r) == "Tm8").IsChecked = true;
         Go(SettingsSection.Ai);
         Shown<TextBox>(w).Single(t => AutomationProperties.GetName(t) == "Model").Text = "gpt-6.1-terra";
+        Go(SettingsSection.Appearance);
+        Shown<ToggleSwitch>(w).Single().IsChecked = false;
         Go(SettingsSection.App);
         Shown<ToggleSwitch>(w).Single().IsChecked = false;
         foreach (var s in All) Go(s);
@@ -192,7 +195,7 @@ public class SettingsSectionsTests
         w.Close();
         Assert.Equal(Saved with
         {
-            ReplayFolderOverride = @"E:\Demos", ReminderVolume = 35, CoachFirstName = "Agnes", Coach = CoachId.Tm8, AiModel = "gpt-6.1-terra", StartWithWindows = false,
+            ReplayFolderOverride = @"E:\Demos", ReminderVolume = 35, CoachFirstName = "Agnes", Coach = CoachId.Tm8, AiModel = "gpt-6.1-terra", StartWithWindows = false, OneColumn = true,
             DetectedPlayerId = "epic:k",
         }, saved);
     });
@@ -208,7 +211,7 @@ public class SettingsSectionsTests
             AiBaseUrl = "http://localhost:11434/v1", AiModel = "qwen3", AiKeyProtected = "key",
             UseCopilot = ai == "copilot", CopilotTokenProtected = "copilot", CopilotLogin = "example-player", CopilotDownloadDeclined = true,
             UseChatGpt = ai == "chatgpt", ChatGptTokenProtected = "chatgpt", ChatGptEmail = "mika@example.com", ChatGptPlanUsage = true,
-            Coach = CoachId.Tm8, PlayerPronouns = PlayerPronouns.They,
+            Coach = CoachId.Tm8, PlayerPronouns = PlayerPronouns.They, OneColumn = true,
             SaveReminder = true, ReminderSound = false, ReminderVolume = 37, SaveReminderAsked = true, ShowMe = true, StatsApiPreviousRate = "0",
         };
         var untouched = new Settings();

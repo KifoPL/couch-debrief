@@ -78,18 +78,19 @@
         </Style>
     </Window.Styles>
 
-    <DockPanel>
-    <v:SaveBand Name="Band" DockPanel.Dock="Top" IsVisible="{Binding ShowsReminder}" />
+    <!-- One column: both views fill it, one at a time. Side by side: MainWindow.Arrange gives each its place. -->
+    <Grid Name="Root" RowDefinitions="Auto,Auto,*" ColumnDefinitions="*,0">
+    <v:SaveBand Name="Band" Grid.ColumnSpan="2" IsVisible="{Binding ShowsReminder}" />
     <!-- The same corner in both views, so one spot goes there and back. -->
-    <Grid Name="Corner" DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="24,14,24,6">
+    <Grid Name="Corner" Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto" ColumnSpacing="24" Margin="24,14,24,6">
         <Button Classes="link goalline" HorizontalAlignment="Left" VerticalAlignment="Center" Command="{Binding ShowDashboardCommand}" Click="OnGoalLine" AutomationProperties.Name="{Binding GoalLine}">
             <Button.IsVisible>
-                <MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="GoalLineShows" /><Binding Path="TalkShows" /></MultiBinding>
+                <MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="GoalLineShows" /><Binding Path="TalkShows" /><Binding Path="!SideBySide" /></MultiBinding>
             </Button.IsVisible>
             <TextBlock Classes="fixtag" FontFeatures="tnum" TextTrimming="CharacterEllipsis" Text="{Binding GoalLine}" />
         </Button>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-            <Button Name="Switch" Classes="quiet" Command="{Binding ToggleViewCommand}" AutomationProperties.Name="{Binding SwitchName}">
+            <Button Name="Switch" Classes="quiet" IsVisible="{Binding SwitchShows}" Command="{Binding ToggleViewCommand}" AutomationProperties.Name="{Binding SwitchName}">
                 <Panel>
                     <TextBlock Text="Dashboard" IsVisible="{Binding TalkShows}" />
                     <StackPanel Orientation="Horizontal" Spacing="7" IsVisible="{Binding DashboardOpen}">
@@ -106,17 +107,17 @@
             <Button Classes="quiet" Content="Settings" Command="{Binding ShowSettingsCommand}" />
         </StackPanel>
     </Grid>
-    <Panel>
-    <v:TalkView Name="TalkPane" IsVisible="{Binding TalkShows}" />
-    <ScrollViewer Name="Scroll" IsVisible="{Binding DashboardOpen}">
-        <StackPanel Margin="32,16,32,28" Spacing="16" MaxWidth="880">
+    <v:TalkView Name="TalkPane" Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding TalkShows}" />
+    <Border Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="1" HorizontalAlignment="Left" Background="{StaticResource SeamBrush}" IsVisible="{Binding SideBySide}" />
+    <ScrollViewer Name="Scroll" Grid.Row="2" Grid.ColumnSpan="2" IsVisible="{Binding DashboardShows}">
+        <StackPanel Name="Board" Margin="32,16,32,28" Spacing="16" MaxWidth="880">
 
             <!-- Once the game closes, tonight in one strip: the results and the one stat that moved most against usual. -->
-            <Border Classes="cushion" Padding="18,12" IsVisible="{Binding HasSummary}">
-                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16">
-                    <ItemsControl VerticalAlignment="Center" ItemsSource="{Binding SummaryDots}">
+            <Border Name="Strip" Classes="cushion" Padding="18,12" IsVisible="{Binding HasSummary}">
+                <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16">
+                    <ItemsControl Name="Dots" VerticalAlignment="Center" MaxWidth="145" ItemsSource="{Binding SummaryDots}">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel MaxWidth="145" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ResultDot">
@@ -124,11 +125,13 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <StackPanel Grid.Column="1" Spacing="3">
+                    <StackPanel Name="StripLine" Grid.Column="1" Spacing="3">
                         <TextBlock Classes="label" Text="{Binding SummaryTitle}" />
                         <TextBlock FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding SummaryLine}" />
                         <!-- After a restart his summary is here as a quote too. -->
-                        <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" IsVisible="{Binding HasStripTake}" Text="{Binding StripTake}" />
+                        <TextBlock Classes="muted" Margin="0,4,0,0" TextWrapping="Wrap" Text="{Binding StripTake}">
+                            <TextBlock.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="HasStripTake" /><Binding Path="!SideBySide" /></MultiBinding></TextBlock.IsVisible>
+                        </TextBlock>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -180,13 +183,13 @@
                 </StackPanel>
             </Border>
 
-            <StackPanel Spacing="10" IsVisible="{Binding HasGames}">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+            <v:NumbersPanel IsVisible="{Binding HasGames}">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" ColumnSpacing="16">
                     <StackPanel Spacing="2" VerticalAlignment="Bottom">
                         <TextBlock Classes="label" Text="Your numbers" />
                         <TextBlock Classes="muted" FontSize="13" TextWrapping="Wrap" Text="{Binding PeriodCaption}" />
                     </StackPanel>
-                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Bottom">
+                    <StackPanel Name="Pills" Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Bottom">
                         <!-- Which mode, as pills before the period; only for players with more than one mode. -->
                         <ItemsControl ItemsSource="{Binding ModeOptions}" IsVisible="{Binding ShowModePills}">
                             <ItemsControl.ItemsPanel>
@@ -210,126 +213,122 @@
                 </Grid>
 
                 <!-- Row 1: win rate dominates, time in game beside it. -->
-                <Grid ColumnDefinitions="3*,2*" ColumnSpacing="10">
-                    <Border Classes="cushion">
-                        <StackPanel Spacing="10">
-                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
-                                <StackPanel Spacing="0">
-                                    <TextBlock Classes="label" Text="Win rate" />
-                                    <TextBlock Classes="hero" Text="{Binding WinRate}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Bottom" Margin="0,0,0,8">
-                                    <TextBlock Classes="change" Text="{Binding WinRateChange.Text, FallbackValue=''}"
-                                               Classes.better="{Binding WinRateChange.Better, FallbackValue=False}"
-                                               IsVisible="{Binding WinRateChange, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                    <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding WinLoss}" />
-                                </StackPanel>
-                            </Grid>
-                            <StackPanel Spacing="6">
-                                <TextBlock Classes="muted" FontSize="13" Text="Last 10 games, newest on the right" />
-                                <ItemsControl ItemsSource="{Binding Recent}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ResultDot">
-                                            <Border Classes="dot" Classes.win="{Binding Win}">
-                                                <TextBlock Text="{Binding Letter}" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                <Border Classes="cushion">
+                    <StackPanel Spacing="10">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                            <StackPanel Spacing="0">
+                                <TextBlock Classes="label" Text="Win rate" />
+                                <TextBlock Classes="hero" Text="{Binding WinRate}" />
                             </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="1" Classes="cushion">
-                        <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                            <StackPanel Grid.ColumnSpan="2" Spacing="0">
-                                <TextBlock Classes="label" Text="Played today" />
-                                <TextBlock Classes="big" Text="{Binding Today}" />
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Bottom" Margin="0,0,0,8">
+                                <TextBlock Classes="change" Text="{Binding WinRateChange.Text, FallbackValue=''}"
+                                           Classes.better="{Binding WinRateChange.Better, FallbackValue=False}"
+                                           IsVisible="{Binding WinRateChange, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding WinLoss}" />
                             </StackPanel>
-                            <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Days}" Margin="0,8,0,0"
-                                          VerticalAlignment="Bottom">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:DayBar">
-                                        <StackPanel Spacing="4" ToolTip.Tip="{Binding Tip}">
-                                            <Panel Height="44">
-                                                <Border Classes="daybar" Classes.today="{Binding IsToday}" Height="{Binding Height}" />
-                                            </Panel>
-                                            <TextBlock Classes="muted" FontSize="13" HorizontalAlignment="Center" Text="{Binding Day}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Margin="0,8,0,0"
-                                       TextWrapping="Wrap" Text="{Binding PerWeekLine}" />
                         </Grid>
-                    </Border>
-                </Grid>
-
-                <!-- Row 2: per match numbers, and how often the teammate bailed. The gap is the second card's margin, so it goes when that card is hidden (1v1). -->
-                <Grid ColumnDefinitions="*,Auto">
-                    <Border Classes="cushion">
-                        <StackPanel Spacing="8">
-                            <TextBlock Classes="label" Text="Per match" />
-                            <ItemsControl ItemsSource="{Binding PerMatch}">
-                                <ItemsControl.ItemsPanel>
-                                    <!-- Four equal columns, but never too narrow for "shots on target" on one line and "100% ↑ 100 pts". -->
-                                    <ItemsPanelTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition /><ColumnDefinition MinWidth="102" /><ColumnDefinition /><ColumnDefinition MinWidth="136" />
-                                            </Grid.ColumnDefinitions>
-                                        </Grid>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.Styles>
-                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(2)"><Setter Property="Grid.Column" Value="1" /></Style>
-                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(3)"><Setter Property="Grid.Column" Value="2" /></Style>
-                                    <Style Selector="ItemsControl > ContentPresenter:nth-child(4)"><Setter Property="Grid.Column" Value="3" /></Style>
-                                </ItemsControl.Styles>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:PerMatchNumber">
-                                        <StackPanel Spacing="1" Margin="0,0,8,0">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <TextBlock Classes="mid" Text="{Binding Value}" />
-                                                <TextBlock Classes="change" VerticalAlignment="Center"
-                                                           Text="{Binding Change.Text, FallbackValue=''}"
-                                                           Classes.better="{Binding Change.Better, FallbackValue=False}"
-                                                           IsVisible="{Binding Change, Converter={x:Static ObjectConverters.IsNotNull}}" />
-                                            </StackPanel>
-                                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Label}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Grid.Column="1" Classes="cushion" Width="196" Margin="10,0,0,0" IsVisible="{Binding HasMateLeft}">
                         <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="Teammate left early" />
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <TextBlock Classes="mid" Text="{Binding MateLeftCount}" />
-                                <TextBlock Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" Text="losses" />
-                            </StackPanel>
-                            <ItemsControl ItemsSource="{Binding MateLeftDots}">
+                            <TextBlock Classes="muted" FontSize="13" Text="Last 10 games, newest on the right" />
+                            <ItemsControl ItemsSource="{Binding Recent}">
                                 <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="5" /></ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:LeftDot">
-                                        <Ellipse Classes="leftdot" Classes.left="{Binding Left}" />
+                                    <DataTemplate x:DataType="vm:ResultDot">
+                                        <Border Classes="dot" Classes.win="{Binding Win}">
+                                            <TextBlock Text="{Binding Letter}" />
+                                        </Border>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
-                    </Border>
-                </Grid>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="cushion">
+                    <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                        <StackPanel Grid.ColumnSpan="2" Spacing="0">
+                            <TextBlock Classes="label" Text="Played today" />
+                            <TextBlock Classes="big" Text="{Binding Today}" />
+                        </StackPanel>
+                        <ItemsControl Grid.Row="1" Grid.ColumnSpan="2" ItemsSource="{Binding Days}" Margin="0,8,0,0"
+                                      VerticalAlignment="Bottom">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DayBar">
+                                    <StackPanel Spacing="4" ToolTip.Tip="{Binding Tip}">
+                                        <Panel Height="44">
+                                            <Border Classes="daybar" Classes.today="{Binding IsToday}" Height="{Binding Height}" />
+                                        </Panel>
+                                        <TextBlock Classes="muted" FontSize="13" HorizontalAlignment="Center" Text="{Binding Day}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Classes="muted" FontSize="13" Margin="0,8,0,0"
+                                   TextWrapping="Wrap" Text="{Binding PerWeekLine}" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 2: per match numbers, and how often the teammate bailed. -->
+                <Border Classes="cushion">
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="label" Text="Per match" />
+                        <ItemsControl ItemsSource="{Binding PerMatch}">
+                            <ItemsControl.ItemsPanel>
+                                <!-- Four equal columns, but never too narrow for "100% ↑ 100 pts". "shots on target" goes on two lines where its column is narrow. -->
+                                <ItemsPanelTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition /><ColumnDefinition MinWidth="102" /><ColumnDefinition /><ColumnDefinition MinWidth="136" />
+                                        </Grid.ColumnDefinitions>
+                                    </Grid>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.Styles>
+                                <Style Selector="ItemsControl > ContentPresenter:nth-child(2)"><Setter Property="Grid.Column" Value="1" /></Style>
+                                <Style Selector="ItemsControl > ContentPresenter:nth-child(3)"><Setter Property="Grid.Column" Value="2" /></Style>
+                                <Style Selector="ItemsControl > ContentPresenter:nth-child(4)"><Setter Property="Grid.Column" Value="3" /></Style>
+                            </ItemsControl.Styles>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PerMatchNumber">
+                                    <StackPanel Spacing="1" Margin="0,0,8,0">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Classes="mid" Text="{Binding Value}" />
+                                            <TextBlock Classes="change" VerticalAlignment="Center"
+                                                       Text="{Binding Change.Text, FallbackValue=''}"
+                                                       Classes.better="{Binding Change.Better, FallbackValue=False}"
+                                                       IsVisible="{Binding Change, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                        </StackPanel>
+                                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Label}" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <Border Classes="cushion" Width="196" IsVisible="{Binding HasMateLeft}">
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Teammate left early" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Classes="mid" Text="{Binding MateLeftCount}" />
+                            <TextBlock Classes="muted" VerticalAlignment="Bottom" Margin="0,0,0,4" Text="losses" />
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding MateLeftDots}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:LeftDot">
+                                    <Ellipse Classes="leftdot" Classes.left="{Binding Left}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
 
                 <!-- Row 3: the same behaviour in wins and in losses, as bar pairs; worst gap first. -->
                 <Border Classes="cushion">
@@ -383,7 +382,9 @@
                 </Border>
 
                 <!-- With games but no key: stats work, the coach is quiet. Secondary, below the numbers. -->
-                <Border Classes="cushion" IsVisible="{Binding NeedsKey}">
+                <Border Classes="cushion">
+                    <!-- Side by side the conversation asks for it already, at its question field. -->
+                    <Border.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="NeedsKey" /><Binding Path="!SideBySide" /></MultiBinding></Border.IsVisible>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                         <StackPanel Spacing="4" VerticalAlignment="Center">
                             <TextBlock FontWeight="SemiBold" Text="{Binding CoachName, StringFormat='{}{0} needs an AI to talk'}" />
@@ -394,15 +395,15 @@
                                 Content="Set up the coach" Command="{Binding ShowSettingsCommand}" />
                     </Grid>
                 </Border>
-            </StackPanel>
+            </v:NumbersPanel>
 
-            <StackPanel Spacing="10" IsVisible="{Binding ShowSession}">
+            <StackPanel Name="Session" Spacing="10" IsVisible="{Binding ShowSession}">
                 <TextBlock Classes="label" Text="{Binding SessionHeader}" />
                 <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding EmptyHint}" IsVisible="{Binding !HasReplays}" />
 
                 <ItemsControl ItemsSource="{Binding Replays}" IsVisible="{Binding HasReplays}">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><StackPanel Spacing="8" /></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><v:CardGrid /></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReplayEntry">
@@ -414,7 +415,8 @@
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"
                                                Text="{Binding Details}" TextWrapping="Wrap" />
                                     <!-- The take stays with its game as a quiet line; the conversation has it too. -->
-                                    <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2" IsVisible="{Binding HasTake}">
+                                    <StackPanel Grid.Column="1" Grid.Row="2" Margin="0,6,0,0" Spacing="2">
+                                        <StackPanel.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="HasTake" /><Binding Path="$parent[ItemsControl].((vm:MainViewModel)DataContext).TakesInCards" FallbackValue="False" /></MultiBinding></StackPanel.IsVisible>
                                         <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding Take, StringFormat='“{0}”'}" />
                                         <!-- The coral links at 13 px: Button.link sets its own colour. -->
                                         <WrapPanel ItemSpacing="16" TextElement.FontSize="13" TextElement.Foreground="{StaticResource MutedTextBrush}">
@@ -493,6 +495,5 @@
             </StackPanel>
         </StackPanel>
     </ScrollViewer>
-    </Panel>
-    </DockPanel>
+    </Grid>
 </Window>

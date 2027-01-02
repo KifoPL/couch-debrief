@@ -32,19 +32,32 @@ public partial class TalkView : UserControl
         Items.AddHandler(LostFocusEvent, (_, _) => Dispatcher.UIThread.Post(PassFocusOn, DispatcherPriority.Background));
     }
 
+    bool _beside;
+    double _coach = 168;
+    /// <summary>The window seats him: next to the dashboard he grows with the pane.</summary>
+    /// <param name="tight">The pane is too narrow for a line with buttons beside it.</param>
+    public void Seat(bool beside, double coach, bool tight)
+    {
+        Classes.Set("tight", tight);
+        if ((_beside, _coach) == (beside, coach)) return;
+        (_beside, _coach) = (beside, coach);
+        Arrange();
+    }
+
     /// <summary>Nothing said yet: a greeting in the middle. Else the thread, with him at the lower left.</summary>
     void Arrange()
     {
         var greet = _vm?.TalkEmpty == true;
         Classes.Set("greet", greet);
-        MaxWidth = greet ? 700 : 860;
+        Classes.Set("beside", _beside);
+        MaxWidth = greet ? 700 : _beside ? 1160 : 860;
         Lines.Margin = new(greet ? 12 : 0, 0, 12, 0);
         Bottom.Margin = new(greet ? 12 : 14, 14, 12, 20);
         // Row 0 is what there is room for, row 1 the greeting, row 2 the field, row 3 air under a greeting.
         Root.RowDefinitions = new(greet ? "*,Auto,Auto,*" : "*,Auto,Auto,0");
         if (greet) Root.RowDefinitions[0].MinHeight = 180;
         Grid.SetColumnSpan(John, greet ? 2 : 1);
-        (John.Width, John.Height, John.HorizontalAlignment) = greet ? (240, 180, HorizontalAlignment.Center) : (168, 126, HorizontalAlignment.Left);
+        (John.Width, John.Height, John.HorizontalAlignment) = greet ? (240, 180, HorizontalAlignment.Center) : (_coach, _coach * 0.75, HorizontalAlignment.Left);
         Grid.SetRow(Thread, greet ? 1 : 0);
         foreach (var c in (Control[])[Thread, Bottom]) { Grid.SetColumn(c, greet ? 0 : 1); Grid.SetColumnSpan(c, greet ? 2 : 1); }
     }

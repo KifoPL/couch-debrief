@@ -21,10 +21,11 @@
                 <ControlTemplate>
                     <Border Name="pill" Background="{StaticResource RoomBrush}" BorderBrush="{StaticResource LossBrush}" BorderThickness="1" CornerRadius="21" Height="42">
                         <Grid ColumnDefinitions="*,Auto">
+                            <!-- Outside the scroller, where the width has no end and a long coach name would be cut off without an ellipsis. -->
+                            <TextBlock Name="hint" Margin="18,0,8,0" Text="{TemplateBinding PlaceholderText}" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                       IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                             <ScrollViewer Name="PART_ScrollViewer" Margin="18,0,8,0" VerticalAlignment="Center" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                                 <Panel>
-                                    <TextBlock Text="{TemplateBinding PlaceholderText}" Foreground="{StaticResource MutedTextBrush}" VerticalAlignment="Center"
-                                               IsVisible="{Binding Text, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static StringConverters.IsNullOrEmpty}}" />
                                     <TextPresenter Name="PART_TextPresenter" Text="{TemplateBinding Text, Mode=TwoWay}" CaretIndex="{TemplateBinding CaretIndex}" CaretBlinkInterval="{TemplateBinding CaretBlinkInterval}"
                                                    SelectionStart="{TemplateBinding SelectionStart}" SelectionEnd="{TemplateBinding SelectionEnd}" CaretBrush="{StaticResource PaperBrush}"
                                                    SelectionForegroundBrush="{StaticResource PaperBrush}" VerticalAlignment="Center">
