@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 
 namespace CouchDebrief.RocketLeague;
@@ -18,15 +19,41 @@ public static class Rrrocket
     /// <summary>A replay takes rrrocket a second or two; one still running after this is stuck and is stopped.</summary>
     static readonly TimeSpan Limit = TimeSpan.FromSeconds(60);
 
+    /// <summary>Hands the replay's JSON to <paramref name="read"/>. It is gone afterwards: clone any element that has to outlive the call.</summary>
     /// <param name="network">Include the per-frame network data (slow); false reads the header only.</param>
     /// <exception cref="InvalidOperationException">rrrocket failed; the message carries what it wrote to stderr.</exception>
     /// <exception cref="TimeoutException">rrrocket ran past the limit and was stopped.</exception>
-    public static async Task<JsonDocument> ParseAsync(string replayPath, bool network = true, CancellationToken ct = default)
+    public static async Task<T> ReadAsync<T>(string replayPath, Func<JsonElement, T> read, bool network = true, CancellationToken ct = default)
     {
         var exe = ExePath;
         if (!File.Exists(exe)) throw new FileNotFoundException("rrrocket is missing next to the app", exe);
         using var output = await RunAsync(exe, network ? ["-n", replayPath] : [replayPath], Limit, ct);
-        return JsonDocument.Parse(output);
+        return await Task.Run(() => Use(output, read), ct);
+    }
+
+    /// <summary>
+    /// A replay is about 18 MB of JSON, and its parser leaves buffers of that size in a shared pool, kept for each thread that ever read one:
+    /// the app grew to 1-2 GB. So each read gets a thread of its own, whose buffers go with it, and the memory goes back to Windows at once.
+    /// </summary>
+    internal static T Use<T>(MemoryStream json, Func<JsonElement, T> read)
+    {
+        T result = default!;
+        ExceptionDispatchInfo? failed = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(json.GetBuffer().AsMemory(0, (int)json.Length));
+                result = read(doc.RootElement);
+            }
+            catch (Exception e) { failed = ExceptionDispatchInfo.Capture(e); }
+        }) { IsBackground = true, Name = "Replay reader" };
+        thread.Start();
+        thread.Join();
+        json.Dispose();
+        GC.Collect(2, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+        failed?.Throw();
+        return result;
     }
 
     /// <summary>

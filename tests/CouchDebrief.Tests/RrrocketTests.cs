@@ -45,4 +45,32 @@ public class RrrocketTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             Rrrocket.RunAsync(Cmd, ["/c", "ping -n 60 127.0.0.1"], TimeSpan.FromMinutes(1), cts.Token));
     }
+
+    /// <summary>A replay is about 18 MB of JSON: buffers left in the shared pool grew the app to 1-2 GB (issue 120).</summary>
+    [Fact]
+    public void Reading_gives_its_buffers_back()
+    {
+        var (answer, buffer) = Rrrocket.Use(Json("[1,2]"), root =>
+        {
+            var rented = System.Buffers.ArrayPool<byte>.Shared.Rent(16 << 20);
+            System.Buffers.ArrayPool<byte>.Shared.Return(rented);
+            return (root.GetArrayLength(), new WeakReference(rented));
+        });
+        Assert.Equal(2, answer);
+        Assert.False(buffer.IsAlive);
+    }
+
+    [Fact]
+    public void What_goes_wrong_while_reading_reaches_the_caller()
+    {
+        Assert.Throws<KeyNotFoundException>(() => Rrrocket.Use(Json("{}"), root => root.GetProperty("network_frames")));
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => Rrrocket.Use(Json("{"), root => 0));
+    }
+
+    static MemoryStream Json(string text)
+    {
+        var stream = new MemoryStream(); // like RunAsync's: its buffer is longer than what was written
+        stream.Write(System.Text.Encoding.UTF8.GetBytes(text));
+        return stream;
+    }
 }

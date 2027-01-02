@@ -117,11 +117,9 @@ public static class PlayerIdentity
     /// <summary>Reads the header only, plus the network data when someone has OnlineID 0 (for their Epic id).</summary>
     static async Task<(List<(string Id, string Name, string Platform)> Players, JsonElement Props)> ReadAsync(string path, CancellationToken ct)
     {
-        using var doc = await Rrrocket.ParseAsync(path, network: false, ct);
-        var props = doc.RootElement.GetProperty("properties");
+        var (players, props) = await Rrrocket.ReadAsync(path, replay => (Players(replay).ToList(), replay.GetProperty("properties").Clone()), network: false, ct);
         var needsNetwork = props.TryGetProperty("PlayerStats", out var stats) && stats.EnumerateArray().Any(p => OnlineId(p) == "0");
-        using var full = needsNetwork ? await Rrrocket.ParseAsync(path, network: true, ct) : null;
-        return (Players((full ?? doc).RootElement).ToList(), props.Clone());
+        return (needsNetwork ? await Rrrocket.ReadAsync(path, replay => Players(replay).ToList(), network: true, ct) : players, props);
     }
 
     static IEnumerable<FileInfo> Recent(string folder, int sample, string? except = null) =>
