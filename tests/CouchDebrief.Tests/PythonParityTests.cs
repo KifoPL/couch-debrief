@@ -65,9 +65,10 @@ public class PythonParityTests
             var games = new List<(RocketLeagueMetrics, DateTime)>();
             foreach (var path in Paths(Dir).Order(StringComparer.Ordinal))
             {
-                using var doc = await Rrrocket.ParseAsync(path);
-                Starts[Path.GetFileName(path)] = ReplayDate.Epoch(doc.RootElement.GetProperty("properties"));
-                if (ReplayAnalyzer.Analyze(doc.RootElement, Path.GetFileName(path), Me, likeTheScript: true) is { } g) games.Add((g, File.GetLastWriteTimeUtc(path)));
+                var (start, game) = await Rrrocket.ReadAsync(path, replay =>
+                    (ReplayDate.Epoch(replay.GetProperty("properties")), ReplayAnalyzer.Analyze(replay, Path.GetFileName(path), Me, likeTheScript: true)));
+                Starts[Path.GetFileName(path)] = start;
+                if (game is { } g) games.Add((g, File.GetLastWriteTimeUtc(path)));
             }
             return ReplaySet.Select(games);
         });

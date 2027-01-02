@@ -128,11 +128,8 @@ public static class ReplayAnalyzer
         public bool DcStartKickoff, DcCommitted, DcTouched, DcCounted, DcStrictCounted;
     }
 
-    public static async Task<RocketLeagueMetrics?> AnalyzeAsync(string replayPath, string me, CancellationToken ct = default)
-    {
-        using var doc = await Rrrocket.ParseAsync(replayPath, ct: ct);
-        return Analyze(doc.RootElement, Path.GetFileName(replayPath), me);
-    }
+    public static Task<RocketLeagueMetrics?> AnalyzeAsync(string replayPath, string me, CancellationToken ct = default) =>
+        Rrrocket.ReadAsync(replayPath, replay => Analyze(replay, Path.GetFileName(replayPath), me), ct: ct);
 
     /// <summary>Returns null when <paramref name="me"/> (a <see cref="PlayerIdentity.Key"/>, e.g. a SteamID64) did not play in this replay.</summary>
     public static RocketLeagueMetrics? Analyze(JsonElement replay, string file, string me) => Analyze(replay, file, me, likeTheScript: false);
