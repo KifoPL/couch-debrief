@@ -288,6 +288,37 @@ public class ChatSessionsTests
         }
     });
 
+    /// <summary>Regression: the last match of last night, saved before the first one of this session ended, went into the folded pile without a word:
+    /// no game on file was played after it, so it did not count as late.</summary>
+    [Fact]
+    public Task The_last_game_of_the_last_session_says_where_it_went() => Ui(() =>
+    {
+        foreach (var (size, width, height) in (ReadOnlySpan<(string, double, double)>)[.. Sizes, ("wide", 1700, 900)])
+        {
+            var e = new Evening();
+            e.Start();
+            var w = Open(e.Vm, width, height);
+            e.Save((On(16, 21, 36), "2-3", "Seven double commits. Let your mate have one."), On(17, 20, 5));
+            Assert.Equal("Loss 2–3 added to last night", e.Vm.LateLine);
+            Assert.Equal("1 new", e.Vm.Talk.OfType<TalkSession>().Single().News);
+            Assert.Equal("3 W · 2 L", e.Vm.Talk.OfType<TalkSession>().Single().Record);
+            Assert.Equal("Saved this session", e.Vm.SessionHeader); // the dashboard does not call it a game of this session either
+            Keep(w, "late-last-01-folded", size);
+            Assert.True(Line(w).IsVisible);
+            Apart(w);
+            e.Vm.ShowLateCommand.Execute(null);
+            Pump();
+            var late = e.Vm.Talk.OfType<TalkTake>().Single(t => t is { JustAdded: true, Old: true });
+            Assert.Equal("21:36", late.Label!.When);
+            Assert.True(InView(w, late));
+            Assert.False(Line(w).IsVisible);
+            Keep(w, "late-last-02-shown", size);
+            e.Save(Tonight[0]); // the next one comes in as usual
+            Assert.False(late.JustAdded || e.Vm.HasLateLine);
+            w.Close();
+        }
+    });
+
     /// <summary>Regression: a game added while nobody could see the conversation had no line about it when the player came back.</summary>
     [Theory, InlineData("dashboard"), InlineData("hidden"), InlineData("minimized")]
     public Task The_line_waits_until_the_conversation_is_in_view(string away) => Ui(() =>
