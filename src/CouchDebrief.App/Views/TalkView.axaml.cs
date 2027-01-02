@@ -181,30 +181,32 @@ public partial class TalkView : UserControl
 
     /// <summary>The sizes the thread was last laid out with.</summary>
     (Size Extent, Size Viewport) _laid;
-    /// <summary>At the newest line. Else what is being read, and its place in the window.</summary>
+    /// <summary>At the newest line. Else what is being read, and its place in the window: the whole bubbles in sight, from the top.</summary>
     bool _atEnd = true, _puttingBack;
     bool EndInSight => Thread.Offset.Y >= Thread.Extent.Height - Thread.Viewport.Height - 2;
-    (TalkItem Item, double Y)? _reading;
+    List<(TalkItem Item, double Y)> _reading = [];
     double Top(Control c) => c.TranslatePoint(default, Lines)?.Y ?? 0;
     /// <summary>Where the thread's first line would be in the window. A push that is still moving does not count.</summary>
     double Origin => (TopLevel.GetTopLevel(this) is { } w ? Thread.TranslatePoint(default, w)?.Y ?? 0 : 0) - Thread.Offset.Y;
 
-    /// <summary>The first whole bubble: one that is cut off at the top is not what is being read, and a replay saved late can go in right under it.</summary>
+    /// <summary>The first whole bubble: one that is cut off at the top is not what is being read, and a replay saved late can go in right under it.
+    /// The next ones are for when it goes: a full conversation drops its oldest.</summary>
     void Read()
     {
         _atEnd = EndInSight;
         var seen = Items.GetRealizedContainers().Where(c => Top(c) + c.Bounds.Height > Thread.Offset.Y).OrderBy(Top).ToList();
-        var first = seen.FirstOrDefault(c => Top(c) >= Thread.Offset.Y && Top(c) < Thread.Offset.Y + Thread.Viewport.Height) ?? seen.FirstOrDefault();
-        _reading = first?.DataContext is TalkItem item ? (item, Origin + Top(first)) : null;
+        var whole = seen.Where(c => Top(c) >= Thread.Offset.Y && Top(c) < Thread.Offset.Y + Thread.Viewport.Height).ToList();
+        _reading = [.. (whole.Count > 0 ? whole : seen.Take(1)).Where(c => c.DataContext is TalkItem).Select(c => ((TalkItem)c.DataContext!, Origin + Top(c)))];
     }
 
     /// <summary>The newest line stays in sight, and what is being read stays where it is on screen, whatever came, went or grew.</summary>
     void PutBack()
     {
         _puttingBack = true;
-        _atEnd |= !_changing && _reading is var (gone, _) && Items.ContainerFromItem(gone) is null;
+        var (bubble, y) = _reading.Select(r => (Items.ContainerFromItem(r.Item), r.Y)).FirstOrDefault(r => r.Item1 is not null);
+        _atEnd |= !_changing && _reading.Count > 0 && bubble is null;
         if (_atEnd) Thread.ScrollToEnd();
-        else if (_reading is var (item, y) && Items.ContainerFromItem(item) is { } bubble) Thread.Offset = Thread.Offset.WithY(Thread.Offset.Y + Origin + Top(bubble) - y);
+        else if (bubble is not null) Thread.Offset = Thread.Offset.WithY(Thread.Offset.Y + Origin + Top(bubble) - y);
         _puttingBack = false;
     }
 

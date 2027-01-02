@@ -401,6 +401,25 @@ public class ChatSessionsTests
         }
     });
 
+    /// <summary>A full conversation drops its oldest bubble for a new one. Who reads at the top stays there, and is not taken to the end.</summary>
+    [Fact]
+    public Task At_the_top_of_a_full_conversation_a_new_game_does_not_jump_to_the_end() => Ui(() =>
+    {
+        var e = new Evening(older: false);
+        e.Start();
+        for (var i = 0; i < 20; i++) e.Vm.Debriefs.Save(new QuestionDebrief(On(17, 20, i), $"Question {i}?", "Answer."));
+        e.Save(Tonight[2]);
+        var w = Open(e.Vm, 960, 600);
+        Thread_(w).Offset = default;
+        Pump();
+        var (gone, next) = (e.Vm.Talk[0], e.Vm.Talk[1]);
+        e.Save(Tonight[3]);
+        Assert.DoesNotContain(gone, e.Vm.Talk);
+        Assert.Contains(next, e.Vm.Talk);
+        Assert.True(InView(w, next), "the thread jumped away from what was being read");
+        w.Close();
+    });
+
     /// <summary>An old game comes from the match history when a long conversation is full: it was just saved, so it is there and says where.</summary>
     [Fact]
     public Task A_late_game_is_not_lost_when_the_conversation_is_full() => Ui(() =>
