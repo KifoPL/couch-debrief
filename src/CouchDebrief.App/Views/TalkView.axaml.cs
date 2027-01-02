@@ -22,13 +22,16 @@ public partial class TalkView : UserControl
     public TalkView()
     {
         InitializeComponent();
-        // At the newest line it stays there while bubbles come and grow; scrolled back, the reading place holds.
-        Thread.ScrollChanged += (_, e) =>
+        // A scroll says what is being read; a new layout (a bubble came or grew, the window got another size) only puts that back. The layout
+        // moves the offset too when the thread gets shorter: the sizes tell the two apart.
+        Thread.PropertyChanged += (_, e) => { if (e.Property == ScrollViewer.OffsetProperty && !_puttingBack && _laid == (Thread.Extent, Thread.Viewport)) Read(); };
+        Thread.ScrollChanged += (_, _) =>
         {
-            if (e.ExtentDelta.Y == 0 && e.ViewportDelta.Y == 0 || e.OffsetDelta.Y < 0) return; // a scroll up in the same frame counts
-            var end = Thread.Extent.Height - e.ExtentDelta.Y - (Thread.Viewport.Height - e.ViewportDelta.Y);
-            if (Thread.Offset.Y - e.OffsetDelta.Y >= end - 2) Thread.ScrollToEnd();
+            if (_laid == (Thread.Extent, Thread.Viewport)) return;
+            _laid = (Thread.Extent, Thread.Viewport);
+            PutBack();
         };
+        Thread.ScrollChanged += (_, _) => { if (_vm?.HasLateLine == true) Dispatcher.UIThread.Post(Look, DispatcherPriority.Background); };
         Items.AddHandler(LostFocusEvent, (_, _) => Dispatcher.UIThread.Post(PassFocusOn, DispatcherPriority.Background));
     }
 
@@ -59,8 +62,15 @@ public partial class TalkView : UserControl
         Grid.SetColumnSpan(John, greet ? 2 : 1);
         (John.Width, John.Height, John.HorizontalAlignment) = greet ? (240, 180, HorizontalAlignment.Center) : (_coach, _coach * 0.75, HorizontalAlignment.Left);
         Grid.SetRow(Thread, greet ? 1 : 0);
+        Late.Margin = new(0, Air, 12, 0);
+        Thread.Margin = new(0, Above, 0, 0);
         foreach (var c in (Control[])[Thread, Bottom]) { Grid.SetColumn(c, greet ? 0 : 1); Grid.SetColumnSpan(c, greet ? 2 : 1); }
     }
+
+    /// <summary>The line about an added game has its own room above the thread.</summary>
+    double Above => Late.IsVisible ? 40 + Air : 0;
+    /// <summary>Beside the dashboard the conversation goes up to the top of the window.</summary>
+    double Air => _beside ? 12 : 0;
 
     protected override void OnDataContextChanged(EventArgs e)
     {
@@ -68,13 +78,38 @@ public partial class TalkView : UserControl
         if (DataContext is not MainViewModel vm || vm == _vm) return;
         _vm = vm;
         vm.Talk.CollectionChanged += OnTalk;
+        _newest = vm.Talk.LastOrDefault();
         vm.PropertyChanged += (_, a) =>
         {
             if (a.PropertyName == nameof(vm.TalkEmpty) && Classes.Contains("greet") != vm.TalkEmpty) Arrange();
+            if (a.PropertyName == nameof(vm.HasLateLine)) { if (!vm.HasLateLine) Late.IsVisible = false; Dispatcher.UIThread.Post(Look, DispatcherPriority.Background); }
             if (a.PropertyName == nameof(vm.GameRunning) && vm.GameRunning) Still();
         };
+        vm.Reveal += item => Dispatcher.UIThread.Post(() => { UpdateLayout(); Items.ContainerFromItem(item)?.BringIntoView(); }, DispatcherPriority.Background);
         Arrange();
         Dispatcher.UIThread.Post(Thread.ScrollToEnd, DispatcherPriority.Background);
+    }
+
+    /// <summary>What opens or folds older chat stays under the pointer: the place of the pressed button before the change.</summary>
+    (TalkItem Item, double Y)? _hold;
+    void OnFold(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: TalkItem item } && PlaceOf(item, this) is { } y) _hold = (item, y);
+    }
+    double? PlaceOf(TalkItem item, Visual within) => Items.ContainerFromItem(item)?.TranslatePoint(default, within)?.Y;
+
+    /// <summary>A game that was added and can be read where it stands needs no line about it. Else the line shows, and the thread makes room
+    /// for it at the top without moving a word of what is being read.</summary>
+    void Look()
+    {
+        if (_vm is not { } vm || _changing || !InSight) return; // in the middle of a change: that looks again when it is done
+        foreach (var t in vm.Talk.OfType<TalkTake>().Where(t => t.JustAdded).ToList())
+            if (Items.ContainerFromItem(t) is { } c && PlaceOf(t, Thread) is { } y && y >= -12 && y + c.Bounds.Height <= Thread.Viewport.Height) vm.Saw(t); // 12: the air above its label
+        Late.IsVisible = vm.HasLateLine;
+        if (Above - Thread.Margin.Top == 0) return;
+        Thread.Margin = new(0, Above, 0, 0);
+        UpdateLayout();
+        PutBack();
     }
 
     void OnPressed(object? sender, RoutedEventArgs e) => Ask.OnPressed(sender, e);
@@ -126,46 +161,83 @@ public partial class TalkView : UserControl
 
     void OnActivated(object? sender, EventArgs e) => Dispatcher.UIThread.Post(PassFocusOn, DispatcherPriority.Background);
 
-    void OnWindow(object? sender, AvaloniaPropertyChangedEventArgs e) { if (e.Property == IsVisibleProperty || e.Property == Window.WindowStateProperty) Still(); }
+    void OnWindow(object? sender, AvaloniaPropertyChangedEventArgs e) { if (e.Property == IsVisibleProperty || e.Property == Window.WindowStateProperty) InViewAgain(); }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
-        if (change.Property == IsVisibleProperty && Lines is not null) Still();
+        if (change.Property == IsVisibleProperty && Lines is not null) InViewAgain();
+    }
+
+    /// <summary>A game can have been added while nobody could see it: the line about it waits for this.</summary>
+    void InViewAgain()
+    {
+        Still();
+        Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
     }
 
     /// <summary>A window that is not drawn stops its transitions half way: a push ends there at once, and none starts.</summary>
     bool InSight => IsEffectivelyVisible && TopLevel.GetTopLevel(this) is Window { IsVisible: true } w && w.WindowState != WindowState.Minimized;
 
-    bool _changing, _toEnd;
+    /// <summary>The sizes the thread was last laid out with.</summary>
+    (Size Extent, Size Viewport) _laid;
+    /// <summary>At the newest line. Else what is being read, and its place in the window.</summary>
+    bool _atEnd = true, _puttingBack;
+    bool EndInSight => Thread.Offset.Y >= Thread.Extent.Height - Thread.Viewport.Height - 2;
+    (TalkItem Item, double Y)? _reading;
+    double Top(Control c) => c.TranslatePoint(default, Lines)?.Y ?? 0;
+    /// <summary>Where the thread's first line would be in the window. A push that is still moving does not count.</summary>
+    double Origin => (TopLevel.GetTopLevel(this) is { } w ? Thread.TranslatePoint(default, w)?.Y ?? 0 : 0) - Thread.Offset.Y;
+
+    /// <summary>The first whole bubble: one that is cut off at the top is not what is being read, and a replay saved late can go in right under it.</summary>
+    void Read()
+    {
+        _atEnd = EndInSight;
+        var seen = Items.GetRealizedContainers().Where(c => Top(c) + c.Bounds.Height > Thread.Offset.Y).OrderBy(Top).ToList();
+        var first = seen.FirstOrDefault(c => Top(c) >= Thread.Offset.Y && Top(c) < Thread.Offset.Y + Thread.Viewport.Height) ?? seen.FirstOrDefault();
+        _reading = first?.DataContext is TalkItem item ? (item, Origin + Top(first)) : null;
+    }
+
+    /// <summary>The newest line stays in sight, and what is being read stays where it is on screen, whatever came, went or grew.</summary>
+    void PutBack()
+    {
+        _puttingBack = true;
+        _atEnd |= !_changing && _reading is var (gone, _) && Items.ContainerFromItem(gone) is null;
+        if (_atEnd) Thread.ScrollToEnd();
+        else if (_reading is var (item, y) && Items.ContainerFromItem(item) is { } bubble) Thread.Offset = Thread.Offset.WithY(Thread.Offset.Y + Origin + Top(bubble) - y);
+        _puttingBack = false;
+    }
+
+    bool _changing;
+    TalkItem? _newest;
 
     /// <summary>A new bubble pushes the others up. Only the place moves; the words are there from the first frame. One change of the conversation
     /// raises this for each bubble that comes or goes, so what is on screen is looked at once, before, and answered once, after the layout.</summary>
     void OnTalk(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        if (e.NewItems?.OfType<TalkQuestion>().Any() == true) _toEnd = true; // your own question is always in sight
+        if (e.NewItems?.OfType<TalkQuestion>().Any() == true) _atEnd = true; // your own question is always in sight
         if (_changing) return;
         _changing = true;
-        double Top(Control c) => c.TranslatePoint(default, Lines)?.Y ?? 0;
-        _toEnd |= Thread.Offset.Y >= Thread.Extent.Height - Thread.Viewport.Height - 2;
+        _atEnd |= EndInSight; // also when a bigger window brought it there
         var height = Lines.Bounds.Height;
-        var reading = Items.GetRealizedContainers().FirstOrDefault(c => Top(c) + c.Bounds.Height > Thread.Offset.Y);
-        var top = reading is null ? 0 : Top(reading);
         Dispatcher.UIThread.Post(() =>
         {
-            var toEnd = _toEnd;
-            _changing = _toEnd = false;
+            var (hold, came) = (_hold, _newest != _vm!.Talk.LastOrDefault());
+            (_hold, _newest) = (null, _vm!.Talk.LastOrDefault());
             Still();
             UpdateLayout(); // the change is not laid out yet when no frame came between
-            if (!toEnd)
+            _changing = false;
+            Dispatcher.UIThread.Post(Look, DispatcherPriority.Background);
+            if (hold is var (item, y) && PlaceOf(item, this) is { } moved)
             {
-                // The oldest bubble leaves a long conversation: the one being read stays where it is.
-                if (reading?.IsAttachedToVisualTree() == true) Thread.Offset = Thread.Offset.WithY(Thread.Offset.Y + Top(reading) - top);
+                Thread.Offset = Thread.Offset.WithY(Thread.Offset.Y + moved - y);
+                Read();
                 return;
             }
-            Thread.ScrollToEnd();
+            PutBack();
+            if (!_atEnd) return;
             var by = Math.Min(Lines.Bounds.Height - height, 240);
-            if (!MainWindow.Motion || _vm!.GameRunning || !InSight || height <= 0 || by <= 1) return;
+            if (!came || !MainWindow.Motion || _vm!.GameRunning || !InSight || height <= 0 || by <= 1) return;
             Slide.Y = by;
             Slide.Transitions = [new DoubleTransition { Property = TranslateTransform.YProperty, Duration = TimeSpan.FromMilliseconds(240), Easing = new CubicEaseOut() }];
             Slide.Y = 0;

@@ -82,7 +82,7 @@ public partial class ScreenshotTests
         var clock = Now.AddMinutes(-6 * results.Count);
         var busy = new MainViewModel(new Settings { CoachFirstName = "Agnes", AiModel = "x", AiKeyProtected = "x", SaveReminderAsked = true })
         {
-            GameRunning = true, Clock = () => clock,
+            Clock = () => clock, GameStartedAt = DashboardFixture.Started(clock.AddMinutes(-8)), GameRunning = true,
             Analyze = (path, _) => Task.FromResult(results[path] is { } g
                 ? g with { Date = clock.AddSeconds(-g.LengthSeconds).ToString("yyyy-MM-dd HH-mm-ss", System.Globalization.CultureInfo.InvariantCulture) }
                 : null),
@@ -118,7 +118,7 @@ public partial class ScreenshotTests
 
         var busy = BusyWindow(new() { ["a.replay"] = Game("W", "3-1", 312, 2, 1, 4, 1, 47.2), ["b.replay"] = Game("L", "1-4", 300, 6, 3, 2, 2, 31.5) });
         Assert.Equal(["Fr", "Sa", "Su", "Mo", "Tu", "We", "Th"], busy.Days.Select(d => d.Day)); // the week ends on the fixed Thursday
-        Assert.Equal(["20:30", "20:24", "20:18"], busy.Replays.Select(r => r.Time)); // newest on top
+        Assert.Equal(["20:30", "20:19", "20:12"], busy.Replays.Select(r => r.Time)); // when each was played, newest on top
         Assert.Equal(["Loss 1–4 · 5:00", "Win 3–1 · 5:12"], busy.Replays.Skip(1).Select(r => r.Title)); // in save order, every run
     }, CancellationToken.None);
 
@@ -164,7 +164,7 @@ public partial class ScreenshotTests
                 var clock = now;
                 var vm = new MainViewModel(state == TakeState.NoKey ? new Settings() : new Settings { AiModel = "x", AiKeyProtected = "x" })
                 {
-                    History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
+                    History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameStartedAt = () => now.AddMinutes(-41), GameRunning = true,
                     PlaySessions = [new(now.AddMinutes(-41), now)],
                     // Tonight's three games, oldest first; each saved one gets John's take, the newest one ends in this stage.
                     Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
@@ -370,7 +370,7 @@ public partial class ScreenshotTests
             var clock = now;
             var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x", Coach = coach, CoachFirstName = "" })
             {
-                History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameRunning = true,
+                History = DashboardFixture.HistoryWithPast(now), Clock = () => clock, GameStartedAt = () => now.AddMinutes(-41), GameRunning = true,
                 PlaySessions = [new(now.AddMinutes(-41), now)],
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)].Game),
                 AskCoach = (game, _, _) => Task.FromResult(Tonight.Single(t => t.Game == game).Take),

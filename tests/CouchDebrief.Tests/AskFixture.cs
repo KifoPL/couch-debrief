@@ -74,15 +74,16 @@ static class AskFixture
     public static readonly Settings WithKey = new() { AiModel = "x", AiKeyProtected = "x", SaveReminderAsked = true };
 
     /// <summary>The window after the session (or between its matches), with every answer from <see cref="Answer"/>. Runs the saves to their end;
-    /// the clock stands at <see cref="Now"/>, or goes on as <paramref name="then"/> says.</summary>
+    /// the clock stands at <see cref="Now"/>, or goes on as <paramref name="then"/> says. A save named "now" is a match that just ended.</summary>
     public static MainViewModel Vm(bool running = false, Settings? settings = null, bool games = true, bool saved = true, string? take = null, Action? pump = null, TimeSpan? timeout = null, Action? openSettings = null, CopilotRuntime? runtime = null, Func<DateTime>? then = null, IDebriefStore? words = null, Action<string>? log = null)
     {
         var (clock, ready) = (Now, false);
         var vm = new MainViewModel(settings ?? WithKey)
         {
             History = games ? History() : GameHistory.InMemory(), HistoryRead = true, Clock = () => ready && then is not null ? then() : clock, Debriefs = words ?? new InMemoryDebriefStore(), OpenSettings = openSettings, Runtime = runtime ?? new(), TakeTimeout = timeout ?? TimeSpan.FromSeconds(20), Log = log ?? (_ => { }),
+            GameStartedAt = DashboardFixture.Started(Now.AddMinutes(-49)),
             PlaySessions = games ? [new(Now.AddMinutes(-49), Now.AddMinutes(-2))] : [],
-            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path, CultureInfo.InvariantCulture)]),
+            Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(path == "now" ? Game(then?.Invoke() ?? clock, true, "2-1") : Tonight[int.Parse(path, CultureInfo.InvariantCulture)]),
             AskCoach = (g, _, _) => Task.FromResult(g.Result == "W" ? "You two hardly ever went for the same ball in this one. Keep calling it that early." : "6 double commits is a lot of you two going for the same ball. Call it before you go."),
             AskSession = (_, _, _) => Task.FromResult(take ?? "Two wins, then 6 double commits in the loss. Call the ball before you go for it."),
             AskQuestion = (q, _, _, _) => Task.FromResult(Answer(q)),

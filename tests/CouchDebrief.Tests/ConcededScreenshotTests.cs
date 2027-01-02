@@ -27,7 +27,7 @@ public class ConcededScreenshotTests
         GoalFixture.Running(played: 8, history: history, store: store);
         var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
         {
-            History = history, SavedGoal = store, HistoryRead = true, Clock = () => GoalFixture.Now, GameRunning = true,
+            History = history, SavedGoal = store, HistoryRead = true, Clock = () => GoalFixture.Now, GameStartedAt = () => GoalFixture.Now.AddMinutes(-41), GameRunning = true,
             PlaySessions = [new(GoalFixture.Now.AddMinutes(-41), GoalFixture.Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games.Single(g => g.File == path)),
             AskCoach = (g, _, _) => Task.FromResult(g.Result == "W" ? "One double commit all game. Keep calling it that early."

@@ -65,6 +65,7 @@ public class TalkCostTests
     public async Task A_saved_game_updates_the_conversation_once_for_each_thing_that_happens()
     {
         var c = Running((_, _, _) => Task.FromResult("Call it."));
+        c.Vm.OpenPiles(); // each of the older games is a session of its own
         c.Start();
         await c.Vm.OnReplaySaved("6");
         c.Stop();

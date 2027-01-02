@@ -203,7 +203,7 @@ public sealed class FailedSaveTests : IDisposable
         var asked = 0;
         var vm = new MainViewModel(AskFixture.WithKey)
         {
-            History = GameHistory.InMemory(), HistoryRead = true, Clock = () => now, Debriefs = FileDebriefStore.Load(null, path), GameRunning = true,
+            History = GameHistory.InMemory(), HistoryRead = true, Clock = () => now, Debriefs = FileDebriefStore.Load(null, path), GameStartedAt = DashboardFixture.Started(now.AddMinutes(-20), now.AddMinutes(10)), GameRunning = true,
             Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(AskFixture.Game(now.AddMinutes(-6), true, "3-1")),
             AskCoach = (_, _, _) => ++asked == 1 ? late.Task : new TaskCompletionSource<string>().Task,
         };
@@ -216,6 +216,7 @@ public sealed class FailedSaveTests : IDisposable
         _ = vm.OnReplaySaved("b");
         for (var i = 0; i < 500 && asked < 2; i++) await Task.Delay(5);
         Assert.Single(vm.Replays);
+        vm.OpenPiles(); // its session is over
         late.SetResult("Late, but here.");
         for (var i = 0; i < 500 && !vm.Talk.Any(t => t.Text == "Late, but here."); i++) await Task.Delay(5);
         Assert.Contains(vm.Talk, t => t is TalkTake { Ready: true, Text: "Late, but here." });

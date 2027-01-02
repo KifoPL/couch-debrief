@@ -305,7 +305,7 @@ public sealed class RecountTests : IDisposable
             store.Save(goal);
             App._vm = Vm = new MainViewModel(new Settings { PlayerId = "epic:k", AiModel = "x", AiKeyProtected = "x", Unread = true })
             {
-                History = h, SavedGoal = store, Clock = () => Now, Rescan = App.Scan, Analyze = (path, ct) => Task.Run(() => App.AnalyzeAsync(path, ct), ct),
+                History = h, SavedGoal = store, Clock = () => Now, GameStartedAt = DashboardFixture.Started(Now.AddMinutes(-10)), Rescan = App.Scan, Analyze = (path, ct) => Task.Run(() => App.AnalyzeAsync(path, ct), ct),
                 AskCoach = (_, _, _) => Task.FromResult("Call it."), AskGoal = (_, _) => { Verdicts++; return Task.FromResult("Good."); },
             };
             Vm.Refresh();

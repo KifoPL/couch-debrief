@@ -24,7 +24,7 @@ public partial class ScreenshotTests
         var games = saves.Select((m, i) => SavedTonight(m, 7 * (saves.Length - i))).ToList();
         var vm = new MainViewModel(new Settings { AiModel = "x", AiKeyProtected = "x" })
         {
-            History = history, Clock = () => clock, GameRunning = true, PlaySessions = [new(Now.AddMinutes(-40), Now)],
+            History = history, Clock = () => clock, GameStartedAt = () => Now.AddMinutes(-40), GameRunning = true, PlaySessions = [new(Now.AddMinutes(-40), Now)],
             Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(games[int.Parse(path)]),
             AskSession = (_, _, _) => Task.FromResult("One win, two losses across two modes. The 3v3 losses were the double commits again."),
         };

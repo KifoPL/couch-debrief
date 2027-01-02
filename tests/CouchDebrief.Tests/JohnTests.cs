@@ -440,6 +440,12 @@ public class JohnTests
         var john = ScreenshotTests.HeaderJohn(w);
         var origin = john.TranslatePoint(default, w)!.Value;
 
+        // Only this test moves his time, from the start of his idle loop: real ticks could put the checks below in the middle of a glance of his own.
+        w.MouseMove(new Avalonia.Point(900, origin.Y + 40)); // the window is in front now, so he moves
+        FrameClock.Of(w).Remove(john);
+        john.Advance(john.Director!.Clip.Duration - john.Director.T);
+        Assert.True(john.Director.T < 2 * JohnSim.Dt || john.Director.T > john.Director.Clip.Duration - 2 * JohnSim.Dt);
+
         w.MouseMove(new Avalonia.Point(900, origin.Y + 40)); // far to his right
         john.Advance(600);
         Assert.True(john.Frame!.Tracking);

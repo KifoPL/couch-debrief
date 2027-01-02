@@ -106,7 +106,7 @@ public class StreamTalkTests
             static T Add<T>(List<T> list, T item) { list.Add(item); return item; }
             Vm = new MainViewModel(settings ?? WithKey)
             {
-                Time = Time, Clock = () => Clock, GameStartedAt = () => start, History = history, HistoryRead = true, Debriefs = Words, GameRunning = true,
+                Time = Time, Clock = () => Clock, GameStartedAt = start is null ? DashboardFixture.Started(Now.AddMinutes(-40)) : () => start, History = history, HistoryRead = true, Debriefs = Words, GameRunning = true,
                 Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Game(Now.AddMinutes(int.Parse(path)), true, "2-1")),
                 AskCoach = (_, f, ct) => Add(Takes, new(f, ct)).Task, AskSession = (_, f, ct) => Add(Sums, new(f, ct)).Task,
                 AskQuestion = (_, earlier, f, ct) => Add(Answers, new(f, ct, earlier)).Task,
@@ -121,7 +121,7 @@ public class StreamTalkTests
         public Reply Save()
         {
             var asked = Takes.Count;
-            _ = Vm.OnReplaySaved($"{-30 + 7 * _saved++}");
+            _ = Vm.OnReplaySaved($"{(Clock > Now ? (int)(Clock - Now).TotalMinutes : -30 + 7 * _saved++)}"); // a match that just ended
             for (var i = 0; i < 2000 && Takes.Count == asked; i++) { Pump(); Thread.Sleep(1); }
             return Takes[^1];
         }
@@ -389,9 +389,12 @@ public class StreamTalkTests
         Assert.Equal(TakeState.None, n.Vm.SummaryState); // the running session has none
 
         // The next session's summary is one of its own.
+        n.Clock = Now.AddMinutes(12);
         n.Save().Ends("Good.");
+        Assert.DoesNotContain(sum, n.Vm.Talk); // the first thing said in this one folds the last one
         n.Clock = Now.AddMinutes(20);
         n.Close().Ends("Another win.");
+        n.Vm.OpenPiles();
         Assert.Equal(["One win, no losses.", "Another win."], n.Vm.Talk.OfType<TalkSummary>().Select(s => s.Text));
     });
 
@@ -587,14 +590,16 @@ public class StreamTalkTests
         n.Vm.GameRunning = false; Pump();
         Assert.Equal(asked + (saves ? 1 : 0), n.Sums.Count);
         if (saves) { n.Sums[^1].Ends("Two wins."); Assert.Equal("Two wins.", n.Vm.Talk[^1].Text); }
+        n.Vm.OpenPiles(); // what was said before the saved game is in the last session's pile
         Assert.Contains(answer, n.Vm.Talk);
         Assert.Contains(n.Vm.Talk, t => t.Text == "One win.");
         n.Clock = Now.AddMinutes(13);
         n.Vm.GameRunning = true; Pump();
         Assert.IsType<TalkNow>(n.Vm.Talk[^1]); // nothing is coming in: his line is the newest
+        n.Vm.OpenPiles();
         Assert.Contains(answer, n.Vm.Talk);
         Assert.Equal(("You were last back.", true), (answer.Text, answer.Ready));
-        Assert.All(n.Vm.Talk.Where(t => t is not TalkDay), t => Assert.NotEqual("", t.Text));
+        Assert.All(n.Vm.Talk.Where(t => t is not (TalkDay or TalkSession or TalkOlder)), t => Assert.NotEqual("", t.Text));
     });
 
     /// <summary>A clock that was set back: things from tomorrow, then his line of today. Each day still has one line.</summary>
@@ -691,6 +696,7 @@ public class StreamTalkTests
         // With motion on: a growing bubble must not push.
         var n = new Night(running, older: 40);
         if (running) n.Takes[0].Ends("Call it.");
+        n.Vm.OpenPiles(); // more than one screen
         var ai = n.Ask();
         var w = Open(n.Vm);
         var thread = In<ScrollViewer>(w, "Thread");

@@ -55,6 +55,9 @@ public class PythonParityTests
         return Rrrocket.IsAvailable ? null : "rrrocket not found";
     }
 
+    /// <summary>When each match started, from its replay.</summary>
+    static readonly Dictionary<string, long?> Starts = [];
+
     static readonly Lazy<Task<IReadOnlyList<RocketLeagueMetrics>>> Games =
         new(async () =>
         {
@@ -63,6 +66,7 @@ public class PythonParityTests
             foreach (var path in Paths(Dir).Order(StringComparer.Ordinal))
             {
                 using var doc = await Rrrocket.ParseAsync(path);
+                Starts[Path.GetFileName(path)] = ReplayDate.Epoch(doc.RootElement.GetProperty("properties"));
                 if (ReplayAnalyzer.Analyze(doc.RootElement, Path.GetFileName(path), Me, likeTheScript: true) is { } g) games.Add((g, File.GetLastWriteTimeUtc(path)));
             }
             return ReplaySet.Select(games);
@@ -79,7 +83,15 @@ public class PythonParityTests
         foreach (var (e, g) in expected.Zip(games))
         {
             string S(string name) => e.GetProperty(name).GetString()!;
-            Assert.Equal((S("date"), S("map"), S("me"), S("result"), S("score")), (g.Date, g.Map, g.Me, g.Result, g.Score));
+            Assert.Equal((S("map"), S("me"), S("result"), S("score")), (g.Map, g.Me, g.Result, g.Score));
+            // The script gives the start of the match and the app the end of it, both in local time. Without a start in the replay both give the header's date.
+            if (Starts[g.File] is { } start)
+            {
+                var began = DateTimeOffset.FromUnixTimeSeconds(start).LocalDateTime;
+                Assert.Equal(began.ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture), S("date"));
+                Assert.InRange(Dashboard.PlayedAt(g)!.Value - began, TimeSpan.FromSeconds(g.LengthSeconds), TimeSpan.FromSeconds(g.LengthSeconds) + TimeSpan.FromMinutes(10)); // goal replays and breaks run on
+            }
+            else Assert.Equal(S("date"), g.Date);
             Assert.Equal(e.GetProperty("team_size").GetInt32(), g.TeamSize);
             Assert.Equal(e.GetProperty("my_team").GetInt32(), g.MyTeam);
             Assert.Equal(e.GetProperty("length_s").GetInt32(), g.LengthSeconds);

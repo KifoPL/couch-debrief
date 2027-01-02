@@ -29,6 +29,31 @@ public class GameWatcherTests
         Assert.Equal([fresh], saved);
     }
 
+    /// <summary>Steam switches accounts while the game runs: a folder full of old replays is there at once, each a new file with its old write time.</summary>
+    [Fact]
+    public void Old_replays_put_back_at_once_are_not_news()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        var watcher = new GameWatcher(new("Test", "nope", dir, "*.replay"), () => true, _ => Task.Delay(Timeout.Infinite), TimeSpan.FromSeconds(5));
+        List<string> appeared = [], saved = [];
+        watcher.ReplayAppeared += (path, _) => appeared.Add(path);
+        watcher.ReplaySaved += saved.Add;
+        watcher.Started(DateTime.UtcNow);
+        for (var i = 0; i < 97; i++)
+        {
+            var old = Path.Combine(dir, $"{i}.replay");
+            File.WriteAllText(old, "x");
+            File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddDays(-3 - i));
+        }
+        watcher.Rescan();
+        var late = Path.Combine(dir, "late.replay"); // one the player saves from the match history: written now
+        File.WriteAllText(late, "x");
+        watcher.Notice(late);
+        watcher.Flush(DateTime.UtcNow.AddSeconds(10));
+        Assert.Equal([late], appeared);
+        Assert.Equal([late], saved);
+    }
+
     [Fact]
     public void A_new_replay_is_announced_at_once_and_only_once()
     {

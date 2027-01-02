@@ -1,3 +1,4 @@
+using CouchDebrief.App.ViewModels;
 using CouchDebrief.RocketLeague;
 
 namespace CouchDebrief.Tests;
@@ -5,6 +6,20 @@ namespace CouchDebrief.Tests;
 /// <summary>Made-up but plausible games (2v2 unless asked) for dashboard tests and screenshots.</summary>
 static class DashboardFixture
 {
+    /// <summary>When Rocket League started, one time for each start in turn; after the last one, the moment the app sees it, as when Windows does not say.</summary>
+    public static Func<DateTime?> Started(params DateTime[] starts)
+    {
+        var next = 0;
+        return () => next < starts.Length ? starts[next++] : null;
+    }
+
+    /// <summary>Opens every earlier session in the conversation.</summary>
+    public static void OpenPiles(this MainViewModel vm)
+    {
+        if (vm.Talk.OfType<TalkOlder>().SingleOrDefault() is { Open: false }) vm.ToggleOlderCommand.Execute(null);
+        foreach (var pile in vm.Talk.OfType<TalkSession>().Where(s => s.Piled).ToList()) vm.ToggleSessionCommand.Execute(pile);
+    }
+
     /// <param name="teamSize">2 by default; a 1v1 game has no teammate (and so no teammate stats), a 3v3 game two.</param>
     public static RocketLeagueMetrics Game(DateTime playedAt, bool win, double dc = 3, double missed = 1, double goals = 1,
         double shots = 2, double saves = 1, double mateMinutes = 5, int length = 300, int teamSize = 2,

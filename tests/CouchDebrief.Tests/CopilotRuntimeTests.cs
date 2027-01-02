@@ -37,7 +37,7 @@ public class CopilotRuntimeTests
             var saved = 0;
             Main = new MainViewModel(settings)
             {
-                Runtime = Runtime, DownloadsDuringGame = duringGame, SaveSettings = () => Written = Main!.Settings, Clock = () => Now, GameRunning = playing,
+                Runtime = Runtime, DownloadsDuringGame = duringGame, SaveSettings = () => Written = Main!.Settings, Clock = () => Now, GameStartedAt = DashboardFixture.Started(Now.AddMinutes(-41)), GameRunning = playing,
                 History = history ?? GameHistory.InMemory(), PlaySessions = [new(Now.AddMinutes(-41), Now)],
                 Analyze = (_, _) => Task.FromResult<RocketLeagueMetrics?>(DashboardFixture.Game(Now.AddMinutes(-6 + saved++), win: false, dc: 4)),
                 AskCoach = (g, _, _) => { Asked.Add(g.File); return Answer?.Invoke() ?? Task.FromResult("Four double commits, two while already behind. Down a goal, let your teammate go first and sit back."); },

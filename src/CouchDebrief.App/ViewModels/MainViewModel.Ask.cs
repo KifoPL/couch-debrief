@@ -165,7 +165,7 @@ public partial class MainViewModel
     {
         var games = History.Games(Mode);
         var now = Clock();
-        return new(games, [.. Replays.Where(r => !r.Duplicate).Select(r => r.Game).OfType<RocketLeagueMetrics>().Where(g => (g.TeamSize ?? 2) == Mode)],
+        return new(games, [.. Replays.Where(r => !r.Duplicate).Select(r => r.Game).OfType<RocketLeagueMetrics>().Where(g => (g.TeamSize ?? 2) == Mode && OfSession(g))],
             Dashboard.Build(games, PlaySessions, DashboardPeriod.Week, now), Dashboard.Previous(games, PlaySessions, DashboardPeriod.Week, now),
             Dashboard.Build(games, PlaySessions, DashboardPeriod.Month, now), Mode, now, Focus, GoalFix,
             g => Replays.FirstOrDefault(r => ReferenceEquals(r.Game, g)) is { HasTake: true } r ? r.Take : null);

@@ -408,8 +408,10 @@
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:ReplayEntry">
                             <Border Classes="cushion" Padding="16,12" Classes.dupe="{Binding Duplicate}">
-                                <Grid ColumnDefinitions="64,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
-                                    <TextBlock Classes="muted" FontFeatures="tnum" Text="{Binding Time}" />
+                                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+                                    <!-- An old game saved tonight has its day too: "Tue 20:29". -->
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" MinWidth="64" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                                    <TextBlock Classes="muted" FontFeatures="tnum" Margin="0,0,12,0" Text="{Binding Time}" />
                                     <TextBlock Grid.Column="1" FontWeight="SemiBold" FontFeatures="tnum" Text="{Binding Title}"
                                                Classes.win="{Binding IsWin}" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="1" Grid.Row="1" Classes="muted" Margin="0,4,0,0"

@@ -26,9 +26,10 @@ public class SessionSummaryTests
     }
 
     static MainViewModel Vm(Coach coach, Settings? settings = null, GameHistory? history = null, IDebriefStore? store = null,
-        Action? openSettings = null) => new(settings ?? WithKey)
+        Action? openSettings = null, Func<DateTime>? clock = null) => new(settings ?? WithKey)
     {
-        Clock = () => Now,
+        Clock = clock ?? (() => Now),
+        GameStartedAt = DashboardFixture.Started(Now.AddMinutes(-41)),
         History = history ?? DashboardFixture.History(Now.AddDays(-1)),
         Analyze = (path, _) => Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
         AskCoach = (_, _, _) => Task.FromResult("Sit back."),
@@ -196,7 +197,8 @@ public class SessionSummaryTests
     public async Task Starting_the_game_again_clears_the_summary_and_the_next_saved_game_starts_a_new_list()
     {
         var coach = new Coach();
-        var vm = Vm(coach);
+        var clock = Now.AddMinutes(-12); // after its second game and before its third
+        var vm = Vm(coach, clock: () => clock);
         await Save(vm, 0, 1);
         vm.GameRunning = false;
         Assert.True(vm.HasSummary);
@@ -208,6 +210,7 @@ public class SessionSummaryTests
         Assert.False(vm.HeroSession);
         Assert.Equal((2, "Last session"), (vm.Replays.Count, vm.SessionHeader));
 
+        clock = Now;
         await Save(vm, 2);
         Assert.Equal("This session", vm.SessionHeader);
         vm.GameRunning = false;
@@ -221,7 +224,8 @@ public class SessionSummaryTests
     {
         var coach = new Coach();
         var store = new InMemoryDebriefStore();
-        var vm = Vm(coach, store: store);
+        var clock = Now.AddMinutes(-12); // after its second game and before its third
+        var vm = Vm(coach, store: store, clock: () => clock);
         await Save(vm, 0, 1);
         vm.Replays[1].ConcededOpen = true;
         var cards = vm.Replays.ToList();
@@ -230,6 +234,7 @@ public class SessionSummaryTests
 
         foreach (var running in (bool[])[true, false, true]) // started, closed with nothing saved, started once more
         {
+            clock = clock.AddMinutes(1);
             vm.GameRunning = running;
             vm.Refresh();
             vm.ShowRecounted();
@@ -249,6 +254,7 @@ public class SessionSummaryTests
             Assert.Single(coach.Asked);
         }
 
+        clock = Now;
         await Save(vm, 2);
         Assert.StartsWith("1 replay this session", vm.Status);
         vm.GameRunning = false;
@@ -290,7 +296,7 @@ public class SessionSummaryTests
         var late = new TaskCompletionSource<RocketLeagueMetrics?>(TaskCreationOptions.RunContinuationsAsynchronously);
         var vm = new MainViewModel(WithKey)
         {
-            Clock = () => Now, History = DashboardFixture.History(Now.AddDays(-1)),
+            Clock = () => Now, GameStartedAt = DashboardFixture.Started(Now.AddMinutes(-41)), History = DashboardFixture.History(Now.AddDays(-1)),
             Analyze = (path, _) => path == "2" ? late.Task : Task.FromResult<RocketLeagueMetrics?>(Tonight[int.Parse(path)]),
             AskCoach = (_, _, _) => Task.FromResult("Sit back."), AskSession = coach.Ask, Debriefs = store ?? new InMemoryDebriefStore(),
             GameRunning = true,
