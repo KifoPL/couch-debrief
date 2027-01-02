@@ -6,6 +6,7 @@ namespace CouchDebrief.Tests;
 
 /// <summary>What the conversation costs while Rocket League runs: how often it is brought up to date and how often the history is gone through.
 /// Counted, not timed, for a pass over a long history compares every game with every other.</summary>
+[Collection(HeadlessUi.Name)]
 public class TalkCostTests
 {
     static readonly DateTime Now = AskFixture.Now;
@@ -40,8 +41,9 @@ public class TalkCostTests
         return c;
     }
 
+    /// <summary>On the UI thread, as in the app: on the thread pool the first tick could run before the saved game was done with its own update.</summary>
     [Fact]
-    public async Task A_countdown_tick_changes_one_line_and_reads_no_history()
+    public Task A_countdown_tick_changes_one_line_and_reads_no_history() => ScreenshotTests.Session.Dispatch(async () =>
     {
         Counted c = null!;
         List<(int Updates, int Reads, string Note)> ticks = [];
@@ -56,7 +58,8 @@ public class TalkCostTests
         Assert.Equal(5, ticks.Count);
         Assert.All(ticks.Skip(1), t => Assert.Equal((0, 0), (t.Updates, t.Reads)));
         Assert.Equal(Enumerable.Range(1, 5).Reverse().Select(n => $"The AI says too many requests. Trying again in {n} s."), ticks.Select(t => t.Note));
-    }
+        return true;
+    }, CancellationToken.None);
 
     [Fact]
     public async Task A_saved_game_updates_the_conversation_once_for_each_thing_that_happens()
